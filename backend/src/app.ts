@@ -10,7 +10,8 @@ import { requestLogger } from './core/http/request-logger';
 
 export function createApp() {
   const app = express();
-  app.set('trust proxy', 'loopback');
+  // loopback: the dev proxy. uniquelocal: Caddy on the private Docker network.
+  app.set('trust proxy', 'loopback, uniquelocal');
   app.set('json replacer', jsonReplacer);
 
   app.use(requestLogger);

@@ -1,0 +1,38 @@
+# Build context is the repo root: see infra/docker-compose.yml.
+FROM node:24-alpine AS base
+# Prisma's migration engine needs the openssl package on Alpine.
+RUN apk add --no-cache openssl && npm install -g pnpm@10.15.0
+WORKDIR /repo
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY backend/package.json backend/
+COPY packages/shared/package.json packages/shared/
+
+FROM base AS build
+# The install runs `prisma generate`, which needs these files.
+COPY backend/prisma backend/prisma
+COPY backend/prisma.config.ts backend/
+COPY backend/src/core/load-env.ts backend/src/core/
+RUN pnpm install --frozen-lockfile --filter deploycraft --filter "backend..."
+COPY tsconfig.base.json ./
+COPY packages/shared packages/shared
+COPY backend backend
+RUN pnpm --filter backend run build
+
+# One-off job: apply database migrations, then exit.
+FROM build AS migrate
+WORKDIR /repo/backend
+USER node
+CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
+
+FROM base AS prod-deps
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter "backend..."
+
+FROM node:24-alpine AS runtime
+ENV NODE_ENV=production
+WORKDIR /repo
+COPY --from=prod-deps /repo ./
+COPY --from=build /repo/backend/dist backend/dist
+WORKDIR /repo/backend
+USER node
+EXPOSE 4000
+CMD ["node", "--enable-source-maps", "dist/server.js"]
