@@ -1,0 +1,32 @@
+model CronJob {
+  id            Int            @id @default(autoincrement())
+  environmentId Int            @map("environment_id")
+  schedule      String         @db.VarChar(100)
+  target        String         @db.VarChar(500)
+  enabled       Boolean        @default(true)
+  lastRunAt     DateTime?      @map("last_run_at")
+  lastStatus    CronRunStatus? @map("last_status")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  environment Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  runs        CronRun[]
+
+  @@index([environmentId])
+  @@index([enabled])
+  @@map("cron_jobs")
+}
+
+model CronRun {
+  id         BigInt        @id @default(autoincrement())
+  cronJobId  Int           @map("cron_job_id")
+  status     CronRunStatus @default(RUNNING)
+  startedAt  DateTime      @default(now()) @map("started_at")
+  finishedAt DateTime?     @map("finished_at")
+  output     String?       @db.Text
+
+  cronJob CronJob @relation(fields: [cronJobId], references: [id], onDelete: Cascade)
+
+  @@index([cronJobId, startedAt])
+  @@map("cron_runs")
+}

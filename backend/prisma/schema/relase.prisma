@@ -1,0 +1,38 @@
+model Release {
+  id          Int           @id @default(autoincrement())
+  projectId   Int           @map("project_id")
+  createdById Int           @map("created_by_id")
+  version     String        @db.VarChar(50)
+  title       String?       @db.VarChar(200)
+  changelog   String?       @db.Text
+  status      ReleaseStatus @default(DRAFT)
+  publishedAt DateTime?     @map("published_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy      User            @relation(fields: [createdById], references: [id])
+  deployments    Deployment[]
+  incidents      Incident[]
+  checklistItems ChecklistItem[]
+
+  @@unique([projectId, version])
+  @@index([projectId, status])
+  @@index([publishedAt])
+  @@map("releases")
+}
+
+model ChecklistItem {
+  id        Int      @id @default(autoincrement())
+  releaseId Int      @map("release_id")
+  title     String   @db.VarChar(255)
+  checked   Boolean  @default(false)
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  release Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+
+  @@index([releaseId])
+  @@map("checklist_items")
+}

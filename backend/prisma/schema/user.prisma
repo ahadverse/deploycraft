@@ -1,0 +1,48 @@
+model Plan {
+  id           Int      @id @default(autoincrement())
+  name         String   @unique @db.VarChar(50)
+  maxProjects  Int      @map("max_projects")
+  buildMinutes Int      @map("build_minutes")
+  bandwidthGb  Int      @map("bandwidth_gb")
+  memoryMb     Int      @map("memory_mb")
+  cpu          Decimal  @db.Decimal(4, 2)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  users User[]
+
+  @@map("plans")
+}
+
+model User {
+  id              Int          @id @default(autoincrement())
+  githubId        BigInt       @unique @map("github_id")
+  name            String?      @db.VarChar(255)
+  email           String?      @db.VarChar(255)
+  avatar          String?      @db.VarChar(500)
+  platformRole    PlatformRole @default(USER) @map("platform_role")
+  planId          Int          @map("plan_id")
+  status          UserStatus   @default(ACTIVE)
+  suspendedReason String?      @db.Text @map("suspended_reason")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  plan Plan @relation(fields: [planId], references: [id])
+
+  // Batch A back-relations
+  apiTokens            ApiToken[]
+  notificationChannels NotificationChannel[]
+  announcements        Announcement[]
+  abuseReports         AbuseReport[]
+  resolvedReports      AbuseReport[] @relation("ResolvedBy")
+
+  // Batch B back-relation
+  projects Project[]
+    triggeredDeployments Deployment[]
+      releases       Release[]
+  incidents      Incident[]
+  incidentEvents IncidentEvent[]
+  postmortems    Postmortem[]
+    auditLogs AuditLog[]
+  @@map("users")
+}
