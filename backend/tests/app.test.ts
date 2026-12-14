@@ -1,0 +1,74 @@
+import type { AddressInfo } from 'node:net';
+import type { ApiError } from '@deploycraft/shared';
+import express from 'express';
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { createApp } from '@/app';
+import { errorHandler } from '@/core/errors/global-error-handler';
+
+function appThatThrows(error: () => unknown) {
+  const app = express();
+  app.get('/boom', async () => {
+    throw error();
+  });
+  app.use(errorHandler);
+  return app;
+}
+
+const errorOf = (res: { body: unknown }) => (res.body as ApiError).error;
+
+describe('global error handling', () => {
+  it('returns the standard body for an unknown route', async () => {
+    const res = await request(createApp()).get('/api/v1/nope');
+    expect(res.status).toBe(404);
+    expect((res.body as ApiError).success).toBe(false);
+    expect(errorOf(res).code).toBe('ROUTE_NOT_FOUND');
+  });
+
+  it('rejects invalid JSON with 400', async () => {
+    const res = await request(createApp())
+      .post('/api/v1/nope')
+      .set('Content-Type', 'application/json')
+      .send('{bad');
+    expect(res.status).toBe(400);
+    expect(errorOf(res).code).toBe('INVALID_JSON');
+  });
+
+  it('lists the failing fields for a validation error', async () => {
+    const app = appThatThrows(() => z.object({ name: z.string() }).parse({}));
+    const res = await request(app).get('/boom');
+    expect(res.status).toBe(400);
+    expect(errorOf(res).details).toMatchObject([{ path: 'name' }]);
+  });
+
+  it('hides the message of an unexpected error', async () => {
+    const res = await request(appThatThrows(() => new Error('secret detail'))).get('/boom');
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(res.body)).not.toContain('secret detail');
+  });
+});
+
+describe('server-sent events', () => {
+  it('streams events and resumes after Last-Event-ID', async () => {
+    const server = createApp().listen(0);
+    const { port } = server.address() as AddressInfo;
+    const controller = new AbortController();
+
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/dev/sse`, {
+      headers: { 'Last-Event-ID': '5' },
+      signal: controller.signal,
+    });
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    let text = '';
+    while (!text.includes('event: tick')) {
+      text += new TextDecoder().decode((await reader.read()).value);
+    }
+    expect(text).toContain('id: 6');
+
+    controller.abort();
+    server.close();
+  });
+});

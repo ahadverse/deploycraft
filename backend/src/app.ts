@@ -1,0 +1,30 @@
+import cookieParser from 'cookie-parser';
+import express, { Router } from 'express';
+import helmet from 'helmet';
+import { config } from './core/config';
+import { devRouter } from './core/dev-routes';
+import { errorHandler, notFoundHandler } from './core/errors/global-error-handler';
+import { healthRouter } from './core/health';
+import { jsonReplacer } from './core/http/json-replacer';
+import { requestLogger } from './core/http/request-logger';
+
+export function createApp() {
+  const app = express();
+  app.set('trust proxy', 'loopback');
+  app.set('json replacer', jsonReplacer);
+
+  app.use(requestLogger);
+  app.use(helmet());
+  app.use(cookieParser());
+  app.use(express.json({ limit: '1mb' }));
+
+  const api = Router();
+  api.use(healthRouter);
+  if (config.NODE_ENV !== 'production') api.use(devRouter);
+  // Add module routers here. Put auth middleware on each route, never on router.use().
+  app.use('/api/v1', api);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler); // must stay last
+  return app;
+}

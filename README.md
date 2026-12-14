@@ -1,0 +1,98 @@
+# DeployCraft
+
+Self-hosted deployment ও release প্ল্যাটফর্ম। `docs/`-এ project-টা KZ7-12 নামে আছে; কী বানাব তা সেখানকার PRD-তে।
+
+| Folder | কী | Stack |
+|---|---|---|
+| `frontend/` | ইউজার ড্যাশবোর্ড | Next.js, TypeScript, Tailwind, TanStack Query |
+| `admin/` | Admin panel | React, Vite, React Router, Tailwind, TanStack Query |
+| `backend/` | API ও worker | Node.js, Express, TypeScript, Zod, Prisma, PostgreSQL |
+| `packages/` | তিনটার ভাগ করা code | `shared` (Zod, type), `api-client`, `ui` |
+
+## প্রথমবার setup
+
+লাগবে: Node 24 আর নিজের machine-এ PostgreSQL।
+
+1. `npm run i:all` (root থেকে, সব folder-এর package একবারে)
+2. তিনটা env file বানান (নিচের table), আর `backend/.env`-এর `DATABASE_URL`-এ নিজের password দিন।
+3. `npm run db:setup` (database না থাকলে বানিয়ে নেবে)
+4. `npm run dev`
+
+| Env file | কোথা থেকে বানাবেন | কী রাখবেন |
+|---|---|---|
+| `backend/.env` | `backend/.env.example` | সব secret: database, token, key |
+| `frontend/.env.local` | `frontend/.env.example` | server-এর value; `NEXT_PUBLIC_` দিলে browser-এ যায় |
+| `admin/.env.local` | `admin/.env.example` | কোনো secret নয়, সবই browser-এ যায় |
+
+| ঠিকানা | |
+|---|---|
+| Frontend | http://localhost:3000 |
+| Admin | http://localhost:5173/admin/ |
+| API health | http://localhost:4000/api/v1/health |
+| SSE demo | http://localhost:4000/api/v1/dev/sse |
+
+## Command
+
+| Command | কাজ |
+|---|---|
+| `npm run i:all` | সব folder-এর package install |
+| `npm run dev` | তিনটা app একসাথে |
+| `npm run dev:backend` | শুধু backend (পরিষ্কার log) |
+| `npm run dev:frontend`, `npm run dev:admin` | শুধু ওই app |
+| `npm run typecheck` / `lint` / `test` / `build` | Code যাচাই |
+| `npm run format` | Prettier |
+| `npm run db:migrate` | Prisma migration |
+
+নতুন package যোগ করতে root থেকে: `npx pnpm --filter backend add <name>` (`frontend`, `admin`-ও একইভাবে)। কোনো app folder-এ ঢুকে `npm i` দেবেন না।
+
+## Response ও error
+
+- সফল: `{ success: true, message?, data, meta? }`
+- ব্যর্থ: `{ success: false, error: { code, message, details? } }`
+
+**Backend**
+
+- Response: `sendSuccess`, `sendCreated`, `sendPaginated`, `sendNoContent` (`core/http/api-response.ts`)।
+- Error: `badRequest()`, `notFound()`, `conflict()` ইত্যাদি throw করুন (`core/errors/app-error.ts`)। `try/catch` লাগে না।
+- সব error `core/errors/global-error-handler.ts` সামলায়: Zod → 400, duplicate → 409, অজানা error → 500 (ভেতরের তথ্য বাইরে যায় না)।
+
+**Frontend ও admin**
+
+- `apiFetch` শুধু `data` দেয়, list-এর জন্য `apiFetchPage` (`@deploycraft/api-client`)।
+- API error নিজে থেকেই toast হয়; page crash করলে error page দেখায়।
+
+## Backend-এ কাজের নিয়ম
+
+- **SSE:** আগে permission যাচাই, তারপর `openSse(req, res)` (`core/http/sse.ts`)। Client-এ `subscribeToEvents`।
+- **Router:** auth middleware প্রতিটি route-এ দিন, `router.use()`-এ নয়।
+- **Module:** অন্য module শুধু `@/modules/<name>` দিয়ে import করবেন। ভুল হলে `npm run lint` ধরবে।
+
+## Type কোথায় রাখবেন
+
+নিয়ম: একটা type একবারই লেখা হবে, অন্য জায়গায় import / re-export হবে।
+
+| Type | জায়গা |
+|---|---|
+| Entity ও API contract (তিন app-এর) | `packages/shared/src/types/<name>.ts` (Zod schema: `schemas`) |
+| এক backend module-এর | `modules/<name>/<name>.types.ts` |
+| এক frontend বা admin feature-এর | `features/<name>/types.ts` |
+| এক app-এর অনেক জায়গার | ওই app-এর `src/types/` |
+
+```ts
+// packages/shared/src/types/project.ts
+export interface Project {
+  id: Id;
+}
+
+// backend/src/modules/projects/projects.types.ts
+export type { Project } from '@deploycraft/shared';
+
+// backend/src/modules/projects/index.ts
+export type * from './projects.types';
+
+// অন্য module থেকে (শুধু index দিয়ে)
+import type { Project } from '@/modules/projects';
+```
+
+- ID: `Id` (number), আর BIGINT table-এর জন্য `BigId` (string)।
+- `npm run lint` type দেখে যাচাই করে: `any` ব্যবহার, `await` ছাড়া promise ইত্যাদি ধরে।
