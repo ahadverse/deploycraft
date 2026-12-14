@@ -1,0 +1,15 @@
+packages:
+  - frontend
+  - admin
+  - backend
+  - packages/*
+
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - esbuild
+  - prisma
+
+ignoredBuiltDependencies:
+  - msgpackr-extract
+  - sharp
+  - unrs-resolver

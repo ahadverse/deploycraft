@@ -1,0 +1,38 @@
+{
+  "name": "deploycraft",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.15.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "all": "npx --yes pnpm@10.15.0 install",
+    "dev": "concurrently -n api,types,web,admin -c green,blue,magenta,yellow \"pnpm --silent -C backend dev:api\" \"pnpm --silent -C backend dev:types\" \"pnpm --silent -C frontend dev\" \"pnpm --silent -C admin dev\"",
+    "dev:backend": "pnpm -C backend run dev",
+    "dev:frontend": "pnpm -C frontend run dev",
+    "dev:admin": "pnpm -C admin run dev",
+    "build": "pnpm --filter \"!deploycraft\" run build",
+    "typecheck": "pnpm --filter \"!deploycraft\" run typecheck",
+    "test": "pnpm --filter \"!deploycraft\" --if-present run test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:setup": "pnpm -C backend run db:setup",
+    "db:generate": "pnpm -C backend run db:generate",
+    "db:migrate": "pnpm -C backend run db:migrate"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "16.5.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "pnpm": "10.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0"
+  }
+}

@@ -1,0 +1,10 @@
+// Write models from docs/KZ7-12 database.drawio
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

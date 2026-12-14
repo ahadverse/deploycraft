@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+*.log
+*.pem
+**/.env
+**/.env.*
+!**/.env.example
+backend/src/generated/

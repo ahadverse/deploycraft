@@ -1,0 +1,21 @@
+{
+  "name": "@deploycraft/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@deploycraft/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@tanstack/react-query": "^5.108.7"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.108.7"
+  }
+}
