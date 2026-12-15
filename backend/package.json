@@ -4,19 +4,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently -n api,types -c green,blue \"pnpm --silent dev:api\" \"pnpm --silent dev:types\"",
-    "build": "tsup",
-    "start": "node --enable-source-maps dist/server.js",
+    "dev": "node init && concurrently -n api,types -c green,blue \"pnpm --silent dev:api\" \"pnpm --silent dev:types\"",
+    "build": "node init && tsup",
+    "start": "node init && node --enable-source-maps dist/server.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "db:setup": "tsx scripts/db-setup.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
-
     "postinstall": "prisma generate",
-    "dev:api": "node --watch --watch-preserve-output --import tsx src/server.ts",
-    "dev:types": "tsc -p tsconfig.json --watch --preserveWatchOutput --pretty"
+    "dev:api": "node init && node --watch --watch-preserve-output --import tsx src/server.ts",
+    "dev:types": "node init && tsc -p tsconfig.json --watch --preserveWatchOutput --pretty"
   },
   "dependencies": {
     "@deploycraft/shared": "workspace:*",

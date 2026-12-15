@@ -7,8 +7,6 @@ coverage/
 next-env.d.ts
 *.log
 *.pem
-**/.env
-**/.env.*
 !**/.env.example
 backend/src/generated/
 # Prisma agent skills (auto-generated per developer)
@@ -16,3 +14,4 @@ backend/.agents/
 backend/.claude/
 backend/.windsurf/
 backend/skills-lock.json
+config.bat
