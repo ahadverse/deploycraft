@@ -1,6 +1,8 @@
+import type { PlatformRole, UserStatus } from '@/generated/prisma/enums';
+
 export type JwtPayload = {
   userId: number;
-  role: string;
+  role: PlatformRole;
 };
 
 export type AuthUser = {
@@ -9,8 +11,8 @@ export type AuthUser = {
   name: string | null;
   email: string | null;
   avatar: string | null;
-  platformRole: string;
-  status: string;
+  platformRole: PlatformRole;
+  status: UserStatus;
   plan: {
     id: number;
     name: string;
@@ -25,5 +27,5 @@ export type AuthUser = {
 
 export type IRequestUser = {
   userId: number;
-  role: string;
+  role: PlatformRole;
 };

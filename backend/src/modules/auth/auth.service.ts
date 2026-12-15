@@ -4,7 +4,7 @@ import { prisma } from '@/core/db';
 import { badRequest, unauthorized } from '@/core/errors/app-error';
 import { jwtUtils } from '@/core/jwt';
 import type { AuthUser } from './auth.types';
-
+import type { PlatformRole, UserStatus } from '@/generated/prisma/enums';
 const buildGithubAuthUrl = (): { url: string; state: string } => {
   const state = randomBytes(32).toString('hex');
   const params = new URLSearchParams({
@@ -56,8 +56,8 @@ const toAuthUser = (user: {
   name: string | null;
   email: string | null;
   avatar: string | null;
-  platformRole: string;
-  status: string;
+  platformRole: PlatformRole;
+  status: UserStatus;
   createdAt: Date;
   plan: {
     id: number;

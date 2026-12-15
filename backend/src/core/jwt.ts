@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { config } from './config';
 import type { JwtPayload } from '@/modules/auth/auth.types';
+import type { PlatformRole } from '@/generated/prisma/enums';
 
 const jwtSecret = new TextEncoder().encode(config.JWT_SECRET);
 
@@ -16,7 +17,7 @@ const verify = async (token: string): Promise<JwtPayload> => {
   const { payload } = await jwtVerify(token, jwtSecret);
   return {
     userId: payload.userId as number,
-    role: payload.role as string,
+    role: payload.role as PlatformRole,
   };
 };
 
