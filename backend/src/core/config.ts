@@ -6,6 +6,13 @@ const schema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'silent']).default('info'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+
+  // Auth (T05)
+  JWT_SECRET: z.string().min(32),
+  GITHUB_CLIENT_ID: z.string().min(1),
+  GITHUB_CLIENT_SECRET: z.string().min(1),
+  GITHUB_CALLBACK_URL: z.url(),
+  FRONTEND_URL: z.url(),
 });
 
 const result = schema.safeParse(process.env);

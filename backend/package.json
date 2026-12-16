@@ -12,6 +12,8 @@
     "db:setup": "tsx scripts/db-setup.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
+    "db:seed": "tsx prisma/seed.ts",
+
     "postinstall": "prisma generate",
     "dev:api": "node --watch --watch-preserve-output --import tsx src/server.ts",
     "dev:types": "tsc -p tsconfig.json --watch --preserveWatchOutput --pretty"

@@ -7,6 +7,7 @@ import { errorHandler, notFoundHandler } from './core/errors/global-error-handle
 import { healthRouter } from './core/health';
 import { jsonReplacer } from './core/http/json-replacer';
 import { requestLogger } from './core/http/request-logger';
+import { AuthRoutes } from './modules/auth';
 
 export function createApp() {
   const app = express();
@@ -22,6 +23,7 @@ export function createApp() {
   const api = Router();
   api.use(healthRouter);
   if (config.NODE_ENV !== 'production') api.use(devRouter);
+  api.use(AuthRoutes);
   // Add module routers here. Put auth middleware on each route, never on router.use().
   app.use('/api/v1', api);
 

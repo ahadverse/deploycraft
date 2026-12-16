@@ -1,0 +1,38 @@
+model UsageDaily {
+  id           Int      @id @default(autoincrement())
+  projectId    Int      @map("project_id")
+  date         DateTime @db.Date
+  buildMinutes Int      @default(0) @map("build_minutes")
+  bandwidth    BigInt   @default(0)
+  cpuSeconds   BigInt   @default(0) @map("cpu_seconds")
+  memoryMbAvg  Int      @default(0) @map("memory_mb_avg")
+  storage      BigInt   @default(0)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, date])
+  @@index([projectId, date])
+  @@index([date])
+  @@map("usage_daily")
+}
+
+model RequestStatsHourly {
+  id        BigInt   @id @default(autoincrement())
+  projectId Int      @map("project_id")
+  hour      DateTime
+  requests  Int      @default(0)
+  s2xx      Int      @default(0)
+  s4xx      Int      @default(0)
+  s5xx      Int      @default(0)
+  bytes     BigInt   @default(0)
+  p95Ms     Int      @default(0) @map("p95_ms")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, hour])
+  @@index([projectId, hour])
+  @@index([hour])
+  @@map("request_stats_hourly")
+}
