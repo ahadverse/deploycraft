@@ -1,5 +1,4 @@
-import type { Id } from './common';
+import type { z } from 'zod';
+import type { domainSchema } from '../schemas/resources';
 
-export interface Domain {
-  id: Id;
-}
+export type Domain = z.infer<typeof domainSchema>;

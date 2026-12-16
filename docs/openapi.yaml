@@ -175,7 +175,7 @@ components:
         name: { type: [string, 'null'] }
         email: { type: [string, 'null'] }
         avatar: { type: [string, 'null'] }
-        platformRole: { type: string, enum: [USER, ADMIN, SUB_ADMIN] }
+        platformRole: { type: string, enum: [USER, SUPER_ADMIN, SUB_ADMIN] }
         status: { type: string, enum: [ACTIVE, SUSPENDED] }
         plan: { $ref: '#/components/schemas/Plan' }
         createdAt: { type: string, format: date-time }

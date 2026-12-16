@@ -6,6 +6,7 @@ export type * from './common';
 export type * from './cron-job';
 export type * from './deployment';
 export type * from './domain';
+export type * from './github-event';
 export type * from './health';
 export type * from './incident';
 export type * from './notification-channel';

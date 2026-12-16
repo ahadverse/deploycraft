@@ -1,21 +1,13 @@
+import type { z } from 'zod';
+import type { authUserSchema } from '../schemas/auth';
+import type { platformRoleSchema, userStatusSchema } from '../schemas/enums';
 import type { Id } from './common';
-import type { Plan } from './plan';
 
-export type PlatformRole = 'USER' | 'ADMIN' | 'SUB_ADMIN';
-export type UserStatus = 'ACTIVE' | 'SUSPENDED';
+export type PlatformRole = z.infer<typeof platformRoleSchema>;
+export type UserStatus = z.infer<typeof userStatusSchema>;
 
 export interface User {
   id: Id;
 }
 
-export interface AuthUser {
-  id: Id;
-  githubId: string;
-  name: string | null;
-  email: string | null;
-  avatar: string | null;
-  platformRole: PlatformRole;
-  status: UserStatus;
-  plan: Plan;
-  createdAt: string;
-}
+export type AuthUser = z.infer<typeof authUserSchema>;

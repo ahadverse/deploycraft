@@ -13,19 +13,20 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
-
     "postinstall": "prisma generate",
     "dev:api": "node --watch --watch-preserve-output --import tsx src/server.ts",
     "dev:types": "tsc -p tsconfig.json --watch --preserveWatchOutput --pretty"
   },
   "dependencies": {
     "@deploycraft/shared": "workspace:*",
+    "@octokit/app": "^16.1.5",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "bullmq": "^6.7.14",
     "cookie-parser": "^1.4.7",
     "express": "^5.3.0",
     "helmet": "^9.0.0",
+    "ioredis": "^6.2.0",
     "jose": "^6.3.1",
     "pg": "^8.23.1",
     "pino": "^10.4.0",

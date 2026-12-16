@@ -18,11 +18,11 @@ COPY packages/shared packages/shared
 COPY backend backend
 RUN pnpm --filter backend run build
 
-# One-off job: apply database migrations, then exit.
+# One-off job: apply database migrations, create any missing plans, then exit.
 FROM build AS migrate
 WORKDIR /repo/backend
 USER node
-CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node_modules/.bin/tsx prisma/seed.ts"]
 
 FROM base AS prod-deps
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter "backend..."

@@ -1,6 +1,7 @@
 model AuditLog {
   id           BigInt      @id @default(autoincrement())
   actorId      Int?        @map("actor_id")
+  ownerId      Int?        @map("owner_id")
   isAdmin      Boolean     @default(false) @map("is_admin")
   action       String      @db.VarChar(100)
   resourceType String      @map("resource_type") @db.VarChar(100)
@@ -13,8 +14,10 @@ model AuditLog {
   currentHash  String      @unique @map("current_hash") @db.Char(64)
 
   actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  owner User? @relation("AuditOwner", fields: [ownerId], references: [id], onDelete: SetNull)
 
   @@index([actorId, ts])
+  @@index([ownerId, ts])
   @@index([resourceType, resourceId])
   @@index([ts])
   @@map("audit_logs")

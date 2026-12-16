@@ -1,6 +1,9 @@
 import './load-env';
 import { z } from 'zod';
 
+// Optional integration settings: an empty value in .env means "not set".
+const optional = z.preprocess((v) => (v === '' ? undefined : v), z.string().optional());
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -13,6 +16,14 @@ const schema = z.object({
   GITHUB_CLIENT_SECRET: z.string().min(1),
   GITHUB_CALLBACK_URL: z.url(),
   FRONTEND_URL: z.url(),
+
+  // Queue (T08)
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://localhost:6379'),
+
+  // GitHub App (T08). Not the OAuth App above. Without these, only the App features fail.
+  GITHUB_APP_ID: optional,
+  GITHUB_APP_PRIVATE_KEY: optional,
+  GITHUB_WEBHOOK_SECRET: optional,
 });
 
 const result = schema.safeParse(process.env);

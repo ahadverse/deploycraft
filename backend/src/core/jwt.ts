@@ -1,7 +1,11 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { config } from './config';
-import type { JwtPayload } from '@/modules/auth/auth.types';
 import type { PlatformRole } from '@/generated/prisma/enums';
+
+export type JwtPayload = {
+  userId: number;
+  role: PlatformRole;
+};
 
 const jwtSecret = new TextEncoder().encode(config.JWT_SECRET);
 

@@ -44,5 +44,6 @@ model User {
   incidentEvents IncidentEvent[]
   postmortems    Postmortem[]
     auditLogs AuditLog[]
+  ownedAuditLogs AuditLog[] @relation("AuditOwner")
   @@map("users")
 }

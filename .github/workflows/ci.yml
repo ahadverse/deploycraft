@@ -16,6 +16,15 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Turns on the queue tests that need a real Redis.
+      TEST_REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -41,11 +50,16 @@ jobs:
       GLITCHTIP_DB_PASSWORD: ci-glitchtip
       GLITCHTIP_SECRET_KEY: ci-glitchtip-secret-key
       GRAFANA_ADMIN_PASSWORD: ci-grafana
+      JWT_SECRET: ci-jwt-secret-ci-jwt-secret-ci-jwt-secret
       COMPOSE_FILE: infra/docker-compose.yml
     steps:
       - uses: actions/checkout@v7
+      # Written to a file: Actions reserves some GITHUB_ names in `env`.
+      - run: printf 'GITHUB_CLIENT_ID=ci\nGITHUB_CLIENT_SECRET=ci\n' > infra/.env
       - run: docker compose up -d --build --wait --wait-timeout 300
       - run: curl --fail --silent --show-error http://localhost/api/v1/health
+      # Login is configured and redirects to GitHub.
+      - run: curl --silent -o /dev/null -w '%{http_code}' http://localhost/api/v1/auth/github | grep -x 302
       - run: curl --fail --silent --show-error -o /dev/null http://localhost/
       - run: curl --fail --silent --show-error -o /dev/null http://localhost/admin/
       # Loki has no healthcheck of its own, and needs a moment after start.

@@ -1,10 +1,9 @@
 import { z } from 'zod';
-
-export const platformRoleSchema = z.enum(['USER', 'ADMIN', 'SUB_ADMIN']);
-export const userStatusSchema = z.enum(['ACTIVE', 'SUSPENDED']);
+import { platformRoleSchema, userStatusSchema } from './enums';
+import { dateTimeSchema, idSchema } from './fields';
 
 export const planSchema = z.object({
-  id: z.number().int(),
+  id: idSchema,
   name: z.string(),
   maxProjects: z.number().int(),
   buildMinutes: z.number().int(),
@@ -14,7 +13,7 @@ export const planSchema = z.object({
 });
 
 export const authUserSchema = z.object({
-  id: z.number().int(),
+  id: idSchema,
   githubId: z.string(),
   name: z.string().nullable(),
   email: z.string().nullable(),
@@ -22,5 +21,5 @@ export const authUserSchema = z.object({
   platformRole: platformRoleSchema,
   status: userStatusSchema,
   plan: planSchema,
-  createdAt: z.string(),
+  createdAt: dateTimeSchema,
 });
