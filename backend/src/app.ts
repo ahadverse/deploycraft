@@ -8,6 +8,7 @@ import { healthRouter } from './core/health';
 import { jsonReplacer } from './core/http/json-replacer';
 import { requestLogger } from './core/http/request-logger';
 import { AuthRoutes } from './modules/auth';
+import { ProjectRoutes } from './modules/projects';
 import { WebhooksRoutes } from './modules/webhooks';
 
 export function createApp() {
@@ -26,7 +27,7 @@ export function createApp() {
   api.use(healthRouter);
   if (config.NODE_ENV !== 'production') api.use(devRouter);
   api.use(AuthRoutes);
-  // Add module routers here. Put auth middleware on each route, never on router.use().
+  api.use(ProjectRoutes);
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);
