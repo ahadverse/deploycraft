@@ -27,6 +27,16 @@ const schema = z.object({
 
   // Env var encryption (T10): a file that holds the key, so the key itself is never in .env.
   SECRETS_KEY_FILE: optional,
+
+  // Build worker (T12): the registry it pushes to, as the Docker daemon sees it.
+  REGISTRY_URL: z.string().min(1).default('localhost:5000'),
+
+  // Routing (T13): a site is served at <project-slug>.<APPS_DOMAIN>.
+  APPS_DOMAIN: z.hostname().default('localhost'),
+  APPS_SCHEME: z.enum(['http', 'https']).default('http'),
+  APPS_NETWORK: z.string().min(1).default('deploycraft-apps'),
+  CADDY_CONTAINER: z.string().min(1).default('deploycraft-caddy-1'),
+  CADDY_SITES_DIR: z.string().min(1).default('../infra/caddy/sites'),
 });
 
 const result = schema.safeParse(process.env);
