@@ -18,6 +18,16 @@ describe('POST /webhooks/github (T09)', () => {
     expect(res.status).toBe(401);
   });
 
+  it('answers 401, not 500, to a form-encoded body', async () => {
+    const res = await request(createApp()).post('/webhooks/github').type('form').send('payload=x');
+    expect(res.status).toBe(401);
+  });
+
+  it('answers 401, not 500, to an empty POST', async () => {
+    const res = await request(createApp()).post('/webhooks/github');
+    expect(res.status).toBe(401);
+  });
+
   it('accepts a signed ping and queues nothing', async () => {
     const body = JSON.stringify({ zen: 'hi' });
     const res = await request(createApp())

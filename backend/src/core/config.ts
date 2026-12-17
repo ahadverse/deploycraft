@@ -24,6 +24,9 @@ const schema = z.object({
   GITHUB_APP_ID: optional,
   GITHUB_APP_PRIVATE_KEY: optional,
   GITHUB_WEBHOOK_SECRET: optional,
+
+  // Env var encryption (T10): a file that holds the key, so the key itself is never in .env.
+  SECRETS_KEY_FILE: optional,
 });
 
 const result = schema.safeParse(process.env);

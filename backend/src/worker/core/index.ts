@@ -1,2 +1,2 @@
 // Put Docker, Caddy and registry helpers here.
-export {};
+export { prepareBuildEnv } from './build-env';
