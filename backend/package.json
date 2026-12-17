@@ -9,6 +9,8 @@
     "start": "node --enable-source-maps dist/server.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "dev:worker": "node --watch --watch-preserve-output --import tsx src/worker/index.ts",
+    "start:worker": "node --enable-source-maps dist/worker.js",
     "db:setup": "tsx scripts/db-setup.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

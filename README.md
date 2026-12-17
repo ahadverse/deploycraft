@@ -39,6 +39,7 @@ Self-hosted deployment ও release প্ল্যাটফর্ম। `docs/`-
 | `npm run dev` | তিনটা app একসাথে |
 | `npm run dev:backend` | শুধু backend (পরিষ্কার log) |
 | `npm run dev:frontend`, `npm run dev:admin` | শুধু ওই app |
+| `npm run dev:worker` | Build worker; Docker ও Redis লাগে ([infra/README.md](infra/README.md)) |
 | `npm run typecheck` / `lint` / `test` / `build` | Code যাচাই |
 | `npm run format` | Prettier |
 | `npm run db:migrate` | Prisma migration |

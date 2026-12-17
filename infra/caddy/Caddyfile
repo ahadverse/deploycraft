@@ -5,7 +5,9 @@
 
 {$SITE_ADDRESS} {
 	# No compression here: it could hold back server-sent events.
-	handle /api/* {
+	# GitHub's webhook is served from the root, not under /api.
+	@api path /api/* /webhooks/*
+	handle @api {
 		reverse_proxy api:4000 {
 			# The API sees exactly one client address, and a client cannot fake it.
 			header_up X-Forwarded-For {client_ip}
@@ -28,3 +30,6 @@
 :9180 {
 	metrics /metrics
 }
+
+# User sites (T13): the build worker writes one file per environment.
+import /etc/caddy/sites/*.caddy

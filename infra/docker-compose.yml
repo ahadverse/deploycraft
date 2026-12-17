@@ -49,6 +49,9 @@ services:
   registry:
     <<: *service
     image: registry:2
+    ports:
+      # Loopback only: the Docker daemon pushes and pulls through this.
+      - '127.0.0.1:${REGISTRY_PORT:-5000}:5000'
     volumes:
       - registry-data:/var/lib/registry
     healthcheck:
@@ -89,6 +92,10 @@ services:
       GITHUB_APP_ID: ${GITHUB_APP_ID:-}
       GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      # Encrypts env vars (T10). The worker reads them with the same key.
+      SECRETS_KEY_FILE: /run/secrets/env_key
+    secrets:
+      - env_key
     depends_on:
       redis:
         condition: service_healthy
@@ -105,6 +112,48 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # Build worker (T12). Opt in with `--profile worker`: it holds the Docker socket, which is
+  # root on the host. T22 puts a socket proxy in front of it.
+  worker:
+    <<: *service
+    profiles: ['worker']
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+      target: worker
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: *database-url
+      REDIS_URL: redis://redis:6379
+      # Not used by the worker, but the shared config asks for them.
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in infra/.env}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?set GITHUB_CLIENT_ID in infra/.env}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?set GITHUB_CLIENT_SECRET in infra/.env}
+      GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL:-http://localhost/api/v1/auth/github/callback}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
+      SECRETS_KEY_FILE: /run/secrets/env_key
+      REGISTRY_URL: localhost:${REGISTRY_PORT:-5000}
+      APPS_DOMAIN: ${APPS_DOMAIN:-localhost}
+      APPS_SCHEME: ${APPS_SCHEME:-http}
+      CADDY_SITES_DIR: /var/deploycraft/sites
+    secrets:
+      - env_key
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./caddy/sites:/var/deploycraft/sites
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      registry:
+        condition: service_healthy
+      caddy:
+        condition: service_healthy
 
   web:
     <<: *service
@@ -138,8 +187,11 @@ services:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/sites:/etc/caddy/sites:ro
       - caddy-data:/data
       - caddy-config:/config
+    # `apps` is where user sites run: they reach Caddy there, never Postgres or Redis.
+    networks: [default, apps]
     depends_on:
       api:
         condition: service_healthy
@@ -228,6 +280,16 @@ services:
       timeout: 10s
       retries: 20
       start_period: 30s
+
+networks:
+  default:
+  apps:
+    name: deploycraft-apps
+
+secrets:
+  # The env var encryption key (T10): a file with 64 hex characters.
+  env_key:
+    file: ${SECRETS_KEY_PATH:-./env.key}
 
 volumes:
   postgres-data:

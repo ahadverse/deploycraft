@@ -17,3 +17,6 @@ backend/.agents/
 backend/.claude/
 backend/.windsurf/
 backend/skills-lock.json
+# Written by the build worker
+infra/caddy/sites/*
+!infra/caddy/sites/.gitkeep
