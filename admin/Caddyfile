@@ -1,0 +1,7 @@
+# Serves the built admin panel inside its container. The public proxy is infra/caddy/Caddyfile.
+:80 {
+	root * /srv
+	# Unknown paths belong to the client-side router.
+	try_files {path} /admin/index.html
+	file_server
+}

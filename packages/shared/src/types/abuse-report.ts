@@ -1,5 +1,4 @@
-import type { Id } from './common';
+import type { z } from 'zod';
+import type { abuseReportSchema } from '../schemas/resources';
 
-export interface AbuseReport {
-  id: Id;
-}
+export type AbuseReport = z.infer<typeof abuseReportSchema>;

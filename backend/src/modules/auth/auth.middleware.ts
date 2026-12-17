@@ -3,7 +3,6 @@ import { forbidden, notFound, unauthorized } from '@/core/errors/app-error';
 import { jwtUtils } from '@/core/jwt';
 import type { PlatformRole } from '@/generated/prisma/enums';
 
-
 export const checkAuth =
   (...allowedRoles: PlatformRole[]) =>
   async (req: Request, _res: Response, next: NextFunction) => {
@@ -24,13 +23,12 @@ export const checkAuth =
     }
   };
 
-
 export const assertOwnership = (
   reqUser: { userId: number; role: PlatformRole } | undefined,
   ownerUserId: number,
 ) => {
   if (!reqUser) throw unauthorized();
-  if (reqUser.role === 'ADMIN') return;
+  if (reqUser.role === 'SUPER_ADMIN') return;
   if (reqUser.userId !== ownerUserId) {
     throw notFound('Resource not found');
   }

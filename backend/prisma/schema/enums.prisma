@@ -1,7 +1,8 @@
 enum PlatformRole {
   USER
-  ADMIN
+  SUPER_ADMIN
   SUB_ADMIN
+
 
   @@map("platform_role")
 }
@@ -38,18 +39,20 @@ enum AbuseReportStatus {
 }
 enum EnvironmentStatus {
   IDLE
-  BUILDING
-  LIVE
-  FAILED
-  PAUSED
+  HEALTHY
+  DEGRADED
+  DOWN
+
 
   @@map("environment_status")
 }
 
 enum DomainSslStatus {
   PENDING
+  VERIFIED
   ACTIVE
   FAILED
+
 
   @@map("domain_ssl_status")
 }
@@ -65,12 +68,14 @@ enum DeploymentStatus {
 }
 
 enum DeploymentTrigger {
-  WEBHOOK
+  PUSH
   MANUAL
   ENV_CHANGE
   CRON
   ROLLBACK
   REDEPLOY
+  PR
+
 
   @@map("deployment_trigger")
 }
@@ -90,9 +95,11 @@ enum DeploymentStepName {
   INSTALL
   BUILD
   PUSH
+  START
   HEALTH_CHECK
   TRAFFIC_SWITCH
   CLEANUP
+
 
   @@map("deployment_step_name")
 }
@@ -105,27 +112,32 @@ enum CronRunStatus {
   @@map("cron_run_status")
 }
 enum ReleaseStatus {
-  DRAFT
-  PUBLISHED
-  ARCHIVED
+  PLANNED
+  IN_PROGRESS
+  RELEASED
+  ROLLED_BACK
+
 
   @@map("release_status")
 }
 
 enum IncidentSeverity {
-  LOW
-  MEDIUM
-  HIGH
-  CRITICAL
+  SEV1
+  SEV2
+  SEV3
+  SEV4
+
 
   @@map("incident_severity")
 }
 
 enum IncidentStatus {
+  OPEN
   INVESTIGATING
-  IDENTIFIED
-  MONITORING
+  MITIGATED
   RESOLVED
+  CLOSED
+
 
   @@map("incident_status")
 }
@@ -153,4 +165,11 @@ enum AuditAction {
   ROLLBACK
 
   @@map("audit_action")
+}
+
+enum ProjectStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@map("project_status")
 }

@@ -1,0 +1,18 @@
+# Build context for every Dockerfile is the repo root.
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+**/next-env.d.ts
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+backend/src/generated
+.git
+.github
+docs
+infra

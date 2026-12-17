@@ -1,5 +1,5 @@
-import type { Id } from './common';
+import type { z } from 'zod';
+import type { releaseSchema, checklistItemSchema } from '../schemas/resources';
 
-export interface Release {
-  id: Id;
-}
+export type Release = z.infer<typeof releaseSchema>;
+export type ChecklistItem = z.infer<typeof checklistItemSchema>;

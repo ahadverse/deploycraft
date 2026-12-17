@@ -1,0 +1,30 @@
+# Public entry point of the platform.
+{
+	metrics
+}
+
+{$SITE_ADDRESS} {
+	# No compression here: it could hold back server-sent events.
+	handle /api/* {
+		reverse_proxy api:4000 {
+			# The API sees exactly one client address, and a client cannot fake it.
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	@admin path /admin /admin/*
+	handle @admin {
+		encode zstd gzip
+		reverse_proxy admin:80
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy web:3000
+	}
+}
+
+# Internal only (port not published): Prometheus scrapes this.
+:9180 {
+	metrics /metrics
+}

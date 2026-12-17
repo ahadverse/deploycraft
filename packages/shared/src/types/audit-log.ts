@@ -1,5 +1,4 @@
-import type { BigId } from './common';
+import type { z } from 'zod';
+import type { auditLogSchema } from '../schemas/resources';
 
-export interface AuditLog {
-  id: BigId;
-}
+export type AuditLog = z.infer<typeof auditLogSchema>;

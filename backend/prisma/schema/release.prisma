@@ -4,8 +4,10 @@ model Release {
   createdById Int           @map("created_by_id")
   version     String        @db.VarChar(50)
   title       String?       @db.VarChar(200)
+  tag         String?       @db.VarChar(100)
+  notes       String?       @db.Text
   changelog   String?       @db.Text
-  status      ReleaseStatus @default(DRAFT)
+  status      ReleaseStatus @default(PLANNED)
   publishedAt DateTime?     @map("published_at")
   createdAt   DateTime      @default(now()) @map("created_at")
   updatedAt   DateTime      @updatedAt @map("updated_at")

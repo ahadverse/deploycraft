@@ -45,6 +45,17 @@ Self-hosted deployment ও release প্ল্যাটফর্ম। `docs/`-
 
 নতুন package যোগ করতে root থেকে: `npx pnpm --filter backend add <name>` (`frontend`, `admin`-ও একইভাবে)। কোনো app folder-এ ঢুকে `npm i` দেবেন না।
 
+## Env var-এর encryption key
+
+User-এর env var database-এ AES-256-GCM দিয়ে encrypted থাকে। Key `.env`-এ রাখবেন না: repo-র বাইরে আলাদা file-এ রাখুন, আর `backend/.env`-এর `SECRETS_KEY_FILE`-এ শুধু তার path দিন। File বানাতে:
+
+```bash
+node -e "require('fs').writeFileSync(require('os').homedir() + '/.deploycraft.key', require('crypto').randomBytes(32).toString('hex'), { flag: 'wx' })"
+```
+
+- Key হারালে আগে save করা env var আর পড়া যাবে না। একটা offline copy রাখুন।
+- Code: `encryptSecret` / `decryptSecret` (`core/secrets.ts`), build step-এর env আর log mask-এর জন্য `prepareBuildEnv` (`worker/core`)।
+
 ## Response ও error
 
 - সফল: `{ success: true, message?, data, meta? }`

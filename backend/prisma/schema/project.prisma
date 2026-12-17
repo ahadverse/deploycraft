@@ -11,6 +11,10 @@ model Project {
   buildCommand    String?  @map("build_command") @db.VarChar(255)
   outputDirectory String?  @map("output_directory") @db.VarChar(255)
   rootDirectory   String?  @map("root_directory") @db.VarChar(255)
+  installCommand    String?       @map("install_command") @db.VarChar(255)
+  nodeVersion       String?       @map("node_version") @db.VarChar(20)
+  status            ProjectStatus @default(ACTIVE)
+  statusPageEnabled Boolean       @default(false) @map("status_page_enabled")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
@@ -22,6 +26,8 @@ model Project {
   incidents      Incident[]
     usageDaily         UsageDaily[]
   requestStatsHourly RequestStatsHourly[]
+  abuseReports AbuseReport[]
+
   @@index([userId])
   @@index([repoFullName])
   @@map("projects")
@@ -43,6 +49,7 @@ model Environment {
   currentDeployment Deployment?      @relation("CurrentDeployment", fields: [currentDeploymentId], references: [id], onDelete: SetNull)
   deployments       Deployment[]     @relation("EnvironmentDeployments")
   cronJobs          CronJob[]
+  incidents         Incident[]
 
   @@unique([projectId, name])
   @@index([projectId])

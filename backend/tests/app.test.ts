@@ -49,6 +49,14 @@ describe('global error handling', () => {
   });
 });
 
+describe('client IP', () => {
+  it('trusts a proxy on a private network, not a public one', () => {
+    const trust = createApp().get('trust proxy fn') as (ip: string, hop: number) => boolean;
+    expect(trust('172.18.0.2', 0)).toBe(true);
+    expect(trust('203.0.113.9', 0)).toBe(false);
+  });
+});
+
 describe('server-sent events', () => {
   it('streams events and resumes after Last-Event-ID', async () => {
     const server = createApp().listen(0);

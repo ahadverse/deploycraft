@@ -6,8 +6,9 @@ info:
     name: MIT
   description: |
     Deployment & Release Management Platform — API contract draft.
-    Sprint 1: Auth (T05/T06) + Health only. Future modules (projects, deployments,
-    releases, incidents, audit, admin) will be added sprint by sprint.
+    Sprint 1: Auth (T05/T06), Health and the GitHub webhook (T09). Future modules
+    (projects, deployments, releases, incidents, audit, admin) will be added sprint
+    by sprint.
 servers:
   - url: http://localhost:4000/api/v1
     description: Local development
@@ -124,6 +125,71 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
 
+  /webhooks/github:
+    # Served from the root, not under /api/v1.
+    servers:
+      - url: http://localhost:4000
+        description: Local development
+    post:
+      operationId: receiveGithubWebhook
+      summary: GitHub App webhook (push and pull_request events are queued)
+      tags: [Webhooks]
+      # No login: the HMAC signature over the raw body authenticates the request.
+      security: []
+      parameters:
+        - name: X-Hub-Signature-256
+          in: header
+          required: true
+          schema: { type: string, example: 'sha256=<hex HMAC of the raw body>' }
+        - name: X-GitHub-Event
+          in: header
+          required: true
+          schema: { type: string, example: push }
+        - name: X-GitHub-Delivery
+          in: header
+          required: true
+          description: A delivery id is queued only once.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Accepted. `queued` is false when there is nothing to do (ping, tag push).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [queued]
+                properties:
+                  queued: { type: boolean }
+        '400':
+          description: Missing GitHub headers, body not JSON, or unexpected payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Missing or invalid signature
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: Body larger than 1 MB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: Webhook secret not set, or the job queue is unreachable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
 components:
   securitySchemes:
     cookieAuth:
@@ -175,7 +241,7 @@ components:
         name: { type: [string, 'null'] }
         email: { type: [string, 'null'] }
         avatar: { type: [string, 'null'] }
-        platformRole: { type: string, enum: [USER, ADMIN, SUB_ADMIN] }
+        platformRole: { type: string, enum: [USER, SUPER_ADMIN, SUB_ADMIN] }
         status: { type: string, enum: [ACTIVE, SUSPENDED] }
         plan: { $ref: '#/components/schemas/Plan' }
         createdAt: { type: string, format: date-time }

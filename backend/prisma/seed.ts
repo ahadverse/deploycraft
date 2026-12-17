@@ -1,5 +1,11 @@
+import { PrismaPg } from '@prisma/adapter-pg';
 import '../src/core/load-env';
-import { prisma } from '../src/core/db';
+import { PrismaClient } from '../src/generated/prisma/client';
+
+// Own client, so seeding does not need the API's auth settings.
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
 
 async function main() {
   const plans = [
@@ -32,7 +38,7 @@ async function main() {
   for (const plan of plans) {
     await prisma.plan.upsert({
       where: { name: plan.name },
-      update: plan,
+      update: {}, // only creates missing plans
       create: plan,
     });
   }
