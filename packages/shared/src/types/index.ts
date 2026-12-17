@@ -2,6 +2,7 @@ export type * from './abuse-report';
 export type * from './announcement';
 export type * from './api';
 export type * from './audit-log';
+export type * from './build';
 export type * from './common';
 export type * from './cron-job';
 export type * from './deployment';

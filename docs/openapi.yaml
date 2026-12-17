@@ -6,9 +6,8 @@ info:
     name: MIT
   description: |
     Deployment & Release Management Platform — API contract draft.
-    Sprint 1: Auth (T05/T06), Health and the GitHub webhook (T09). Future modules
-    (projects, deployments, releases, incidents, audit, admin) will be added sprint
-    by sprint.
+    Auth (T05/T06), Health, the GitHub webhook (T09), Projects (T11) and Deployments (T14).
+    Future modules (releases, incidents, audit, admin) will be added sprint by sprint.
 servers:
   - url: http://localhost:4000/api/v1
     description: Local development
@@ -125,6 +124,522 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
 
+  /github/repos:
+    get:
+      operationId: listGithubRepos
+      summary: Repositories of the caller's GitHub App installation
+      tags: [Projects]
+      responses:
+        '200':
+          description: Repositories
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/GithubRepo' } }
+        '400':
+          description: The GitHub App is not installed on the account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '502':
+          description: GitHub did not answer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: The GitHub App is not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /projects:
+    get:
+      operationId: listProjects
+      summary: The caller's projects, newest first
+      tags: [Projects]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+      responses:
+        '200':
+          description: One page of projects
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Project' } }
+                      meta:
+                        type: object
+                        properties:
+                          page: { type: integer }
+                          limit: { type: integer }
+                          total: { type: integer }
+                          totalPages: { type: integer }
+        '400':
+          description: Invalid page or limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      operationId: createProject
+      summary: Create a project with its development, staging and production environments
+      tags: [Projects]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProject' }
+      responses:
+        '201':
+          description: The new project
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ProjectDetail' }
+        '400':
+          description: Invalid body, or not a repository of the caller's that the GitHub App can see
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: Account is suspended, or the plan allows no more projects
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: A variable key is given twice
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '502':
+          description: GitHub did not answer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: The GitHub App or the encryption key is not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /projects/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      operationId: getProject
+      summary: One project with its environments
+      tags: [Projects]
+      responses:
+        '200':
+          description: The project
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ProjectDetail' }
+        '400':
+          description: Invalid id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: No such project, or someone else's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    patch:
+      operationId: updateProject
+      summary: Change the name or the build settings
+      tags: [Projects]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProject' }
+      responses:
+        '200':
+          description: The project
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Project' }
+        '400':
+          description: Invalid id or body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: No such project, or someone else's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    delete:
+      operationId: deleteProject
+      summary: Delete a project (a running site stays up for now)
+      tags: [Projects]
+      responses:
+        '204':
+          description: Deleted
+        '400':
+          description: Invalid id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: No such project, or someone else's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /projects/{id}/environments:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      operationId: listEnvironments
+      summary: Environments and what each one is running
+      tags: [Projects]
+      responses:
+        '200':
+          description: Environments
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Environment' } }
+        '400':
+          description: Invalid id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: No such project, or someone else's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /environments/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      operationId: getEnvironment
+      summary: One environment
+      tags: [Projects]
+      responses:
+        '200':
+          description: The environment
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Environment' }
+        '400':
+          description: Invalid id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: No such environment, or someone else's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    patch:
+      operationId: updateEnvironment
+      summary: Change the branch the environment deploys
+      tags: [Projects]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [branch], properties: { branch: { type: string, maxLength: 100 } } }
+      responses:
+        '200':
+          description: The environment
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Environment' }
+        '400':
+          description: Invalid id or branch name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: No such environment, or someone else's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /projects/{id}/deployments:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      operationId: listDeployments
+      summary: Deployment history of a project, newest first
+      tags: [Deployments]
+      parameters:
+        - { name: environment, in: query, schema: { type: integer }, description: Environment id }
+        - name: status
+          in: query
+          schema: { type: string, enum: [PENDING, BUILDING, SUCCESS, FAILED, CANCELLED, ROLLED_BACK] }
+        - { name: branch, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+      responses:
+        '200':
+          description: One page of deployments
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Deployment' } }
+                      meta:
+                        type: object
+                        properties:
+                          page: { type: integer }
+                          limit: { type: integer }
+                          total: { type: integer }
+                          totalPages: { type: integer }
+        '400':
+          description: Invalid id or filter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: No such project, or someone else's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      operationId: createDeployment
+      summary: Deploy an environment by hand
+      tags: [Deployments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environmentId]
+              properties:
+                environmentId: { type: integer }
+                commitSha:
+                  type: string
+                  pattern: '^[0-9a-f]{7,40}$'
+                  description: Defaults to the head of the environment's branch.
+      responses:
+        '201':
+          description: Recorded and queued
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Deployment' }
+        '400':
+          description: Invalid body, unknown commit or branch, or the GitHub App is not installed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: Account or project is suspended
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: No such project or environment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '502':
+          description: GitHub did not answer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: The job queue is unreachable, or the GitHub App is not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /deployments/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      operationId: getDeployment
+      summary: One deployment with its steps
+      tags: [Deployments]
+      responses:
+        '200':
+          description: The deployment
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/DeploymentDetail' }
+        '400':
+          description: Invalid id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: No such deployment, or someone else's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
   /webhooks/github:
     # Served from the root, not under /api/v1.
     servers:
@@ -219,6 +734,153 @@ components:
             code: { type: string, example: UNAUTHORIZED }
             message: { type: string }
             details: {}
+
+    GithubRepo:
+      type: object
+      required: [id, fullName, private, defaultBranch]
+      properties:
+        id: { type: string }
+        fullName: { type: string, example: octo/site }
+        private: { type: boolean }
+        defaultBranch: { type: string, example: main }
+
+    Project:
+      type: object
+      required: [id, userId, name, slug, repoFullName, defaultBranch, status, createdAt]
+      properties:
+        id: { type: integer }
+        userId: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        repoFullName: { type: string }
+        repoPrivate: { type: boolean }
+        defaultBranch: { type: string }
+        framework: { type: [string, 'null'] }
+        installCommand: { type: [string, 'null'] }
+        buildCommand: { type: [string, 'null'] }
+        outputDirectory: { type: [string, 'null'] }
+        rootDirectory: { type: [string, 'null'] }
+        nodeVersion: { type: [string, 'null'] }
+        status: { type: string, enum: [ACTIVE, SUSPENDED] }
+        statusPageEnabled: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ProjectDetail:
+      allOf:
+        - $ref: '#/components/schemas/Project'
+        - type: object
+          required: [environments]
+          properties:
+            environments:
+              type: array
+              items: { $ref: '#/components/schemas/Environment' }
+
+    CreateProject:
+      type: object
+      required: [name, repoFullName]
+      properties:
+        name: { type: string, maxLength: 100 }
+        repoFullName: { type: string, example: octo/site }
+        defaultBranch: { type: string, default: main, description: The production branch }
+        framework: { type: [string, 'null'] }
+        installCommand: { type: [string, 'null'] }
+        buildCommand: { type: [string, 'null'] }
+        outputDirectory: { type: [string, 'null'] }
+        rootDirectory: { type: [string, 'null'] }
+        nodeVersion: { type: [string, 'null'] }
+        envVars:
+          type: array
+          maxItems: 100
+          description: Saved encrypted in all three environments.
+          items:
+            type: object
+            required: [key]
+            properties:
+              key: { type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]*$' }
+              value: { type: string }
+              isSecret: { type: boolean, default: false }
+
+    UpdateProject:
+      type: object
+      properties:
+        name: { type: string, maxLength: 100 }
+        framework: { type: [string, 'null'] }
+        installCommand: { type: [string, 'null'] }
+        buildCommand: { type: [string, 'null'] }
+        outputDirectory: { type: [string, 'null'] }
+        rootDirectory: { type: [string, 'null'] }
+        nodeVersion: { type: [string, 'null'] }
+
+    Environment:
+      type: object
+      required: [id, projectId, name, branch, status]
+      properties:
+        id: { type: integer }
+        projectId: { type: integer }
+        name: { type: string, example: production }
+        branch: { type: string }
+        status: { type: string, enum: [IDLE, HEALTHY, DEGRADED, DOWN] }
+        currentDeploymentId: { type: [integer, 'null'] }
+        currentDeployment:
+          description: The version that is live now.
+          type: [object, 'null']
+          properties:
+            id: { type: integer }
+            commitSha: { type: string }
+            commitMessage: { type: [string, 'null'] }
+            branch: { type: string }
+            status: { type: string }
+            url: { type: [string, 'null'] }
+            finishedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    Deployment:
+      type: object
+      required: [id, projectId, environmentId, commitSha, branch, trigger, status, createdAt]
+      properties:
+        id: { type: integer }
+        projectId: { type: integer }
+        environmentId: { type: integer }
+        releaseId: { type: [integer, 'null'] }
+        commitSha: { type: string }
+        commitMessage: { type: [string, 'null'] }
+        commitAuthor: { type: [string, 'null'] }
+        commitAt: { type: [string, 'null'], format: date-time }
+        branch: { type: string }
+        prNumber: { type: [integer, 'null'] }
+        trigger: { type: string, enum: [PUSH, MANUAL, ENV_CHANGE, CRON, ROLLBACK, REDEPLOY, PR] }
+        status: { type: string, enum: [PENDING, BUILDING, SUCCESS, FAILED, CANCELLED, ROLLED_BACK] }
+        url: { type: [string, 'null'] }
+        errorMessage: { type: [string, 'null'] }
+        rollbackOfId: { type: [integer, 'null'] }
+        rollbackReason: { type: [string, 'null'] }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    DeploymentStep:
+      type: object
+      required: [id, name, status]
+      properties:
+        id: { type: integer }
+        name:
+          type: string
+          enum: [CLONE, INSTALL, BUILD, PUSH, START, HEALTH_CHECK, TRAFFIC_SWITCH, CLEANUP]
+        status: { type: string, enum: [PENDING, RUNNING, SUCCESS, FAILED, SKIPPED] }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+
+    DeploymentDetail:
+      allOf:
+        - $ref: '#/components/schemas/Deployment'
+        - type: object
+          required: [steps]
+          properties:
+            steps:
+              type: array
+              items: { $ref: '#/components/schemas/DeploymentStep' }
 
     Plan:
       type: object

@@ -27,6 +27,17 @@ CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node_modules/.bin/t
 FROM base AS prod-deps
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter "backend..."
 
+# Build worker (T12): the same code, plus git and the Docker CLI. Runs as root for the socket.
+FROM node:24-alpine AS worker
+RUN apk add --no-cache git docker-cli docker-cli-buildx
+ENV NODE_ENV=production
+WORKDIR /repo
+COPY --from=prod-deps /repo ./
+COPY --from=build /repo/backend/dist backend/dist
+WORKDIR /repo/backend
+CMD ["node", "--enable-source-maps", "dist/worker.js"]
+
+# Keep last: a build without a target gets the API.
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /repo

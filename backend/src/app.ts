@@ -8,6 +8,7 @@ import { healthRouter } from './core/health';
 import { jsonReplacer } from './core/http/json-replacer';
 import { requestLogger } from './core/http/request-logger';
 import { AuthRoutes } from './modules/auth';
+import { DeploymentRoutes } from './modules/deployments';
 import { ProjectRoutes } from './modules/projects';
 import { WebhooksRoutes } from './modules/webhooks';
 
@@ -28,6 +29,7 @@ export function createApp() {
   if (config.NODE_ENV !== 'production') api.use(devRouter);
   api.use(AuthRoutes);
   api.use(ProjectRoutes);
+  api.use(DeploymentRoutes);
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);
