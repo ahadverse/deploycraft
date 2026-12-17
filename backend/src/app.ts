@@ -8,6 +8,7 @@ import { healthRouter } from './core/health';
 import { jsonReplacer } from './core/http/json-replacer';
 import { requestLogger } from './core/http/request-logger';
 import { AuthRoutes } from './modules/auth';
+import { WebhooksRoutes } from './modules/webhooks';
 
 export function createApp() {
   const app = express();
@@ -18,6 +19,7 @@ export function createApp() {
   app.use(requestLogger);
   app.use(helmet());
   app.use(cookieParser());
+  app.use('/webhooks', WebhooksRoutes);
   app.use(express.json({ limit: '1mb' }));
 
   const api = Router();
