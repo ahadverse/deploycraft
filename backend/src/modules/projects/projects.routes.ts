@@ -1,5 +1,9 @@
 import { Router } from 'express';
-import { createProjectSchema, updateProjectSchema } from '@deploycraft/shared';
+import {
+  createProjectSchema,
+  updateEnvironmentSchema,
+  updateProjectSchema,
+} from '@deploycraft/shared';
 import { validateRequest } from '@/core/http/validate-request';
 import { checkAuth } from '@/modules/auth';
 import { ProjectController } from './projects.controller';
@@ -23,5 +27,11 @@ router.patch(
 router.delete('/projects/:id', checkAuth(), ProjectController.deleteProject);
 router.get('/projects/:id/environments', checkAuth(), ProjectController.listProjectEnvironments);
 router.get('/environments/:id', checkAuth(), ProjectController.getEnvironment);
+router.patch(
+  '/environments/:id',
+  checkAuth(),
+  validateRequest(updateEnvironmentSchema),
+  ProjectController.updateEnvironment,
+);
 router.get('/github/repos', checkAuth(), ProjectController.listGithubRepos);
 export const ProjectRoutes = router;

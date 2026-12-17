@@ -18,6 +18,11 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 /** A setting that can be left out, or cleared with null. */
 const setting = (max: number) => text(max).nullable().optional();
 const queryId = z.coerce.number().int().positive();
+// Git's own rules. The name also ends up in a GitHub API path, so ".." must never pass.
+const branchName = text(100).refine(
+  (name) => !/[\s~^:?*[\\]|\.\.|@\{|\/\/|\/\.|^[-/.]|[/.]$|\.lock$/.test(name),
+  'Not a valid branch name',
+);
 
 export const envVarInputSchema = z.object({
   key: z
@@ -44,12 +49,12 @@ export const createProjectSchema = z.object({
     .string()
     .max(200)
     .regex(/^[\w.-]+\/[\w.-]+$/, 'Use owner/name'),
-  defaultBranch: text(100).default('main'),
+  defaultBranch: branchName.default('main'),
   ...buildSettings,
   envVars: z.array(envVarInputSchema).max(100).default([]),
 });
 export const updateProjectSchema = z.object({ name: text(100).optional(), ...buildSettings });
-export const updateEnvironmentSchema = z.object({ branch: text(100) });
+export const updateEnvironmentSchema = z.object({ branch: branchName });
 export const saveEnvSchema = z.object({ variables: z.array(envVarInputSchema).max(100) });
 
 export const createDeploymentSchema = z.object({

@@ -1,0 +1,250 @@
+import request from 'supertest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '@/app';
+import { jwtUtils } from '@/core/jwt';
+import { decryptSecret } from '@/core/secrets';
+
+const dirs = await vi.hoisted(async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-test-'));
+  fs.writeFileSync(path.join(root, 'key'), 'ef'.repeat(32));
+  process.env.SECRETS_KEY_FILE = path.join(root, 'key');
+  return { root };
+});
+
+const db = vi.hoisted(() => ({
+  user: { findUnique: vi.fn() },
+  project: {
+    findUnique: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
+  environment: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+}));
+vi.mock('@/core/db', () => ({ prisma: db, pingDatabase: vi.fn() }));
+
+const github = vi.hoisted(() => ({
+  getRepository: vi.fn(),
+  getUserInstallationId: vi.fn(),
+  listInstallationRepos: vi.fn(),
+}));
+vi.mock('@/core/github/app', () => github);
+
+const OWNER = 7;
+const GITHUB_ID = 99;
+const app = createApp();
+const as = async (userId: number) => `token=${await jwtUtils.sign({ userId, role: 'USER' })}`;
+
+const user = {
+  id: OWNER,
+  githubId: BigInt(GITHUB_ID),
+  status: 'ACTIVE',
+  plan: { name: 'Free', maxProjects: 3 },
+  _count: { projects: 0 },
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  db.user.findUnique.mockResolvedValue(user);
+  db.project.findUnique.mockResolvedValue(null);
+  db.project.create.mockResolvedValue({ id: 3 });
+  github.getRepository.mockResolvedValue({ id: 500, private: true, ownerId: GITHUB_ID });
+});
+
+afterAll(async () => {
+  const { rm } = await import('node:fs/promises');
+  await rm(dirs.root, { recursive: true, force: true });
+});
+
+const body = {
+  name: 'My App',
+  repoFullName: 'octo/site',
+  envVars: [{ key: 'API_KEY', value: 'sk-secret', isSecret: true }],
+};
+const create = async (payload: object = body) =>
+  request(app)
+    .post('/api/v1/projects')
+    .set('Cookie', await as(OWNER))
+    .send(payload);
+
+interface Created {
+  data: {
+    slug: string;
+    repoId: bigint;
+    environments: {
+      create: {
+        name: string;
+        branch: string;
+        envVars: { create: { key: string; valueEncrypted: string }[] };
+      }[];
+    };
+  };
+}
+const created = () => (db.project.create.mock.calls[0]![0] as Created).data;
+
+describe('create a project (T11)', () => {
+  it('makes the three environments, each with its own branch', async () => {
+    expect((await create({ ...body, defaultBranch: 'trunk' })).status).toBe(201);
+
+    expect(created().slug).toBe('my-app');
+    expect(created().repoId).toBe(500n);
+    expect(created().environments.create.map((e) => [e.name, e.branch])).toEqual([
+      ['development', 'develop'],
+      ['staging', 'staging'],
+      ['production', 'trunk'],
+    ]);
+  });
+
+  it('stores the first variables encrypted, in every environment', async () => {
+    await create();
+
+    for (const environment of created().environments.create) {
+      const [variable] = environment.envVars.create;
+      expect(variable!.valueEncrypted).not.toContain('sk-secret');
+      expect(decryptSecret(variable!.valueEncrypted)).toBe('sk-secret');
+    }
+  });
+
+  it('refuses a repository that is not the user’s own, or that the App cannot see', async () => {
+    // Someone else installed the App on it: readable by the App, not this user's.
+    github.getRepository.mockResolvedValueOnce({ id: 500, private: true, ownerId: 12345 });
+    const foreign = await create();
+    github.getRepository.mockResolvedValueOnce(null);
+    const unknown = await create();
+
+    expect(foreign.status).toBe(400);
+    // The same answer, so a private repository cannot be probed for.
+    expect(foreign.body).toEqual(unknown.body);
+    expect(db.project.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a full plan and a suspended account', async () => {
+    db.user.findUnique.mockResolvedValueOnce({ ...user, _count: { projects: 3 } });
+    expect((await create()).status).toBe(403);
+    db.user.findUnique.mockResolvedValueOnce({ ...user, status: 'SUSPENDED' });
+    expect((await create()).status).toBe(403);
+    expect(github.getRepository).not.toHaveBeenCalled();
+  });
+
+  it('validates the body', async () => {
+    expect((await create({ name: 'x' })).status).toBe(400);
+    expect((await create({ ...body, repoFullName: 'no-slash' })).status).toBe(400);
+    expect((await create({ ...body, defaultBranch: '../../x' })).status).toBe(400);
+    expect(db.project.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('read and change projects (T11)', () => {
+  const owned = { id: 3, userId: OWNER, name: 'My App' };
+
+  it('lists the caller’s projects page by page', async () => {
+    db.project.findMany.mockResolvedValue([owned]);
+    db.project.count.mockResolvedValue(1);
+
+    const res = await request(app)
+      .get('/api/v1/projects?limit=5')
+      .set('Cookie', await as(OWNER))
+      .expect(200);
+
+    expect(res.body).toMatchObject({ meta: { total: 1, limit: 5 } });
+    expect(db.project.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: OWNER }, take: 5 }),
+    );
+  });
+
+  it('shows a project with its environments', async () => {
+    db.project.findUnique.mockResolvedValue({ ...owned, environments: [{ id: 5 }] });
+
+    const res = await request(app)
+      .get('/api/v1/projects/3')
+      .set('Cookie', await as(OWNER))
+      .expect(200);
+
+    expect(res.body).toMatchObject({ data: { environments: [{ id: 5 }] } });
+    expect(db.project.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 3 } }),
+    );
+  });
+
+  it('hides other users’ projects from every route', async () => {
+    db.project.findUnique.mockResolvedValue(owned);
+    db.environment.findUnique.mockResolvedValue({ id: 5, project: { userId: OWNER } });
+    const cookie = await as(8);
+
+    await request(app).get('/api/v1/projects/3').set('Cookie', cookie).expect(404);
+    await request(app).get('/api/v1/projects/3/environments').set('Cookie', cookie).expect(404);
+    await request(app).delete('/api/v1/projects/3').set('Cookie', cookie).expect(404);
+    await request(app)
+      .patch('/api/v1/projects/3')
+      .set('Cookie', cookie)
+      .send({ name: 'mine' })
+      .expect(404);
+    await request(app).get('/api/v1/environments/5').set('Cookie', cookie).expect(404);
+    await request(app)
+      .patch('/api/v1/environments/5')
+      .set('Cookie', cookie)
+      .send({ branch: 'x' })
+      .expect(404);
+
+    expect(db.project.delete).not.toHaveBeenCalled();
+    expect(db.project.update).not.toHaveBeenCalled();
+    expect(db.environment.update).not.toHaveBeenCalled();
+  });
+
+  it('changes an environment’s branch', async () => {
+    db.environment.findUnique.mockResolvedValue({ id: 5, project: { userId: OWNER } });
+    db.environment.update.mockResolvedValue({ id: 5, branch: 'release/2.0' });
+
+    const res = await request(app)
+      .patch('/api/v1/environments/5')
+      .set('Cookie', await as(OWNER))
+      .send({ branch: 'release/2.0' })
+      .expect(200);
+
+    expect(res.body).toMatchObject({ data: { branch: 'release/2.0' } });
+    expect(db.environment.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 5 }, data: { branch: 'release/2.0' } }),
+    );
+  });
+
+  it('refuses a name that git would not accept', async () => {
+    const cookie = await as(OWNER);
+    for (const branch of ['', 'a b', '../main', 'a/../b', '-x', 'x/', 'x.lock', 'a//b', 'a?b']) {
+      await request(app)
+        .patch('/api/v1/environments/5')
+        .set('Cookie', cookie)
+        .send({ branch })
+        .expect(400);
+    }
+    await request(app).get('/api/v1/environments/99999999999').set('Cookie', cookie).expect(400);
+    expect(db.environment.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /github/repos (T11)', () => {
+  const repos = async () =>
+    request(app)
+      .get('/api/v1/github/repos')
+      .set('Cookie', await as(OWNER));
+
+  it('lists the repositories of the user’s installation', async () => {
+    github.getUserInstallationId.mockResolvedValue(42);
+    github.listInstallationRepos.mockResolvedValue([{ fullName: 'octo/site' }]);
+
+    const res = await repos();
+
+    expect(res.body).toMatchObject({ data: [{ fullName: 'octo/site' }] });
+    expect(github.getUserInstallationId).toHaveBeenCalledWith(GITHUB_ID);
+    expect(github.listInstallationRepos).toHaveBeenCalledWith(42);
+  });
+
+  it('says so when the App is not installed', async () => {
+    github.getUserInstallationId.mockResolvedValue(null);
+    expect((await repos()).status).toBe(400);
+  });
+});

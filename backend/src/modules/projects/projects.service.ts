@@ -1,10 +1,16 @@
-import type { PaginationQuery } from '@deploycraft/shared';
+import type {
+  createProjectSchema,
+  PaginationQuery,
+  updateEnvironmentSchema,
+  updateProjectSchema,
+} from '@deploycraft/shared';
+import type { z } from 'zod';
 import { prisma } from '@/core/db';
 import { badRequest, forbidden, notFound, unauthorized } from '@/core/errors/app-error';
-import { getInstallationToken, getRepoInstallationId } from '@/core/github/app';
+import { getRepository, getUserInstallationId, listInstallationRepos } from '@/core/github/app';
 import { encryptSecret } from '@/core/secrets';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
-import { getUserInstallationId, listInstallationRepos } from '@/core/github/app';
+
 const projectSelect = {
   id: true,
   userId: true,
@@ -23,6 +29,34 @@ const projectSelect = {
   statusPageEnabled: true,
   createdAt: true,
   updatedAt: true,
+} as const;
+
+const environmentSelect = {
+  id: true,
+  projectId: true,
+  name: true,
+  branch: true,
+  status: true,
+  currentDeploymentId: true,
+  createdAt: true,
+  updatedAt: true,
+  currentDeployment: {
+    select: {
+      id: true,
+      commitSha: true,
+      commitMessage: true,
+      branch: true,
+      status: true,
+      url: true,
+      finishedAt: true,
+    },
+  },
+} as const;
+
+/** A project together with its environments. */
+const projectDetailSelect = {
+  ...projectSelect,
+  environments: { orderBy: { id: 'asc' }, select: environmentSelect },
 } as const;
 
 const slugify = (name: string): string =>
@@ -60,7 +94,10 @@ const listProjects = async (userId: number, { page, limit }: PaginationQuery) =>
 };
 
 const getProjectById = async (id: number, reqUser: IRequestUser) => {
-  const project = await prisma.project.findUnique({ where: { id }, select: projectSelect });
+  const project = await prisma.project.findUnique({
+    where: { id },
+    select: projectDetailSelect,
+  });
   if (!project) throw notFound('Project not found');
   assertOwnership(reqUser, project.userId);
   return project;
@@ -69,15 +106,7 @@ const getProjectById = async (id: number, reqUser: IRequestUser) => {
 const updateProject = async (
   id: number,
   reqUser: IRequestUser,
-  data: {
-    name?: string;
-    framework?: string | null;
-    installCommand?: string | null;
-    buildCommand?: string | null;
-    outputDirectory?: string | null;
-    rootDirectory?: string | null;
-    nodeVersion?: string | null;
-  },
+  data: z.infer<typeof updateProjectSchema>,
 ) => {
   const existing = await prisma.project.findUnique({
     where: { id },
@@ -100,20 +129,16 @@ const deleteProject = async (id: number, reqUser: IRequestUser) => {
   await prisma.project.delete({ where: { id } });
 };
 
+/** M2.2. Each environment deploys its own branch; PATCH /environments/:id changes it. */
+const defaultEnvironments = (defaultBranch: string) => [
+  { name: 'development', branch: 'develop' },
+  { name: 'staging', branch: 'staging' },
+  { name: 'production', branch: defaultBranch },
+];
+
 const createProject = async (
   reqUser: IRequestUser,
-  payload: {
-    name: string;
-    repoFullName: string;
-    defaultBranch: string;
-    framework?: string | null;
-    installCommand?: string | null;
-    buildCommand?: string | null;
-    outputDirectory?: string | null;
-    rootDirectory?: string | null;
-    nodeVersion?: string | null;
-    envVars: Array<{ key: string; value?: string; isSecret: boolean }>;
-  },
+  payload: z.infer<typeof createProjectSchema>,
 ) => {
   const user = await prisma.user.findUnique({
     where: { id: reqUser.userId },
@@ -125,27 +150,24 @@ const createProject = async (
     throw forbidden(`Project limit reached (${user.plan.name}: max ${user.plan.maxProjects})`);
   }
 
-  // Fetch GitHub repo info through GitHub App
-  const installationId = await getRepoInstallationId(payload.repoFullName);
-  const token = await getInstallationToken(installationId);
-  const ghRes = await fetch(`https://api.github.com/repos/${payload.repoFullName}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-    },
-  });
-  if (!ghRes.ok) {
-    throw badRequest(`Cannot access GitHub repo "${payload.repoFullName}"`);
+  // The App is installed by many accounts, so being able to read a repository is not enough:
+  // it has to be this user's own. One message for both, so nobody can probe for private repos.
+  const repo = await getRepository(payload.repoFullName);
+  if (!repo || BigInt(repo.ownerId) !== user.githubId) {
+    throw badRequest(
+      `Cannot access GitHub repo "${payload.repoFullName}". Give the GitHub App on your account access to it.`,
+    );
   }
-  const repo = (await ghRes.json()) as { id: number; private: boolean };
 
   const slug = await uniqueSlug(payload.name);
 
-  const envVarsCreate = payload.envVars.map((v) => ({
-    key: v.key,
-    valueEncrypted: encryptSecret(v.value ?? ''),
-    isSecret: v.isSecret,
-  }));
+  // The first variables go to every environment, so the first deploy of any of them has them.
+  const envVars = () =>
+    payload.envVars.map((v) => ({
+      key: v.key,
+      valueEncrypted: encryptSecret(v.value ?? ''),
+      isSecret: v.isSecret,
+    }));
 
   return prisma.project.create({
     data: {
@@ -163,26 +185,15 @@ const createProject = async (
       rootDirectory: payload.rootDirectory ?? null,
       nodeVersion: payload.nodeVersion ?? null,
       environments: {
-        create: {
-          name: 'production',
-          branch: payload.defaultBranch,
-          ...(envVarsCreate.length > 0 ? { envVars: { create: envVarsCreate } } : {}),
-        },
+        create: defaultEnvironments(payload.defaultBranch).map((environment) => ({
+          ...environment,
+          envVars: { create: envVars() },
+        })),
       },
     },
-    select: projectSelect,
+    select: projectDetailSelect,
   });
 };
-const environmentSelect = {
-  id: true,
-  projectId: true,
-  name: true,
-  branch: true,
-  status: true,
-  currentDeploymentId: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
 
 const listEnvironments = async (projectId: number, reqUser: IRequestUser) => {
   const project = await prisma.project.findUnique({
@@ -205,10 +216,18 @@ const getEnvironmentById = async (id: number, reqUser: IRequestUser) => {
     select: { ...environmentSelect, project: { select: { userId: true } } },
   });
   if (!env) throw notFound('Environment not found');
-  assertOwnership(reqUser, env.project.userId);
+  const { project, ...environment } = env;
+  assertOwnership(reqUser, project.userId);
+  return environment;
+};
 
-  const { project: _project, ...rest } = env;
-  return rest;
+const updateEnvironment = async (
+  id: number,
+  reqUser: IRequestUser,
+  data: z.infer<typeof updateEnvironmentSchema>,
+) => {
+  await getEnvironmentById(id, reqUser);
+  return prisma.environment.update({ where: { id }, data, select: environmentSelect });
 };
 
 const listGithubRepos = async (reqUser: IRequestUser) => {
@@ -231,7 +250,8 @@ export const ProjectService = {
   updateProject,
   deleteProject,
   createProject,
-    listEnvironments,
-    getEnvironmentById,
-    listGithubRepos
+  listEnvironments,
+  getEnvironmentById,
+  updateEnvironment,
+  listGithubRepos,
 };
