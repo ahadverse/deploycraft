@@ -1,5 +1,9 @@
 import type { Request, Response } from 'express';
-import { paginationQuerySchema } from '@deploycraft/shared';
+import {
+  createProjectSchema,
+  paginationQuerySchema,
+  updateProjectSchema,
+} from '@deploycraft/shared';
 import { badRequest, unauthorized } from '@/core/errors/app-error';
 import { catchAsync } from '@/core/http/catch-async';
 import {
@@ -45,7 +49,8 @@ const createProject = catchAsync(async (req: Request, res: Response) => {
   const user = req.user;
   if (!user) throw unauthorized();
 
-  const project = await ProjectService.createProject(user, req.body);
+  const payload = createProjectSchema.parse(req.body as unknown);
+  const project = await ProjectService.createProject(user, payload);
   sendCreated(res, project);
 });
 
@@ -54,7 +59,8 @@ const updateProject = catchAsync(async (req: Request, res: Response) => {
   if (!user) throw unauthorized();
 
   const id = parseId(req.params.id);
-  const project = await ProjectService.updateProject(id, user, req.body);
+  const payload = updateProjectSchema.parse(req.body as unknown);
+  const project = await ProjectService.updateProject(id, user, payload);
   sendSuccess(res, project);
 });
 

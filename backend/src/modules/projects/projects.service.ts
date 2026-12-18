@@ -207,8 +207,16 @@ const getEnvironmentById = async (id: number, reqUser: IRequestUser) => {
   if (!env) throw notFound('Environment not found');
   assertOwnership(reqUser, env.project.userId);
 
-  const { project: _project, ...rest } = env;
-  return rest;
+  return {
+    id: env.id,
+    projectId: env.projectId,
+    name: env.name,
+    branch: env.branch,
+    status: env.status,
+    currentDeploymentId: env.currentDeploymentId,
+    createdAt: env.createdAt,
+    updatedAt: env.updatedAt,
+  };
 };
 
 const listGithubRepos = async (reqUser: IRequestUser) => {
