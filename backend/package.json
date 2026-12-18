@@ -15,6 +15,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "postinstall": "prisma generate",
     "dev:api": "node init && node --watch --watch-preserve-output --import tsx src/server.ts",
+     "worker": "node --watch --watch-preserve-output --import tsx src/worker/index.ts",  
     "dev:types": "node init && tsc -p tsconfig.json --watch --preserveWatchOutput --pretty"
   },
   "dependencies": {
