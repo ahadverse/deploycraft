@@ -9,7 +9,10 @@ import { jsonReplacer } from './core/http/json-replacer';
 import { requestLogger } from './core/http/request-logger';
 import { AuthRoutes } from './modules/auth';
 import { ProjectRoutes } from './modules/projects';
+
+
 import { WebhooksRoutes } from './modules/webhooks';
+import { IncidentRoutes } from './modules/incidents';
 import { ReleaseRoutes } from './modules/releases';
 export function createApp() {
   const app = express();
@@ -29,6 +32,7 @@ export function createApp() {
   api.use(AuthRoutes);
   api.use(ProjectRoutes);
     api.use(ReleaseRoutes);
+        api.use(IncidentRoutes);
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);
