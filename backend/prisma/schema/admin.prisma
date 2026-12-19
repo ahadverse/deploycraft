@@ -15,21 +15,21 @@ model Announcement {
 }
 
 model AbuseReport {
-  id           Int               @id @default(autoincrement())
+  id            Int               @id @default(autoincrement())
   projectId     Int               @map("project_id")
   reporterEmail String            @map("reporter_email") @db.VarChar(255)
   userId        Int?              @map("user_id")
-  reason       String            @db.VarChar(100)
-  details      String?           @db.Text
-  status       AbuseReportStatus @default(PENDING)
-  resolvedById Int?              @map("resolved_by_id")
-  resolvedAt   DateTime?         @map("resolved_at")
-  note         String?           @db.Text
-  createdAt    DateTime          @default(now()) @map("created_at")
-  updatedAt    DateTime          @updatedAt @map("updated_at")
-  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  user       User?   @relation(fields: [userId], references: [id])
-  resolvedBy User? @relation("ResolvedBy", fields: [resolvedById], references: [id])
+  reason        String            @db.VarChar(100)
+  details       String?           @db.Text
+  status        AbuseReportStatus @default(PENDING)
+  resolvedById  Int?              @map("resolved_by_id")
+  resolvedAt    DateTime?         @map("resolved_at")
+  note          String?           @db.Text
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+  project       Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user          User?             @relation(fields: [userId], references: [id])
+  resolvedBy    User?             @relation("ResolvedBy", fields: [resolvedById], references: [id])
 
   @@index([status])
   @@index([userId])
