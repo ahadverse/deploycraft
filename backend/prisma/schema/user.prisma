@@ -23,7 +23,7 @@ model User {
   platformRole    PlatformRole @default(USER) @map("platform_role")
   planId          Int          @map("plan_id")
   status          UserStatus   @default(ACTIVE)
-  suspendedReason String?      @db.Text @map("suspended_reason")
+  suspendedReason String?      @map("suspended_reason") @db.Text
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
 
@@ -34,16 +34,17 @@ model User {
   notificationChannels NotificationChannel[]
   announcements        Announcement[]
   abuseReports         AbuseReport[]
-  resolvedReports      AbuseReport[] @relation("ResolvedBy")
+  resolvedReports      AbuseReport[]         @relation("ResolvedBy")
 
   // Batch B back-relation
-  projects Project[]
-    triggeredDeployments Deployment[]
-      releases       Release[]
-  incidents      Incident[]
-  incidentEvents IncidentEvent[]
-  postmortems    Postmortem[]
-    auditLogs AuditLog[]
-  ownedAuditLogs AuditLog[] @relation("AuditOwner")
+  projects             Project[]
+  triggeredDeployments Deployment[]
+  releases             Release[]
+  incidents            Incident[]
+  incidentEvents       IncidentEvent[]
+  postmortems          Postmortem[]
+  auditLogs            AuditLog[]
+  ownedAuditLogs       AuditLog[]      @relation("AuditOwner")
+
   @@map("users")
 }

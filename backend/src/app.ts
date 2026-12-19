@@ -13,6 +13,7 @@ import { ProjectRoutes } from './modules/projects';
 
 import { WebhooksRoutes } from './modules/webhooks';
 import { IncidentRoutes } from './modules/incidents';
+import { AuditRoutes } from './modules/audit';
 import { ReleaseRoutes } from './modules/releases';
 export function createApp() {
   const app = express();
@@ -33,6 +34,7 @@ export function createApp() {
   api.use(ProjectRoutes);
     api.use(ReleaseRoutes);
         api.use(IncidentRoutes);
+            api.use(AuditRoutes);
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

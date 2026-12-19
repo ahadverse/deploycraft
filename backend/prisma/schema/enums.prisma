@@ -3,7 +3,6 @@ enum PlatformRole {
   SUPER_ADMIN
   SUB_ADMIN
 
-
   @@map("platform_role")
 }
 
@@ -13,6 +12,7 @@ enum UserStatus {
 
   @@map("user_status")
 }
+
 enum ChannelType {
   SLACK
   DISCORD
@@ -37,12 +37,12 @@ enum AbuseReportStatus {
 
   @@map("abuse_report_status")
 }
+
 enum EnvironmentStatus {
   IDLE
   HEALTHY
   DEGRADED
   DOWN
-
 
   @@map("environment_status")
 }
@@ -53,9 +53,9 @@ enum DomainSslStatus {
   ACTIVE
   FAILED
 
-
   @@map("domain_ssl_status")
 }
+
 enum DeploymentStatus {
   PENDING
   BUILDING
@@ -75,7 +75,6 @@ enum DeploymentTrigger {
   ROLLBACK
   REDEPLOY
   PR
-
 
   @@map("deployment_trigger")
 }
@@ -100,7 +99,6 @@ enum DeploymentStepName {
   TRAFFIC_SWITCH
   CLEANUP
 
-
   @@map("deployment_step_name")
 }
 
@@ -111,12 +109,12 @@ enum CronRunStatus {
 
   @@map("cron_run_status")
 }
+
 enum ReleaseStatus {
   PLANNED
   IN_PROGRESS
   RELEASED
   ROLLED_BACK
-
 
   @@map("release_status")
 }
@@ -127,7 +125,6 @@ enum IncidentSeverity {
   SEV3
   SEV4
 
-
   @@map("incident_severity")
 }
 
@@ -137,7 +134,6 @@ enum IncidentStatus {
   MITIGATED
   RESOLVED
   CLOSED
-
 
   @@map("incident_status")
 }
