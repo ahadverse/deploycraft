@@ -27,9 +27,26 @@ CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node_modules/.bin/t
 FROM base AS prod-deps
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter "backend..."
 
+FROM docker:29-cli AS docker-cli
+
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /repo
+RUN apk add --no-cache ca-certificates curl git tar
+COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
+ARG NIXPACKS_VERSION=1.41.0
+RUN set -eux; \
+  case "$(uname -m)" in \
+    x86_64) \
+      curl -fsSL "https://github.com/railwayapp/nixpacks/releases/download/v${NIXPACKS_VERSION}/nixpacks-v${NIXPACKS_VERSION}-x86_64-unknown-linux-musl.tar.gz" -o /tmp/nixpacks.tar.gz; \
+      tar -xzf /tmp/nixpacks.tar.gz -C /usr/local/bin nixpacks; \
+      rm -f /tmp/nixpacks.tar.gz ;; \
+    aarch64) \
+      curl -fsSL "https://github.com/railwayapp/nixpacks/releases/download/v${NIXPACKS_VERSION}/nixpacks-v${NIXPACKS_VERSION}-aarch64-unknown-linux-musl.tar.gz" -o /tmp/nixpacks.tar.gz; \
+      tar -xzf /tmp/nixpacks.tar.gz -C /usr/local/bin nixpacks; \
+      rm -f /tmp/nixpacks.tar.gz ;; \
+    *) echo "Unsupported Nixpacks architecture: $(uname -m)" >&2; exit 1 ;; \
+  esac
 COPY --from=prod-deps /repo ./
 COPY --from=build /repo/backend/dist backend/dist
 WORKDIR /repo/backend
