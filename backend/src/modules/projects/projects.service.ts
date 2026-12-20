@@ -2,7 +2,8 @@ import type { PaginationQuery } from '@deploycraft/shared';
 import { prisma } from '@/core/db';
 import { badRequest, forbidden, notFound, unauthorized } from '@/core/errors/app-error';
 import { getInstallationToken, getRepoInstallationId } from '@/core/github/app';
-import { encryptSecret } from '@/core/secrets';
+import { decryptSecret, encryptSecret } from '@/core/secrets';
+import { enqueueDeploymentBuild } from '@/core/queue';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
 import { getUserInstallationId, listInstallationRepos } from '@/core/github/app';
 const projectSelect = {
@@ -141,6 +142,11 @@ const createProject = async (
 
   const slug = await uniqueSlug(payload.name);
 
+  for (const variable of payload.envVars) {
+    if (variable.isSecret && variable.value === undefined) {
+      throw badRequest(`Secret environment variable "${variable.key}" requires a value`);
+    }
+  }
   const envVarsCreate = payload.envVars.map((v) => ({
     key: v.key,
     valueEncrypted: encryptSecret(v.value ?? ''),
@@ -219,6 +225,169 @@ const getEnvironmentById = async (id: number, reqUser: IRequestUser) => {
   };
 };
 
+const loadEnvironmentForUser = async (id: number, reqUser: IRequestUser) => {
+  const env = await prisma.environment.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      projectId: true,
+      name: true,
+      branch: true,
+      status: true,
+      currentDeploymentId: true,
+      project: { select: { userId: true } },
+    },
+  });
+  if (!env) throw notFound('Environment not found');
+  assertOwnership(reqUser, env.project.userId);
+  return env;
+};
+
+const createEnvironment = async (
+  projectId: number,
+  reqUser: IRequestUser,
+  payload: { name: string; branch: string },
+) => {
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { id: true, userId: true },
+  });
+  if (!project) throw notFound('Project not found');
+  assertOwnership(reqUser, project.userId);
+
+  return prisma.environment.create({
+    data: { projectId, name: payload.name, branch: payload.branch },
+    select: environmentSelect,
+  });
+};
+
+const updateEnvironment = async (
+  id: number,
+  reqUser: IRequestUser,
+  payload: { name?: string; branch?: string },
+) => {
+  await loadEnvironmentForUser(id, reqUser);
+  return prisma.environment.update({
+    where: { id },
+    data: payload,
+    select: environmentSelect,
+  });
+};
+
+const deleteEnvironment = async (id: number, reqUser: IRequestUser) => {
+  await loadEnvironmentForUser(id, reqUser);
+  await prisma.environment.delete({ where: { id } });
+};
+
+const listEnvironmentVariables = async (id: number, reqUser: IRequestUser) => {
+  await loadEnvironmentForUser(id, reqUser);
+  const variables = await prisma.envVar.findMany({
+    where: { environmentId: id },
+    orderBy: { key: 'asc' },
+    select: { id: true, key: true, valueEncrypted: true, isSecret: true },
+  });
+  return variables.map(({ id: variableId, key, valueEncrypted, isSecret }) => ({
+    id: variableId,
+    key,
+    value: isSecret ? null : decryptSecret(valueEncrypted),
+    isSecret,
+  }));
+};
+
+const saveEnvironmentVariables = async (
+  id: number,
+  reqUser: IRequestUser,
+  variables: Array<{ key: string; value?: string; isSecret: boolean }>,
+) => {
+  const env = await loadEnvironmentForUser(id, reqUser);
+  const existing = await prisma.envVar.findMany({
+    where: { environmentId: id },
+    select: { id: true, key: true, valueEncrypted: true, isSecret: true },
+  });
+  const existingByKey = new Map(existing.map((variable) => [variable.key, variable]));
+
+  let changed =
+    existing.length !== variables.length ||
+    existing.some((variable) => !variables.some((next) => next.key === variable.key));
+  const creates = variables.map((variable) => {
+    const oldVariable = existingByKey.get(variable.key);
+    if (variable.value === undefined) {
+      if (!oldVariable) {
+        if (variable.isSecret) {
+          throw badRequest(`Secret environment variable "${variable.key}" requires a value`);
+        }
+        changed = true;
+        return {
+          key: variable.key,
+          valueEncrypted: encryptSecret(''),
+          isSecret: variable.isSecret,
+        };
+      }
+      if (!variable.isSecret && oldVariable.isSecret) {
+        changed = true;
+      } else if (variable.isSecret !== oldVariable.isSecret) {
+        changed = true;
+      }
+      return {
+        key: variable.key,
+        valueEncrypted: oldVariable.valueEncrypted,
+        isSecret: variable.isSecret,
+      };
+    }
+
+    if (oldVariable) {
+      const oldValue = decryptSecret(oldVariable.valueEncrypted);
+      if (oldValue !== variable.value || variable.isSecret !== oldVariable.isSecret) changed = true;
+    } else {
+      changed = true;
+    }
+    return {
+      key: variable.key,
+      valueEncrypted: encryptSecret(variable.value),
+      isSecret: variable.isSecret,
+    };
+  });
+
+  await prisma.$transaction([
+    prisma.envVar.deleteMany({ where: { environmentId: id } }),
+    prisma.envVar.createMany({ data: creates.map((variable) => ({ environmentId: id, ...variable })) }),
+  ]);
+
+  if (changed && env.currentDeploymentId) {
+    const current = await prisma.deployment.findUnique({
+      where: { id: env.currentDeploymentId },
+      select: {
+        commitSha: true,
+        commitMessage: true,
+        commitAuthor: true,
+        commitAt: true,
+        prNumber: true,
+      },
+    });
+    if (current) {
+      const deployment = await prisma.deployment.create({
+        data: {
+          projectId: env.projectId,
+          environmentId: id,
+          commitSha: current.commitSha,
+          commitMessage: current.commitMessage,
+          commitAuthor: current.commitAuthor,
+          commitAt: current.commitAt,
+          branch: env.branch,
+          prNumber: current.prNumber,
+          triggeredById: reqUser.userId,
+          trigger: 'ENV_CHANGE',
+          status: 'PENDING',
+        },
+        select: { id: true },
+      });
+      await enqueueDeploymentBuild(deployment.id);
+    }
+  }
+
+  return listEnvironmentVariables(id, reqUser);
+};
+
 const listGithubRepos = async (reqUser: IRequestUser) => {
   const user = await prisma.user.findUnique({
     where: { id: reqUser.userId },
@@ -239,7 +408,12 @@ export const ProjectService = {
   updateProject,
   deleteProject,
   createProject,
-    listEnvironments,
-    getEnvironmentById,
-    listGithubRepos
+  listEnvironments,
+  getEnvironmentById,
+  createEnvironment,
+  updateEnvironment,
+  deleteEnvironment,
+  listEnvironmentVariables,
+  saveEnvironmentVariables,
+  listGithubRepos,
 };

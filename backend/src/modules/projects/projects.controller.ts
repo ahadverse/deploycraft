@@ -1,7 +1,10 @@
 import type { Request, Response } from 'express';
 import {
   createProjectSchema,
+  createEnvironmentSchema,
   paginationQuerySchema,
+  saveEnvSchema,
+  updateEnvironmentSchema,
   updateProjectSchema,
 } from '@deploycraft/shared';
 import { badRequest, unauthorized } from '@/core/errors/app-error';
@@ -91,6 +94,54 @@ const getEnvironment = catchAsync(async (req: Request, res: Response) => {
   sendSuccess(res, env);
 });
 
+const createEnvironment = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const projectId = parseId(req.params.id);
+  const payload = createEnvironmentSchema.parse(req.body as unknown);
+  const env = await ProjectService.createEnvironment(projectId, user, payload);
+  sendCreated(res, env);
+});
+
+const updateEnvironment = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const id = parseId(req.params.id);
+  const payload = updateEnvironmentSchema.parse(req.body as unknown);
+  const env = await ProjectService.updateEnvironment(id, user, payload);
+  sendSuccess(res, env);
+});
+
+const deleteEnvironment = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const id = parseId(req.params.id);
+  await ProjectService.deleteEnvironment(id, user);
+  sendNoContent(res);
+});
+
+const listEnvironmentVariables = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const id = parseId(req.params.id);
+  const variables = await ProjectService.listEnvironmentVariables(id, user);
+  sendSuccess(res, variables);
+});
+
+const saveEnvironmentVariables = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const id = parseId(req.params.id);
+  const payload = saveEnvSchema.parse(req.body as unknown);
+  const variables = await ProjectService.saveEnvironmentVariables(id, user, payload.variables);
+  sendSuccess(res, variables);
+});
+
 const listGithubRepos = catchAsync(async (req: Request, res: Response) => {
   const user = req.user;
   if (!user) throw unauthorized();
@@ -107,5 +158,10 @@ export const ProjectController = {
   deleteProject,
   listProjectEnvironments,
   getEnvironment,
+  createEnvironment,
+  updateEnvironment,
+  deleteEnvironment,
+  listEnvironmentVariables,
+  saveEnvironmentVariables,
   listGithubRepos,
 };

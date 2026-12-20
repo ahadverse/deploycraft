@@ -43,10 +43,18 @@ function toNanoseconds(timestamp: string): string {
 
 function parseDockerLine(raw: string): RuntimeLog {
   const match = /^(\d{4}-\d\d-\d\dT\S+)\s(.*)$/.exec(raw);
-  return match ? { timestamp: match[1], line: match[2] } : { timestamp: new Date().toISOString(), line: raw };
+  if (match?.[1] !== undefined && match?.[2] !== undefined) {
+    return { timestamp: match[1], line: match[2] };
+  }
+
+  return { timestamp: new Date().toISOString(), line: raw };
 }
 
-async function pushToLoki(deploymentId: number, projectId: number, logs: RuntimeLog[]): Promise<void> {
+async function pushToLoki(
+  deploymentId: number,
+  projectId: number,
+  logs: RuntimeLog[],
+): Promise<void> {
   if (logs.length === 0) return;
   const response = await fetch(`${config.LOKI_URL.replace(/\/$/, '')}/loki/api/v1/push`, {
     method: 'POST',
@@ -67,7 +75,12 @@ async function pushToLoki(deploymentId: number, projectId: number, logs: Runtime
   if (!response.ok) throw new Error(`Loki returned HTTP ${response.status}`);
 }
 
-function startCollector(deploymentId: number, projectId: number, name: string, mask: (line: string) => string) {
+function startCollector(
+  deploymentId: number,
+  projectId: number,
+  name: string,
+  mask: (line: string) => string,
+) {
   const child = spawn('docker', ['logs', '--follow', '--timestamps', name], {
     env: dockerEnvironment(),
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -86,7 +99,10 @@ function startCollector(deploymentId: number, projectId: number, name: string, m
         pending.splice(0, batch.length);
       }
     } catch (error) {
-      logger.warn({ deploymentId, error: error instanceof Error ? error.message : String(error) }, 'Could not push runtime logs to Loki');
+      logger.warn(
+        { deploymentId, error: error instanceof Error ? error.message : String(error) },
+        'Could not push runtime logs to Loki',
+      );
     } finally {
       flushing = false;
     }
@@ -112,9 +128,13 @@ function startCollector(deploymentId: number, projectId: number, name: string, m
   }
   if (child.stderr) {
     const errors = createInterface({ input: child.stderr, crlfDelay: Infinity });
-    errors.on('line', (line) => logger.warn({ deploymentId, line: mask(line) }, 'Docker log stream error'));
+    errors.on('line', (line) =>
+      logger.warn({ deploymentId, line: mask(line) }, 'Docker log stream error'),
+    );
   }
-  child.on('error', (error) => logger.warn({ deploymentId, error: error.message }, 'Runtime log stream stopped'));
+  child.on('error', (error) =>
+    logger.warn({ deploymentId, error: error.message }, 'Runtime log stream stopped'),
+  );
   child.on('close', () => {
     clearInterval(collector.timer);
     void collector.flush().finally(() => collectors.delete(deploymentId));
@@ -148,7 +168,10 @@ async function reconcileCollectors(): Promise<void> {
       );
     }
   } catch (error) {
-    logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'Runtime log reconciliation failed');
+    logger.warn(
+      { error: error instanceof Error ? error.message : String(error) },
+      'Runtime log reconciliation failed',
+    );
   } finally {
     scanRunning = false;
   }
