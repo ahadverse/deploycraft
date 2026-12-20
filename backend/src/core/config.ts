@@ -19,6 +19,10 @@ const schema = z.object({
 
   // Queue (T08)
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://localhost:6379'),
+  LOKI_URL: z.url().default('http://localhost:3100'),
+  CADDY_ADMIN_URL: optional,
+  CADDY_INGRESS_NETWORK: optional,
+  APP_BASE_URL: z.url().default('http://localhost'),
 
   // GitHub App (T08). Not the OAuth App above. Without these, only the App features fail.
   GITHUB_APP_ID: optional,

@@ -89,6 +89,9 @@ services:
       GITHUB_APP_ID: ${GITHUB_APP_ID:-}
       GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      SECRETS_KEY_FILE: /run/secrets/deploycraft-env-key
+    volumes:
+      - ${SECRETS_KEY_HOST_FILE:-/dev/null}:/run/secrets/deploycraft-env-key:ro
     depends_on:
       redis:
         condition: service_healthy
@@ -105,6 +108,92 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  worker:
+    <<: *service
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    # The worker reaches Docker only through an API-filtering proxy.
+    user: node
+    command: ['node', '--enable-source-maps', 'dist/worker/index.js']
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: *database-url
+      REDIS_URL: redis://redis:6379
+      LOKI_URL: http://loki:3100
+      CADDY_ADMIN_URL: http://caddy:2019
+      CADDY_INGRESS_NETWORK: deploycraft-ingress
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in infra/.env}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?set GITHUB_CLIENT_ID in infra/.env}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?set GITHUB_CLIENT_SECRET in infra/.env}
+      GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL:-http://localhost/api/v1/auth/github/callback}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      SECRETS_KEY_FILE: /run/secrets/deploycraft-env-key
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
+    volumes:
+      - ${SECRETS_KEY_HOST_FILE:-/dev/null}:/run/secrets/deploycraft-env-key:ro
+    networks:
+      - default
+      - docker-api
+      - app-ingress
+    cpus: 2
+    mem_limit: 2g
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=512m
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      docker-socket-proxy:
+        condition: service_started
+      loki:
+        condition: service_started
+      caddy:
+        condition: service_healthy
+
+  docker-socket-proxy:
+    <<: *service
+    image: tecnativa/docker-socket-proxy:3.4
+    environment:
+      # Build, container lifecycle and per-user bridge API are required. Exec is
+      # disabled; the worker can create/start/inspect/stop containers via Docker.
+      POST: '1'
+      BUILD: '1'
+      NETWORKS: '1'
+      CONTAINERS: '1'
+      SESSION: '1'
+      INFO: '1'
+      IMAGES: '1'
+      EXEC: '0'
+      VOLUMES: '0'
+      SYSTEM: '0'
+      SWARM: '0'
+      AUTH: '0'
+      SECRETS: '0'
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /run
+      - /tmp
 
   web:
     <<: *service
@@ -136,6 +225,9 @@ services:
       - '${HTTPS_PORT:-443}:443'
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    networks:
+      - default
+      - app-ingress
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -147,6 +239,7 @@ services:
         condition: service_healthy
       admin:
         condition: service_healthy
+    # Expose no host port for :8081 or the Admin API; both stay internal.
     healthcheck:
       test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:9180/metrics']
       interval: 10s
@@ -239,3 +332,12 @@ volumes:
   loki-data:
   grafana-data:
   glitchtip-uploads:
+
+networks:
+  default:
+  app-ingress:
+    name: deploycraft-ingress
+    internal: true
+  # Only worker and the socket proxy can reach this network. It is not published.
+  docker-api:
+    internal: true

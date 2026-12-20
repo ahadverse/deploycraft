@@ -8,8 +8,9 @@
   },
   "scripts": {
     "all": "npx --yes pnpm@10.15.0 install",
-    "dev": "node init && concurrently -n api,types,web,admin -c green,blue,magenta,yellow \"pnpm --silent -C backend dev:api\" \"pnpm --silent -C backend dev:types\" \"pnpm --silent -C frontend dev\" \"pnpm --silent -C admin dev\"",
+    "dev": "node init && concurrently -n api,types,web,admin,worker -c green,blue,magenta,yellow,cyan \"pnpm --silent -C backend dev:api\" \"pnpm --silent -C backend dev:types\" \"pnpm --silent -C frontend dev\" \"pnpm --silent -C admin dev\" \"pnpm --silent -C backend worker\"",
     "dev:backend": "node init && pnpm -C backend run dev",
+    "worker": "node init && pnpm -C backend run worker",
     "dev:frontend": "node init && pnpm -C frontend run dev",
     "dev:admin": "node init && pnpm -C admin run dev",
     "build": "node init && pnpm --filter \"!deploycraft\" run build",

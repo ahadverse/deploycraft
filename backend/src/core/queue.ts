@@ -1,4 +1,9 @@
-import { GITHUB_EVENTS_QUEUE, type GithubEventJob } from '@deploycraft/shared';
+import {
+  DEPLOYMENT_BUILD_QUEUE,
+  GITHUB_EVENTS_QUEUE,
+  type DeploymentBuildJob,
+  type GithubEventJob,
+} from '@deploycraft/shared';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { config } from './config';
@@ -9,6 +14,7 @@ const ADD_TIMEOUT_MS = 5_000;
 const KEEP_SECONDS = 7 * 24 * 60 * 60;
 
 let producer: { queue: Queue<GithubEventJob>; connection: Redis } | undefined;
+let buildProducer: { queue: Queue<DeploymentBuildJob>; connection: Redis } | undefined;
 
 // Connects on first use, so code that never queues anything needs no Redis.
 function githubEvents() {
@@ -50,11 +56,41 @@ export async function enqueueGithubEvent(job: GithubEventJob): Promise<void> {
   }
 }
 
+/** One durable build job per deployment. ENV_CHANGE is read from the deployment row. */
+export async function enqueueDeploymentBuild(deploymentId: number): Promise<void> {
+  if (!buildProducer) {
+    const connection = new Redis(config.REDIS_URL, {
+      maxRetriesPerRequest: 1,
+      enableOfflineQueue: false,
+    });
+    connection.on('error', (error) => logger.error(`Redis: ${error.message}`));
+    const queue = new Queue<DeploymentBuildJob>(DEPLOYMENT_BUILD_QUEUE, { connection });
+    queue.on('error', (error) => logger.error(`Build queue: ${error.message}`));
+    buildProducer = { queue, connection };
+  }
+
+  await buildProducer.queue.add(
+    'build',
+    { deploymentId },
+    {
+      jobId: `deployment-${deploymentId}`,
+      attempts: 3,
+      backoff: { type: 'exponential', delay: 5_000 },
+      removeOnComplete: { age: KEEP_SECONDS },
+      removeOnFail: { age: KEEP_SECONDS },
+    },
+  );
+}
+
 export async function closeQueues(): Promise<void> {
-  if (!producer) return;
-  const { queue, connection } = producer;
+  const producers = [producer, buildProducer].filter((value) => value !== undefined);
   producer = undefined;
-  // close() waits for a connection, which never comes if Redis is down.
-  if (connection.status === 'ready') await queue.close();
-  connection.disconnect();
+  buildProducer = undefined;
+  await Promise.all(
+    producers.map(async ({ queue, connection }) => {
+      // close() waits for a connection, which never comes if Redis is down.
+      if (connection.status === 'ready') await queue.close();
+      connection.disconnect();
+    }),
+  );
 }
