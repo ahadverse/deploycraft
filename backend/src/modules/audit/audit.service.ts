@@ -146,7 +146,7 @@ const listAuditLogs = async (
 ) => {
   const where: Prisma.AuditLogWhereInput & { projectId?: number } = {};
 
-  if (String(reqUser.role) !== 'ADMIN') {
+  if (reqUser.role !== 'SUPER_ADMIN') {
     where.ownerId = reqUser.userId;
   }
   if (filters.project !== undefined) where.projectId = filters.project;
