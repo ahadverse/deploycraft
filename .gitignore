@@ -8,8 +8,6 @@ next-env.d.ts
 *.log
 *.pem
 *.key
-**/.env
-**/.env.*
 !**/.env.example
 backend/src/generated/
 # Prisma agent skills (auto-generated per developer)

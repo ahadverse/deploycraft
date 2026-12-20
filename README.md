@@ -11,12 +11,12 @@ Self-hosted deployment ও release প্ল্যাটফর্ম। `docs/`-
 
 ## প্রথমবার setup
 
-লাগবে: Node 24 আর নিজের machine-এ PostgreSQL।
+লাগবে: Node 24, PostgreSQL, Redis, Docker Engine/Desktop, Git ও Nixpacks। GitHub repo clone/build-এর জন্য OAuth App থেকে আলাদা GitHub App-এর installation access-ও লাগবে।
 
-1. `npm run i:all` (root থেকে, সব folder-এর package একবারে)
+1. `npm run all` (root থেকে, সব folder-এর package একবারে)
 2. তিনটা env file বানান (নিচের table), আর `backend/.env`-এর `DATABASE_URL`-এ নিজের password দিন।
 3. `npm run db:setup` (database না থাকলে বানিয়ে নেবে)
-4. `npm run dev`
+4. macOS-এ একবার `brew install nixpacks` চালান; Docker Desktop চালু রাখুন। তারপর `npm run dev` চালান।
 
 | Env file | কোথা থেকে বানাবেন | কী রাখবেন |
 |---|---|---|
@@ -35,9 +35,10 @@ Self-hosted deployment ও release প্ল্যাটফর্ম। `docs/`-
 
 | Command | কাজ |
 |---|---|
-| `npm run i:all` | সব folder-এর package install |
-| `npm run dev` | তিনটা app একসাথে |
+| `npm run all` | সব folder-এর package install |
+| `npm run dev` | API, worker, frontend ও admin একসাথে |
 | `npm run dev:backend` | শুধু backend (পরিষ্কার log) |
+| `npm run worker` | শুধু queue worker |
 | `npm run dev:frontend`, `npm run dev:admin` | শুধু ওই app |
 | `npm run typecheck` / `lint` / `test` / `build` | Code যাচাই |
 | `npm run format` | Prettier |
@@ -107,3 +108,11 @@ import type { Project } from '@/modules/projects';
 
 - ID: `Id` (number), আর BIGINT table-এর জন্য `BigId` (string)।
 - `npm run lint` type দেখে যাচাই করে: `any` ব্যবহার, `await` ছাড়া promise ইত্যাদি ধরে।
+
+## Build worker (T21)
+
+GitHub push ও same-repository PR থেকে তৈরি deployment `deployment-builds` queue-তে যায়। Worker GitHub App token দিয়ে নির্দিষ্ট commit আনে। `rootDirectory`-তে Dockerfile থাকলে Docker build চলে; না থাকলে Nixpacks build চলে। তৈরি image `deploycraft/project-<id>:deployment-<id>` নামে Docker Engine-এ থাকে।
+
+`ENV_CHANGE` trigger-সহ deployment-এ Docker এবং Nixpacks দুটোই `--no-cache` দিয়ে চলে। অন্য build-এ cache ব্যবহার করা যায়। Build log `build_logs` table-এ জমা হয় এবং secret value mask করা হয়। Build সফল হলে image reference ও BUILD step-এর status সংরক্ষিত হয়; সম্পূর্ণ deployment সফল কি না পরের deploy worker ঠিক করবে।
+
+Docker Compose-এর worker image তৈরির জন্য `/var/run/docker.sock` ব্যবহার করে। এতে Docker Engine-এর build access লাগে, তাই কেবল বিশ্বস্ত project build করার পরিবেশে worker চালাবেন। Worker image-এ Docker CLI ও Nixpacks আছে।
