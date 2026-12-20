@@ -1,0 +1,247 @@
+openapi: 3.1.0
+info:
+  title: DeployCraft API
+  version: 0.1.0
+  license:
+    name: MIT
+  description: |
+    Deployment & Release Management Platform — API contract draft.
+    Sprint 1: Auth (T05/T06), Health and the GitHub webhook (T09). Future modules
+    (projects, deployments, releases, incidents, audit, admin) will be added sprint
+    by sprint.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local development
+
+security:
+  - cookieAuth: []
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: API + DB health
+      tags: [System]
+      security: []
+      responses:
+        '200':
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiSuccess'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /auth/github:
+    get:
+      operationId: initiateGithubOAuth
+      summary: Start GitHub OAuth (redirects to GitHub)
+      tags: [Auth]
+      security: []
+      responses:
+        '302':
+          description: Redirect to github.com/login/oauth/authorize
+        '400':
+          description: OAuth configuration error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /auth/github/callback:
+    get:
+      operationId: handleGithubCallback
+      summary: GitHub OAuth callback (GitHub redirects here with ?code=&state=)
+      tags: [Auth]
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema: { type: string }
+        - name: state
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '302':
+          description: |
+            On success sets `token` (httpOnly JWT cookie, 7d) and redirects to
+            FRONTEND_URL. `oauth_state` cookie is verified and cleared.
+        '400':
+          description: Invalid state or GitHub OAuth error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Clear auth cookie
+      tags: [Auth]
+      responses:
+        '204':
+          description: Logged out (token cookie cleared)
+        '401':
+          description: Not logged in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /me:
+    get:
+      operationId: getMe
+      summary: Current authenticated user
+      tags: [Auth]
+      responses:
+        '200':
+          description: Current user + plan
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AuthUser'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /webhooks/github:
+    # Served from the root, not under /api/v1.
+    servers:
+      - url: http://localhost:4000
+        description: Local development
+    post:
+      operationId: receiveGithubWebhook
+      summary: GitHub App webhook (push and pull_request events are queued)
+      tags: [Webhooks]
+      # No login: the HMAC signature over the raw body authenticates the request.
+      security: []
+      parameters:
+        - name: X-Hub-Signature-256
+          in: header
+          required: true
+          schema: { type: string, example: 'sha256=<hex HMAC of the raw body>' }
+        - name: X-GitHub-Event
+          in: header
+          required: true
+          schema: { type: string, example: push }
+        - name: X-GitHub-Delivery
+          in: header
+          required: true
+          description: A delivery id is queued only once.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Accepted. `queued` is false when there is nothing to do (ping, tag push).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [queued]
+                properties:
+                  queued: { type: boolean }
+        '400':
+          description: Missing GitHub headers, body not JSON, or unexpected payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Missing or invalid signature
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: Body larger than 1 MB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: Webhook secret not set, or the job queue is unreachable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: token
+      description: httpOnly JWT cookie (7d). Set by /auth/github/callback.
+
+  schemas:
+    ApiSuccess:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        message: { type: string }
+        data: {}
+
+    ApiError:
+      type: object
+      required: [success, error]
+      properties:
+        success: { type: boolean, enum: [false] }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: UNAUTHORIZED }
+            message: { type: string }
+            details: {}
+
+    Plan:
+      type: object
+      required: [id, name, maxProjects, buildMinutes, bandwidthGb, memoryMb, cpu]
+      properties:
+        id: { type: integer }
+        name: { type: string, example: Free }
+        maxProjects: { type: integer, example: 3 }
+        buildMinutes: { type: integer, example: 300 }
+        bandwidthGb: { type: integer, example: 10 }
+        memoryMb: { type: integer, example: 512 }
+        cpu: { type: number, example: 0.5 }
+
+    AuthUser:
+      type: object
+      required: [id, githubId, platformRole, status, plan, createdAt]
+      properties:
+        id: { type: integer, example: 1 }
+        githubId: { type: string, description: BIGINT as string, example: '174136441' }
+        name: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        avatar: { type: [string, 'null'] }
+        platformRole: { type: string, enum: [USER, SUPER_ADMIN, SUB_ADMIN] }
+        status: { type: string, enum: [ACTIVE, SUSPENDED] }
+        plan: { $ref: '#/components/schemas/Plan' }
+        createdAt: { type: string, format: date-time }

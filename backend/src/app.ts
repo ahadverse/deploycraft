@@ -7,21 +7,36 @@ import { errorHandler, notFoundHandler } from './core/errors/global-error-handle
 import { healthRouter } from './core/health';
 import { jsonReplacer } from './core/http/json-replacer';
 import { requestLogger } from './core/http/request-logger';
+import { AuthRoutes } from './modules/auth';
+import { ProjectRoutes } from './modules/projects';
 
+
+import { WebhooksRoutes } from './modules/webhooks';
+import { IncidentRoutes } from './modules/incidents';
+import { AuditRoutes } from './modules/audit';
+import { ReleaseRoutes } from './modules/releases';
+import { DeploymentRoutes } from './modules/deployments';
 export function createApp() {
   const app = express();
-  app.set('trust proxy', 'loopback');
+  // loopback: the dev proxy. uniquelocal: Caddy on the private Docker network.
+  app.set('trust proxy', 'loopback, uniquelocal');
   app.set('json replacer', jsonReplacer);
 
   app.use(requestLogger);
   app.use(helmet());
   app.use(cookieParser());
+  app.use('/webhooks', WebhooksRoutes);
   app.use(express.json({ limit: '1mb' }));
 
   const api = Router();
   api.use(healthRouter);
   if (config.NODE_ENV !== 'production') api.use(devRouter);
-  // Add module routers here. Put auth middleware on each route, never on router.use().
+  api.use(AuthRoutes);
+  api.use(ProjectRoutes);
+  api.use(ReleaseRoutes);
+  api.use(DeploymentRoutes);
+  api.use(IncidentRoutes);
+  api.use(AuditRoutes);
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

@@ -1,0 +1,14 @@
+model NotificationChannel {
+  id        Int         @id @default(autoincrement())
+  userId    Int         @map("user_id")
+  channel   ChannelType
+  target    String      @db.VarChar(500)
+  events    String[]
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("notification_channels")
+}

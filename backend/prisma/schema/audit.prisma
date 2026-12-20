@@ -1,0 +1,27 @@
+model AuditLog {
+  id           BigInt   @id @default(autoincrement())
+  actorId      Int?     @map("actor_id")
+  ownerId      Int?     @map("owner_id")
+  projectId    Int?     @map("project_id")
+  isAdmin      Boolean  @default(false) @map("is_admin")
+  action       String   @db.VarChar(100)
+  resourceType String   @map("resource_type") @db.VarChar(100)
+  resourceId   BigInt?  @map("resource_id")
+  before       Json?
+  after        Json?
+  ip           String?  @db.Inet
+  ts           DateTime @default(now())
+  prevHash     String?  @map("prev_hash") @db.Char(64)
+  currentHash  String   @unique @map("current_hash") @db.Char(64)
+
+  actor   User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  owner   User?    @relation("AuditOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, ts])
+  @@index([ownerId, ts])
+  @@index([projectId, ts])
+  @@index([resourceType, resourceId])
+  @@index([ts])
+  @@map("audit_logs")
+}

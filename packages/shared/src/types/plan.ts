@@ -1,5 +1,4 @@
-import type { Id } from './common';
+import type { z } from 'zod';
+import type { planSchema } from '../schemas/auth';
 
-export interface Plan {
-  id: Id;
-}
+export type Plan = z.infer<typeof planSchema>;

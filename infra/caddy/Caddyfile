@@ -1,0 +1,40 @@
+# The admin API is private to the Compose networks and is not host-published.
+{
+	metrics
+	admin 0.0.0.0:2019
+}
+
+{$SITE_ADDRESS} {
+	# No compression here: it could hold back server-sent events.
+	handle /api/* {
+		reverse_proxy api:4000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	@deploycraft_apps path /apps/*
+	handle @deploycraft_apps {
+		reverse_proxy 127.0.0.1:8081
+	}
+
+	@admin path /admin /admin/*
+	handle @admin {
+		encode zstd gzip
+		reverse_proxy admin:80
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy web:3000
+	}
+}
+
+# The worker inserts per-environment routes here through Caddy's Admin API.
+:8081 {
+	respond /__deploycraft_router_health 200
+}
+
+# Internal only (port not published): Prometheus scrapes this.
+:9180 {
+	metrics /metrics
+}

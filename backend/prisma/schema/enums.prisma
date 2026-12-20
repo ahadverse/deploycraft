@@ -1,0 +1,171 @@
+enum PlatformRole {
+  USER
+  SUPER_ADMIN
+  SUB_ADMIN
+
+  @@map("platform_role")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@map("user_status")
+}
+
+enum ChannelType {
+  SLACK
+  DISCORD
+  EMAIL
+  WEBHOOK
+
+  @@map("channel_type")
+}
+
+enum AnnouncementType {
+  INFO
+  WARNING
+  MAINTENANCE
+
+  @@map("announcement_type")
+}
+
+enum AbuseReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+
+  @@map("abuse_report_status")
+}
+
+enum EnvironmentStatus {
+  IDLE
+  HEALTHY
+  DEGRADED
+  DOWN
+
+  @@map("environment_status")
+}
+
+enum DomainSslStatus {
+  PENDING
+  VERIFIED
+  ACTIVE
+  FAILED
+
+  @@map("domain_ssl_status")
+}
+
+enum DeploymentStatus {
+  PENDING
+  BUILDING
+  SUCCESS
+  FAILED
+  CANCELLED
+  ROLLED_BACK
+
+  @@map("deployment_status")
+}
+
+enum DeploymentTrigger {
+  PUSH
+  MANUAL
+  ENV_CHANGE
+  CRON
+  ROLLBACK
+  REDEPLOY
+  PR
+
+  @@map("deployment_trigger")
+}
+
+enum DeploymentStepStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+  SKIPPED
+
+  @@map("deployment_step_status")
+}
+
+enum DeploymentStepName {
+  CLONE
+  INSTALL
+  BUILD
+  PUSH
+  START
+  HEALTH_CHECK
+  TRAFFIC_SWITCH
+  CLEANUP
+
+  @@map("deployment_step_name")
+}
+
+enum CronRunStatus {
+  RUNNING
+  SUCCESS
+  FAILED
+
+  @@map("cron_run_status")
+}
+
+enum ReleaseStatus {
+  PLANNED
+  IN_PROGRESS
+  RELEASED
+  ROLLED_BACK
+
+  @@map("release_status")
+}
+
+enum IncidentSeverity {
+  SEV1
+  SEV2
+  SEV3
+  SEV4
+
+  @@map("incident_severity")
+}
+
+enum IncidentStatus {
+  OPEN
+  INVESTIGATING
+  MITIGATED
+  RESOLVED
+  CLOSED
+
+  @@map("incident_status")
+}
+
+enum IncidentEventType {
+  CREATED
+  UPDATE
+  STATUS_CHANGE
+  COMMENT
+  DEPLOYMENT_LINKED
+  RESOLVED
+
+  @@map("incident_event_type")
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  SUSPEND
+  RESUME
+  PUBLISH
+  ROLLBACK
+
+  @@map("audit_action")
+}
+
+enum ProjectStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@map("project_status")
+}
