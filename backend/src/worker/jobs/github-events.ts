@@ -3,6 +3,7 @@ import { Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { config } from '@/core/config';
 import { prisma } from '@/core/db';
+import { enqueueDeploymentBuild } from '@/core/queue';
 import { logger } from '@/core/logger';
 
 type PushJob = Extract<GithubEventJob, { type: 'push' }>;
@@ -41,6 +42,8 @@ async function handlePush(job: PushJob): Promise<void> {
     },
     select: { id: true },
   });
+
+  await enqueueDeploymentBuild(deployment.id);
 
   logger.info(
     `Created deployment ${deployment.id} for ${job.repoFullName}@${job.commitSha.slice(0, 7)} (env=${env.id})`,
@@ -87,6 +90,8 @@ async function handlePullRequest(job: PrJob): Promise<void> {
     },
     select: { id: true },
   });
+
+  await enqueueDeploymentBuild(deployment.id);
 
   logger.info(
     `Created PR deployment ${deployment.id} for ${job.repoFullName}#${job.prNumber} (env=${env.id})`,

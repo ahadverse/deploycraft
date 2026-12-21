@@ -25,6 +25,7 @@ Docker Engine ও Compose plugin লাগবে (Windows-এ WSL-এর ভে�
 |---|---|
 | `caddy` | বাইরে খোলা একমাত্র service। `/api/*` ও `/webhooks/*` → `api`, `/admin/*` → `admin`, বাকি → `web` |
 | `api`, `web`, `admin` | আমাদের তিনটা app |
+| `worker` | GitHub event ও deployment queue; build, sandbox container চালানো, health check ও active deployment নির্বাচন |
 | `migrate` | `prisma migrate deploy` ও plan seed চালিয়ে বন্ধ হয়; তারপর `api` চালু হয় |
 | `postgres` | `deploycraft` ও `glitchtip` database |
 | `redis` | Queue (BullMQ) |
@@ -33,7 +34,21 @@ Docker Engine ও Compose plugin লাগবে (Windows-এ WSL-এর ভে�
 | `prometheus`, `loki`, `grafana` | Metric ও log |
 | `glitchtip` | Error tracking |
 
-`loki` চালু আছে, কিন্তু এখনো কেউ log পাঠায় না (runtime log আসবে T24-এ)।
+`loki` runtime app container log গ্রহণ করে। Build log Postgres-এ batch আকারে থাকে এবং Redis Pub/Sub দিয়ে live SSE stream-এ যায়।
+
+Deployment-এর build log live দেখতে authenticated API endpoint: `GET /api/v1/deployments/:id/logs/stream`। EventSource reconnect-এর `Last-Event-ID` এবং প্রথম সংযোগের `?after=<seq>` cursor সমর্থিত। Grafana-র Loki datasource-এ runtime app log খুঁজুন: `{service="deploycraft-app"}`; line-এর শুরুতে `deployment_id` ও `project_id` থাকে। Secret environment value Loki-তে পাঠানোর আগে mask করা হয়।
+
+Worker project image তৈরি করতে Docker Engine API ব্যবহার করে এবং source repo পড়তে GitHub App installation token লাগে। `worker` এখন `node` non-root user-এ চলে; Docker socket সরাসরি পায় না। `docker-socket-proxy` শুধু `worker`-এর private `docker-api` network-এ Docker API দেয়; proxy-র port host-এ publish করা নেই। Container lifecycle API এখন চালু, কারণ runner-কে deployment container তৈরি, চালু, inspect ও সরাতে হয়; exec API বন্ধ আছে। তাই socket proxy ঝুঁকি কমালেও trusted worker-কে Docker host-এর ক্ষমতা দেওয়া থাকে।
+
+T22 sandbox policy: deployment runtime-এ T23 runner-কে `backend/src/worker/core/sandbox.ts`-এর `ensureUserNetwork(userId)` এবং `getSandboxRunArgs(userId)` ব্যবহার করতে হবে। প্রতি user-এর আলাদা egress-enabled Docker bridge থাকবে (তাই outbound internet খোলা), কিন্তু অন্য user network-এ সরাসরি যোগাযোগ থাকবে না। Container-এর default resource limit 1 CPU, 512 MiB RAM, 128 PID; UID/GID `10001:10001`, সব Linux capability বাদ, `no-new-privileges`, read-only root filesystem এবং সীমিত `/tmp`। Worker নিজে 2 CPU, 2 GiB RAM, 512 PID-এ সীমাবদ্ধ।
+
+T23 runner image build-এর পরে deployment container চালায় এবং Node HTTP health check পাস করা পর্যন্ত অপেক্ষা করে। T25-এর Caddy route ও database pointer update মিলেই healthy deployment-কে traffic দেয়। আগের healthy container রাখা হয়—rollback task T32 এলে সেটি কাজে লাগবে।
+
+T25-এ `http://localhost/apps/<project-slug>/env-<environment-id>/` public app URL। Caddy-র private Admin API-তে প্রতি environment-এর stable-ID route থাকে। নতুন deployment healthy হওয়ার পরে worker সেটির gateway প্রস্তুত করে, তারপর Caddy route gracefulভাবে বদলায় এবং শেষে DB-এর current deployment pointer commit করে। Caddy restart হলে worker active deployment থেকে route পুনর্গঠন করে। App runtime container শুধু নিজের user network-এ থাকে; সীমিত Nginx gateway-ই app network ও private Caddy ingress network—দুটিতে যুক্ত।
+
+Dockerfile/Nixpacks build-এর ভিতরের প্রতিটি RUN process-এ CPU/RAM/PID cap একইভাবে enforce করার portable BuildKit interface নেই; worker process-এর cap আছে, কিন্তু build sandbox-এর hard per-step limits আলাদা BuildKit/host configuration ছাড়া নিশ্চিত নয়।
+
+Encrypted project env var পড়তে API ও worker একই key file পায়। `infra/.env`-এ `SECRETS_KEY_HOST_FILE`-কে repo-এর বাইরে রাখা key file-এর absolute path দিন; project env var ব্যবহার না করলে এটি unset রাখা যায়।
 
 ## Build worker ও site routing (T12, T13)
 
