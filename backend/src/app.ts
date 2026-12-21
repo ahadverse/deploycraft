@@ -5,8 +5,10 @@ import { config } from './core/config';
 import { devRouter } from './core/dev-routes';
 import { errorHandler, notFoundHandler } from './core/errors/global-error-handler';
 import { healthRouter } from './core/health';
+import { sendSuccess } from './core/http/api-response';
 import { jsonReplacer } from './core/http/json-replacer';
 import { requestLogger } from './core/http/request-logger';
+import { auditMiddleware } from './modules/audit/audit.middleware';
 import { AuthRoutes } from './modules/auth';
 import { DeploymentRoutes } from './modules/deployments';
 import { ProjectRoutes } from './modules/projects';
@@ -26,9 +28,18 @@ export function createApp() {
   app.use('/webhooks', WebhooksRoutes);
   app.use(express.json({ limit: '1mb' }));
 
+  app.get('/', (_req, res) => {
+    sendSuccess(
+      res,
+      { service: 'DeployCraft API', status: 'running', health: '/api/v1/health' },
+      'Welcome to the DeployCraft API',
+    );
+  });
+
   const api = Router();
   api.use(healthRouter);
   if (config.NODE_ENV !== 'production') api.use(devRouter);
+  api.use(auditMiddleware);
   api.use(AuthRoutes);
   api.use(ProjectRoutes);
   api.use(DeploymentRoutes);

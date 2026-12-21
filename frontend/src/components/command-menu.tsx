@@ -14,6 +14,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 const pages = [
+  { label: 'Sign in', href: '/login' },
   { label: 'Overview', href: '/' },
   { label: 'Projects', href: '/projects' },
   { label: 'Deployments', href: '/deployments' },

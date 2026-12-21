@@ -58,6 +58,10 @@ node -e "require('fs').writeFileSync(require('os').homedir() + '/.deploycraft.ke
 - Key হারালে আগে save করা env var আর পড়া যাবে না। একটা offline copy রাখুন।
 - Code: `encryptSecret` / `decryptSecret` (`core/secrets.ts`), build step-এর env আর log mask-এর জন্য `prepareBuildEnv` (`worker/core`)।
 
+## Google OAuth login
+
+Frontend-এর `/login` page থেকে Google বা GitHub দিয়ে sign in করুন। Google login চালাতে Google Cloud Console-এ OAuth client তৈরি করে `backend/.env`-এ `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, এবং `GOOGLE_CALLBACK_URL` সেট করুন। Local callback URL হলো `http://localhost:3000/api/v1/auth/google/callback`; Google OAuth client-এর authorized redirect URI-তেও এটি যোগ করুন। Google-only account দিয়ে login করা যাবে, তবে GitHub repository access-এর জন্য GitHub identity লাগে। Provider account linking এখনো নেই; Google ও GitHub দিয়ে sign in করলে আলাদা user তৈরি হবে।
+
 ## Response ও error
 
 - সফল: `{ success: true, message?, data, meta? }`

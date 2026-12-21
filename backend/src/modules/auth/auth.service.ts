@@ -1,10 +1,14 @@
 import { randomBytes } from 'node:crypto';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { config } from '@/core/config';
 import { prisma } from '@/core/db';
-import { badRequest, unauthorized } from '@/core/errors/app-error';
+import { AppError, badRequest, unauthorized } from '@/core/errors/app-error';
 import { jwtUtils } from '@/core/jwt';
 import type { AuthUser } from './auth.types';
 import type { PlatformRole, UserStatus } from '@/generated/prisma/enums';
+
+const googleJwks = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
+
 const buildGithubAuthUrl = (): { url: string; state: string } => {
   const state = randomBytes(32).toString('hex');
   const params = new URLSearchParams({
@@ -16,6 +20,37 @@ const buildGithubAuthUrl = (): { url: string; state: string } => {
   return {
     url: `https://github.com/login/oauth/authorize?${params.toString()}`,
     state,
+  };
+};
+
+const googleOAuthConfig = () => {
+  const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_CALLBACK_URL } = config;
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_CALLBACK_URL) {
+    throw new AppError(503, 'GOOGLE_AUTH_NOT_CONFIGURED', 'Google login is not configured');
+  }
+  return {
+    clientId: GOOGLE_CLIENT_ID,
+    clientSecret: GOOGLE_CLIENT_SECRET,
+    callbackUrl: GOOGLE_CALLBACK_URL,
+  };
+};
+
+const buildGoogleAuthUrl = (): { url: string; state: string; nonce: string } => {
+  const { clientId, callbackUrl } = googleOAuthConfig();
+  const state = randomBytes(32).toString('hex');
+  const nonce = randomBytes(32).toString('hex');
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: callbackUrl,
+    response_type: 'code',
+    scope: 'openid email profile',
+    state,
+    nonce,
+  });
+  return {
+    url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
+    state,
+    nonce,
   };
 };
 
@@ -52,7 +87,7 @@ const fetchGithubUser = async (accessToken: string) => {
 
 const toAuthUser = (user: {
   id: number;
-  githubId: bigint;
+  githubId: bigint | null;
   name: string | null;
   email: string | null;
   avatar: string | null;
@@ -70,7 +105,7 @@ const toAuthUser = (user: {
   };
 }): AuthUser => ({
   id: user.id,
-  githubId: user.githubId.toString(),
+  githubId: user.githubId?.toString() ?? null,
   name: user.name,
   email: user.email,
   avatar: user.avatar,
@@ -128,6 +163,66 @@ const loginWithGithub = async (code: string): Promise<{ token: string; user: Aut
   return { token, user: toAuthUser(user) };
 };
 
+const loginWithGoogle = async (
+  code: string,
+  expectedNonce: string,
+): Promise<{ token: string; user: AuthUser }> => {
+  const { clientId, clientSecret, callbackUrl } = googleOAuthConfig();
+  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      code,
+      client_id: clientId,
+      client_secret: clientSecret,
+      redirect_uri: callbackUrl,
+      grant_type: 'authorization_code',
+    }),
+  });
+  const tokenData = (await tokenRes.json()) as { id_token?: string };
+  if (!tokenRes.ok || !tokenData.id_token) {
+    throw badRequest('Google OAuth failed to return an ID token');
+  }
+
+  const { payload } = await jwtVerify(tokenData.id_token, googleJwks, {
+    issuer: ['https://accounts.google.com', 'accounts.google.com'],
+    audience: clientId,
+  });
+  if (
+    typeof payload.sub !== 'string' ||
+    typeof payload.email !== 'string' ||
+    payload.email_verified !== true ||
+    payload.nonce !== expectedNonce
+  ) {
+    throw badRequest('Google identity token is invalid or its email is not verified');
+  }
+
+  const freePlan = await prisma.plan.findUnique({ where: { name: 'Free' } });
+  if (!freePlan) throw new Error('Free plan not found — run `pnpm run db:seed` first');
+
+  const profile = {
+    name: typeof payload.name === 'string' ? payload.name : null,
+    email: payload.email,
+    avatar: typeof payload.picture === 'string' ? payload.picture : null,
+  };
+  const user = await prisma.user.upsert({
+    where: { googleId: payload.sub },
+    update: profile,
+    create: {
+      ...profile,
+      googleId: payload.sub,
+      githubId: null,
+      planId: freePlan.id,
+      platformRole: 'USER',
+      status: 'ACTIVE',
+    },
+    include: { plan: true },
+  });
+
+  const token = await jwtUtils.sign({ userId: user.id, role: user.platformRole });
+  return { token, user: toAuthUser(user) };
+};
+
 const getMe = async (userId: number): Promise<AuthUser> => {
   const user = await prisma.user.findUnique({ where: { id: userId }, include: { plan: true } });
   if (!user) throw unauthorized('User not found');
@@ -136,6 +231,8 @@ const getMe = async (userId: number): Promise<AuthUser> => {
 
 export const AuthService = {
   buildGithubAuthUrl,
+  buildGoogleAuthUrl,
   loginWithGithub,
+  loginWithGoogle,
   getMe,
 };

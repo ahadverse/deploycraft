@@ -19,6 +19,20 @@ function appThatThrows(error: () => unknown) {
 const errorOf = (res: { body: unknown }) => (res.body as ApiError).error;
 
 describe('global error handling', () => {
+  it('returns a welcome message and health endpoint at the API root', async () => {
+    const res = await request(createApp()).get('/');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      success: true,
+      message: 'Welcome to the DeployCraft API',
+      data: {
+        service: 'DeployCraft API',
+        status: 'running',
+        health: '/api/v1/health',
+      },
+    });
+  });
+
   it('returns the standard body for an unknown route', async () => {
     const res = await request(createApp()).get('/api/v1/nope');
     expect(res.status).toBe(404);

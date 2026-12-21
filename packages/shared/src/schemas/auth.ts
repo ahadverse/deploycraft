@@ -14,7 +14,7 @@ export const planSchema = z.object({
 
 export const authUserSchema = z.object({
   id: idSchema,
-  githubId: z.string(),
+  githubId: z.string().nullable(),
   name: z.string().nullable(),
   email: z.string().nullable(),
   avatar: z.string().nullable(),

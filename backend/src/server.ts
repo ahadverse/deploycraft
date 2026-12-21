@@ -8,7 +8,7 @@ import { closeQueues } from './core/queue';
 
 registerProcessErrorHandlers();
 
-const server = createApp().listen(config.PORT, (error) => {
+const server = createApp().listen(config.PORT, config.HOST, (error) => {
   if (error) {
     logger.fatal(`Cannot listen on port ${config.PORT}: ${error.message}`);
     process.exit(1);

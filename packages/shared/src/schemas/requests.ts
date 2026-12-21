@@ -54,6 +54,7 @@ export const createProjectSchema = z.object({
   envVars: z.array(envVarInputSchema).max(100).default([]),
 });
 export const updateProjectSchema = z.object({ name: text(100).optional(), ...buildSettings });
+export const createEnvironmentSchema = z.object({ name: text(100), branch: branchName });
 export const updateEnvironmentSchema = z.object({ branch: branchName });
 export const saveEnvSchema = z.object({ variables: z.array(envVarInputSchema).max(100) });
 

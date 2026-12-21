@@ -1,5 +1,24 @@
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@deploycraft/ui';
+
 export type * from './types';
 
 export function AuthPage() {
-  return <h1 className="text-2xl font-semibold">Auth</h1>;
+  return (
+    <div className="mx-auto flex min-h-screen w-full max-w-md items-center">
+      <Card className="w-full">
+        <CardHeader>
+          <CardTitle>Sign in to DeployCraft</CardTitle>
+          <CardDescription>Choose an account to continue.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <Button className="w-full" render={<a href="/api/v1/auth/google" />}>
+            Continue with Google
+          </Button>
+          <Button className="w-full" variant="outline" render={<a href="/api/v1/auth/github" />}>
+            Continue with GitHub
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }

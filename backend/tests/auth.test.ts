@@ -2,7 +2,7 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '@/app';
 import { jwtUtils } from '@/core/jwt';
-import { assertOwnership, checkAuth } from '@/modules/auth';
+import { assertOwnership, AuthService, checkAuth } from '@/modules/auth';
 
 const db = vi.hoisted(() => ({
   plan: { findUnique: vi.fn() },
@@ -14,6 +14,7 @@ const cookie = async (role: 'USER' | 'SUB_ADMIN') =>
   `token=${await jwtUtils.sign({ userId: 7, role })}`;
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
@@ -69,6 +70,65 @@ describe('GitHub login (T05)', () => {
       .post('/api/v1/auth/logout')
       .set('Cookie', await cookie('USER'))
       .expect(204);
+  });
+});
+
+describe('Google login', () => {
+  it('redirects to Google with a state cookie', async () => {
+    vi.spyOn(AuthService, 'buildGoogleAuthUrl').mockReturnValue({
+      url: 'https://accounts.google.com/o/oauth2/v2/auth?state=secure-state',
+      state: 'secure-state',
+      nonce: 'secure-nonce',
+    });
+
+    const res = await request(createApp()).get('/api/v1/auth/google').expect(302);
+    expect(res.headers.location).toContain('accounts.google.com');
+    expect(res.headers['set-cookie']?.[0]).toContain('google_oauth_state=secure-state');
+    expect(res.headers['set-cookie']?.[0]).toContain('HttpOnly');
+    expect(res.headers['set-cookie']?.[1]).toContain('google_oauth_nonce=secure-nonce');
+  });
+
+  it('rejects callbacks with a mismatched state', async () => {
+    await request(createApp())
+      .get('/api/v1/auth/google/callback?code=c&state=forged')
+      .set('Cookie', 'google_oauth_state=real')
+      .expect(400);
+    expect(db.user.upsert).not.toHaveBeenCalled();
+  });
+
+  it('creates a session after a valid Google callback', async () => {
+    vi.spyOn(AuthService, 'loginWithGoogle').mockResolvedValue({
+      token: 'signed-session',
+      user: {
+        id: 7,
+        githubId: null,
+        name: 'Google User',
+        email: 'google@example.com',
+        avatar: null,
+        platformRole: 'USER',
+        status: 'ACTIVE',
+        plan: {
+          id: 1,
+          name: 'Free',
+          maxProjects: 3,
+          buildMinutes: 300,
+          bandwidthGb: 10,
+          memoryMb: 512,
+          cpu: 0.5,
+        },
+        createdAt: new Date(),
+      },
+    });
+
+    const res = await request(createApp())
+      .get('/api/v1/auth/google/callback?code=google-code&state=valid-state')
+      .set('Cookie', 'google_oauth_state=valid-state; google_oauth_nonce=valid-nonce')
+      .expect(302);
+
+    expect(AuthService.loginWithGoogle).toHaveBeenCalledWith('google-code', 'valid-nonce');
+    expect(res.headers.location).toBe('http://localhost:3000');
+    const cookies = res.headers['set-cookie'] as unknown as string[];
+    expect(cookies.find((cookie) => cookie.startsWith('token='))).toContain('HttpOnly');
   });
 });
 

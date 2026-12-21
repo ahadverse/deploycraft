@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { CommandMenu } from './command-menu';
+import { SessionControls } from './session-controls';
 import { ThemeToggle } from './theme-toggle';
 
 const navItems = [
@@ -98,7 +99,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             {mobileOpen ? <X className="size-4" /> : <Menu className="size-4" />}
           </Button>
           <CommandMenu />
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            {pathname !== '/login' ? <SessionControls /> : null}
             <ThemeToggle />
           </div>
         </header>
