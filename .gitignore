@@ -8,8 +8,6 @@ next-env.d.ts
 *.log
 *.pem
 *.key
-**/.env
-**/.env.*
 !**/.env.example
 backend/src/generated/
 # Prisma agent skills (auto-generated per developer)
@@ -20,3 +18,4 @@ backend/skills-lock.json
 # Written by the build worker
 infra/caddy/sites/*
 !infra/caddy/sites/.gitkeep
+config.bat
