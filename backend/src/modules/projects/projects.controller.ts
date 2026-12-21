@@ -1,22 +1,26 @@
-import {
-  type createProjectSchema,
-  idSchema,
-  paginationQuerySchema,
-  type updateEnvironmentSchema,
-  type updateProjectSchema,
-} from '@deploycraft/shared';
 import type { Request, Response } from 'express';
-import type { z } from 'zod';
+import {
+  createProjectSchema,
+  paginationQuerySchema,
+  updateProjectSchema,
+} from '@deploycraft/shared';
 import { badRequest, unauthorized } from '@/core/errors/app-error';
 import { catchAsync } from '@/core/http/catch-async';
-import { sendCreated, sendNoContent, sendPaginated, sendSuccess } from '@/core/http/api-response';
+import {
+  sendCreated,
+  sendNoContent,
+  sendPaginated,
+  sendSuccess,
+} from '@/core/http/api-response';
 import { ProjectService } from './projects.service';
 
 const parseId = (raw: string | string[] | undefined): number => {
-  // Ids are INT columns: a bigger number would reach the database and fail there.
-  const id = idSchema.max(2_147_483_647).safeParse(Number(raw));
-  if (!id.success) throw badRequest('Invalid id');
-  return id.data;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  const id = Number(value);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw badRequest('Invalid project id');
+  }
+  return id;
 };
 
 const listProjects = catchAsync(async (req: Request, res: Response) => {
@@ -45,9 +49,8 @@ const createProject = catchAsync(async (req: Request, res: Response) => {
   const user = req.user;
   if (!user) throw unauthorized();
 
-  // validateRequest has parsed it.
-  const body = req.body as z.infer<typeof createProjectSchema>;
-  const project = await ProjectService.createProject(user, body);
+  const payload = createProjectSchema.parse(req.body as unknown);
+  const project = await ProjectService.createProject(user, payload);
   sendCreated(res, project);
 });
 
@@ -56,8 +59,8 @@ const updateProject = catchAsync(async (req: Request, res: Response) => {
   if (!user) throw unauthorized();
 
   const id = parseId(req.params.id);
-  const body = req.body as z.infer<typeof updateProjectSchema>;
-  const project = await ProjectService.updateProject(id, user, body);
+  const payload = updateProjectSchema.parse(req.body as unknown);
+  const project = await ProjectService.updateProject(id, user, payload);
   sendSuccess(res, project);
 });
 
@@ -88,15 +91,6 @@ const getEnvironment = catchAsync(async (req: Request, res: Response) => {
   sendSuccess(res, env);
 });
 
-const updateEnvironment = catchAsync(async (req: Request, res: Response) => {
-  const user = req.user;
-  if (!user) throw unauthorized();
-
-  const id = parseId(req.params.id);
-  const body = req.body as z.infer<typeof updateEnvironmentSchema>;
-  sendSuccess(res, await ProjectService.updateEnvironment(id, user, body));
-});
-
 const listGithubRepos = catchAsync(async (req: Request, res: Response) => {
   const user = req.user;
   if (!user) throw unauthorized();
@@ -113,6 +107,5 @@ export const ProjectController = {
   deleteProject,
   listProjectEnvironments,
   getEnvironment,
-  updateEnvironment,
   listGithubRepos,
 };

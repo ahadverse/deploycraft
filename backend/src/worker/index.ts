@@ -1,25 +1,23 @@
-import { config } from '@/core/config';
 import { prisma } from '@/core/db';
 import { registerProcessErrorHandlers } from '@/core/errors/process-error-handlers';
-import { getRepoToken } from '@/core/github/app';
 import { logger } from '@/core/logger';
-import { run } from './core';
-import { BUILD_CONCURRENCY, startBuildWorker } from './start';
+import { startGithubEventsWorker } from './jobs/github-events';
 
-// The build worker: its own process, so a build never slows the API down.
 registerProcessErrorHandlers();
 
-const stop = startBuildWorker({ run, getToken: getRepoToken });
-logger.info(
-  { color: ['bold', 'cyan'] },
-  `Build worker ready (${BUILD_CONCURRENCY} builds at a time, registry ${config.REGISTRY_URL})`,
-);
+const worker = startGithubEventsWorker();
+logger.info('Worker started — consuming github-events queue');
 
-function shutdown() {
-  setTimeout(() => process.exit(1), 10_000).unref();
-  void stop()
-    .then(() => prisma.$disconnect())
-    .then(() => process.exit(0));
+async function shutdown() {
+  logger.info('Shutting down worker…');
+  await worker.close();
+  await prisma.$disconnect();
+  process.exit(0);
 }
-process.once('SIGINT', shutdown);
-process.once('SIGTERM', shutdown);
+
+process.once('SIGINT', () => {
+  void shutdown();
+});
+process.once('SIGTERM', () => {
+  void shutdown();
+});

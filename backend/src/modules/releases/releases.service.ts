@@ -1,0 +1,221 @@
+import type { PaginationQuery } from '@deploycraft/shared';
+import type { ReleaseStatus } from '@/generated/prisma/enums';
+import { prisma } from '@/core/db';
+import { badRequest, conflict, notFound } from '@/core/errors/app-error';
+import { assertOwnership, type IRequestUser } from '@/modules/auth';
+
+const releaseSelect = {
+  id: true,
+  projectId: true,
+  version: true,
+  title: true,
+  tag: true,
+  notes: true,
+  changelog: true,
+  status: true,
+  publishedAt: true,
+  createdAt: true,
+} as const;
+
+async function loadProjectForUser(projectId: number, reqUser: IRequestUser) {
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { id: true, userId: true },
+  });
+  if (!project) throw notFound('Project not found');
+  assertOwnership(reqUser, project.userId);
+  return project;
+}
+
+async function loadReleaseForUser(id: number, reqUser: IRequestUser) {
+  const release = await prisma.release.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      projectId: true,
+      project: { select: { userId: true } },
+    },
+  });
+  if (!release) throw notFound('Release not found');
+  assertOwnership(reqUser, release.project.userId);
+  return { id: release.id, projectId: release.projectId };
+}
+
+const listReleases = async (
+  projectId: number,
+  reqUser: IRequestUser,
+  { page, limit }: PaginationQuery,
+  filters: { from?: string; to?: string } = {},
+) => {
+  await loadProjectForUser(projectId, reqUser);
+
+  const where = {
+    projectId,
+    ...(filters.from || filters.to
+      ? {
+          createdAt: {
+            ...(filters.from ? { gte: new Date(filters.from) } : {}),
+            ...(filters.to ? { lte: new Date(filters.to) } : {}),
+          },
+        }
+      : {}),
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.release.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+      select: releaseSelect,
+    }),
+    prisma.release.count({ where }),
+  ]);
+  return { items, total };
+};
+
+const getReleaseById = async (id: number, reqUser: IRequestUser) => {
+  const release = await prisma.release.findUnique({
+    where: { id },
+    select: { ...releaseSelect, project: { select: { userId: true } } },
+  });
+  if (!release) throw notFound('Release not found');
+  assertOwnership(reqUser, release.project.userId);
+
+  return {
+    id: release.id,
+    projectId: release.projectId,
+    version: release.version,
+    title: release.title,
+    tag: release.tag,
+    notes: release.notes,
+    changelog: release.changelog,
+    status: release.status,
+    publishedAt: release.publishedAt,
+    createdAt: release.createdAt,
+  };
+};
+
+const createRelease = async (
+  projectId: number,
+  reqUser: IRequestUser,
+  payload: {
+    version: string;
+    title?: string | null;
+    tag?: string | null;
+    notes?: string | null;
+  },
+) => {
+  await loadProjectForUser(projectId, reqUser);
+
+  const existing = await prisma.release.findUnique({
+    where: { projectId_version: { projectId, version: payload.version } },
+    select: { id: true },
+  });
+  if (existing) {
+    throw conflict(`Release version ${payload.version} already exists for this project`);
+  }
+
+  return prisma.release.create({
+    data: {
+      projectId,
+      createdById: reqUser.userId,
+      version: payload.version,
+      title: payload.title ?? null,
+      tag: payload.tag ?? null,
+      notes: payload.notes ?? null,
+    },
+    select: releaseSelect,
+  });
+};
+
+const updateRelease = async (
+  id: number,
+  reqUser: IRequestUser,
+  payload: {
+    title?: string | null;
+    tag?: string | null;
+    notes?: string | null;
+    status?: ReleaseStatus;
+  },
+) => {
+  await loadReleaseForUser(id, reqUser);
+  return prisma.release.update({
+    where: { id },
+    data: payload,
+    select: releaseSelect,
+  });
+};
+
+const deleteRelease = async (id: number, reqUser: IRequestUser) => {
+  await loadReleaseForUser(id, reqUser);
+  await prisma.release.delete({ where: { id } });
+};
+
+const publishRelease = async (id: number, reqUser: IRequestUser) => {
+  await loadReleaseForUser(id, reqUser);
+  return prisma.release.update({
+    where: { id },
+    data: {
+      status: 'RELEASED',
+      publishedAt: new Date(),
+    },
+    select: releaseSelect,
+  });
+};
+
+const linkDeployment = async (
+  releaseId: number,
+  deploymentId: number,
+  reqUser: IRequestUser,
+) => {
+  const release = await loadReleaseForUser(releaseId, reqUser);
+
+  const deployment = await prisma.deployment.findUnique({
+    where: { id: deploymentId },
+    select: { id: true, projectId: true, releaseId: true },
+  });
+  if (!deployment) throw notFound('Deployment not found');
+  if (deployment.projectId !== release.projectId) {
+    throw badRequest('Deployment does not belong to this project');
+  }
+
+  return prisma.deployment.update({
+    where: { id: deploymentId },
+    data: { releaseId },
+    select: { id: true, projectId: true, environmentId: true, releaseId: true },
+  });
+};
+
+const unlinkDeployment = async (
+  releaseId: number,
+  deploymentId: number,
+  reqUser: IRequestUser,
+) => {
+  await loadReleaseForUser(releaseId, reqUser);
+
+  const deployment = await prisma.deployment.findUnique({
+    where: { id: deploymentId },
+    select: { id: true, releaseId: true },
+  });
+  if (!deployment) throw notFound('Deployment not found');
+  if (deployment.releaseId !== releaseId) {
+    throw badRequest('Deployment is not linked to this release');
+  }
+
+  await prisma.deployment.update({
+    where: { id: deploymentId },
+    data: { releaseId: null },
+  });
+};
+
+export const ReleaseService = {
+  listReleases,
+  getReleaseById,
+  createRelease,
+  updateRelease,
+  deleteRelease,
+  publishRelease,
+  linkDeployment,
+  unlinkDeployment,
+};

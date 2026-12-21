@@ -11,7 +11,9 @@ import { AuthRoutes } from './modules/auth';
 import { DeploymentRoutes } from './modules/deployments';
 import { ProjectRoutes } from './modules/projects';
 import { WebhooksRoutes } from './modules/webhooks';
-
+import { IncidentRoutes } from './modules/incidents';
+import { AuditRoutes } from './modules/audit';
+import { ReleaseRoutes } from './modules/releases';
 export function createApp() {
   const app = express();
   // loopback: the dev proxy. uniquelocal: Caddy on the private Docker network.
@@ -30,6 +32,9 @@ export function createApp() {
   api.use(AuthRoutes);
   api.use(ProjectRoutes);
   api.use(DeploymentRoutes);
+  api.use(ReleaseRoutes);
+  api.use(IncidentRoutes);
+  api.use(AuditRoutes);
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);
