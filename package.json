@@ -12,6 +12,7 @@
     "dev:backend": "node init && pnpm -C backend run dev",
     "dev:frontend": "node init && pnpm -C frontend run dev",
     "dev:admin": "node init && pnpm -C admin run dev",
+    "dev:worker": "node init && pnpm -C backend run dev:worker",
     "build": "node init && pnpm --filter \"!deploycraft\" run build",
     "typecheck": "pnpm --filter \"!deploycraft\" run typecheck",
     "test": "pnpm --filter \"!deploycraft\" --if-present run test",

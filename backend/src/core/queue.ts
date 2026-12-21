@@ -1,0 +1,109 @@
+import {
+  BUILD_CANCEL_CHANNEL,
+  BUILD_QUEUE,
+  GITHUB_EVENTS_QUEUE,
+  type BuildJob,
+  type GithubEventJob,
+} from '@deploycraft/shared';
+import { Queue } from 'bullmq';
+import { Redis } from 'ioredis';
+import { config } from './config';
+import { AppError } from './errors/app-error';
+import { logger } from './logger';
+
+const ADD_TIMEOUT_MS = 5_000;
+const KEEP_SECONDS = 7 * 24 * 60 * 60;
+const KEEP = { removeOnComplete: { age: KEEP_SECONDS }, removeOnFail: { age: KEEP_SECONDS } };
+
+interface Producer {
+  connection: Redis;
+  githubEvents: Queue<GithubEventJob>;
+  builds: Queue<BuildJob>;
+}
+let producer: Producer | undefined;
+
+// Connects on first use, so code that never queues anything needs no Redis.
+function queues(): Producer {
+  if (!producer) {
+    // A request is waiting for us: fail fast when Redis is away.
+    const connection = new Redis(config.REDIS_URL, {
+      maxRetriesPerRequest: 1,
+      enableOfflineQueue: false,
+    });
+    connection.on('error', (error) => logger.error(`Redis: ${error.message}`));
+    const open = <T>(name: string) => {
+      const queue = new Queue<T>(name, { connection });
+      queue.on('error', (error) => logger.error(`Queue: ${error.message}`));
+      return queue;
+    };
+    producer = {
+      connection,
+      githubEvents: open<GithubEventJob>(GITHUB_EVENTS_QUEUE),
+      builds: open<BuildJob>(BUILD_QUEUE),
+    };
+  }
+  return producer;
+}
+
+async function withTimeout<T>(work: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new AppError(503, 'QUEUE_UNAVAILABLE', 'Job queue is not reachable')),
+      ADD_TIMEOUT_MS,
+    );
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function enqueueGithubEvent(job: GithubEventJob): Promise<void> {
+  await withTimeout(
+    queues().githubEvents.add(job.type, job, {
+      // GitHub redelivers with the same delivery id, and one id is queued only once.
+      jobId: job.deliveryId,
+      attempts: 5,
+      backoff: { type: 'exponential', delay: 2_000 },
+      // Kept for a week: this is also how long a redelivery is recognised.
+      ...KEEP,
+    }),
+  );
+}
+
+/** BullMQ refuses an id that is a bare number, hence the prefix. */
+const buildJobId = (deploymentId: number) => `d${deploymentId}`;
+
+export async function enqueueBuild(deploymentId: number): Promise<void> {
+  // One attempt: a failed build is recorded on the deployment, not repeated.
+  await withTimeout(
+    queues().builds.add(
+      'build',
+      { deploymentId },
+      { jobId: buildJobId(deploymentId), attempts: 1, ...KEEP },
+    ),
+  );
+}
+
+/** Drops a waiting build, and tells the worker to stop it if it is already running. */
+export async function stopBuild(deploymentId: number): Promise<void> {
+  const { builds, connection } = queues();
+  await withTimeout(
+    (async () => {
+      // remove() answers 0 for a job that a worker holds.
+      await builds.remove(buildJobId(deploymentId));
+      await connection.publish(BUILD_CANCEL_CHANNEL, String(deploymentId));
+    })(),
+  );
+}
+
+export async function closeQueues(): Promise<void> {
+  if (!producer) return;
+  const { connection, githubEvents, builds } = producer;
+  producer = undefined;
+  // close() waits for a connection, which never comes if Redis is down.
+  if (connection.status === 'ready') await Promise.all([githubEvents.close(), builds.close()]);
+  connection.disconnect();
+}

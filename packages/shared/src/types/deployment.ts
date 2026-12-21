@@ -1,5 +1,5 @@
-import type { Id } from './common';
+import type { z } from 'zod';
+import type { deploymentSchema, deploymentStepSchema } from '../schemas/resources';
 
-export interface Deployment {
-  id: Id;
-}
+export type Deployment = z.infer<typeof deploymentSchema>;
+export type DeploymentStep = z.infer<typeof deploymentStepSchema>;

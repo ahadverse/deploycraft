@@ -1,0 +1,167 @@
+import type { Request, Response } from 'express';
+import {
+  createProjectSchema,
+  createEnvironmentSchema,
+  paginationQuerySchema,
+  saveEnvSchema,
+  updateEnvironmentSchema,
+  updateProjectSchema,
+} from '@deploycraft/shared';
+import { badRequest, unauthorized } from '@/core/errors/app-error';
+import { catchAsync } from '@/core/http/catch-async';
+import {
+  sendCreated,
+  sendNoContent,
+  sendPaginated,
+  sendSuccess,
+} from '@/core/http/api-response';
+import { ProjectService } from './projects.service';
+
+const parseId = (raw: string | string[] | undefined): number => {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  const id = Number(value);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw badRequest('Invalid project id');
+  }
+  return id;
+};
+
+const listProjects = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const parsed = paginationQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    throw badRequest('Invalid query', parsed.error.issues);
+  }
+
+  const { items, total } = await ProjectService.listProjects(user.userId, parsed.data);
+  sendPaginated(res, items, parsed.data, total);
+});
+
+const getProject = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const id = parseId(req.params.id);
+  const project = await ProjectService.getProjectById(id, user);
+  sendSuccess(res, project);
+});
+
+const createProject = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const payload = createProjectSchema.parse(req.body as unknown);
+  const project = await ProjectService.createProject(user, payload);
+  sendCreated(res, project);
+});
+
+const updateProject = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const id = parseId(req.params.id);
+  const payload = updateProjectSchema.parse(req.body as unknown);
+  const project = await ProjectService.updateProject(id, user, payload);
+  sendSuccess(res, project);
+});
+
+const deleteProject = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const id = parseId(req.params.id);
+  await ProjectService.deleteProject(id, user);
+  sendNoContent(res);
+});
+
+const listProjectEnvironments = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const id = parseId(req.params.id);
+  const envs = await ProjectService.listEnvironments(id, user);
+  sendSuccess(res, envs);
+});
+
+const getEnvironment = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const id = parseId(req.params.id);
+  const env = await ProjectService.getEnvironmentById(id, user);
+  sendSuccess(res, env);
+});
+
+const createEnvironment = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const projectId = parseId(req.params.id);
+  const payload = createEnvironmentSchema.parse(req.body as unknown);
+  const env = await ProjectService.createEnvironment(projectId, user, payload);
+  sendCreated(res, env);
+});
+
+const updateEnvironment = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const id = parseId(req.params.id);
+  const payload = updateEnvironmentSchema.parse(req.body as unknown);
+  const env = await ProjectService.updateEnvironment(id, user, payload);
+  sendSuccess(res, env);
+});
+
+const deleteEnvironment = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const id = parseId(req.params.id);
+  await ProjectService.deleteEnvironment(id, user);
+  sendNoContent(res);
+});
+
+const listEnvironmentVariables = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const id = parseId(req.params.id);
+  const variables = await ProjectService.listEnvironmentVariables(id, user);
+  sendSuccess(res, variables);
+});
+
+const saveEnvironmentVariables = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const id = parseId(req.params.id);
+  const payload = saveEnvSchema.parse(req.body as unknown);
+  const variables = await ProjectService.saveEnvironmentVariables(id, user, payload.variables);
+  sendSuccess(res, variables);
+});
+
+const listGithubRepos = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const repos = await ProjectService.listGithubRepos(user);
+  sendSuccess(res, repos);
+});
+
+export const ProjectController = {
+  listProjects,
+  getProject,
+  createProject,
+  updateProject,
+  deleteProject,
+  listProjectEnvironments,
+  getEnvironment,
+  createEnvironment,
+  updateEnvironment,
+  deleteEnvironment,
+  listEnvironmentVariables,
+  saveEnvironmentVariables,
+  listGithubRepos,
+};

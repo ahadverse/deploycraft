@@ -1,1 +1,147 @@
-export {};
+import { setTimeout as sleep } from 'node:timers/promises';
+import { config } from '@/core/config';
+import { prisma } from '@/core/db';
+import { setRoute, siteHost, siteUrl, type Reporter, type Run } from '@/worker/core';
+import { HEALTH_PATH, SITE_PORT } from '../build/static';
+
+// T13: puts a built static image online. Health checks and limits for any app come with T23.
+
+const HEALTH_TRIES = 15;
+const HEALTH_WAIT_MS = 1_000;
+
+/** A newer deployment of the same environment got there first. */
+export class Superseded extends Error {}
+
+export interface Release {
+  deploymentId: number;
+  projectId: number;
+  environmentId: number;
+  slug: string;
+  environmentName: string;
+  image: string;
+}
+
+// Two builds of one environment can finish together: they take turns switching traffic.
+const locks = new Map<number, Promise<unknown>>();
+function inTurn<T>(environmentId: number, work: () => Promise<T>): Promise<T> {
+  const result = (locks.get(environmentId) ?? Promise.resolve()).then(work, work);
+  locks.set(
+    environmentId,
+    result.catch(() => {}),
+  );
+  return result;
+}
+
+async function waitUntilHealthy(container: string, run: Run, signal: AbortSignal) {
+  // Asked from inside the container: the worker may have no route to the apps network.
+  const probe = ['exec', container, 'wget', '-q', '-O', '/dev/null'];
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await run('docker', [...probe, `http://127.0.0.1:${SITE_PORT}${HEALTH_PATH}`], { signal });
+      return;
+    } catch (error) {
+      if (signal.aborted || attempt === HEALTH_TRIES) throw error;
+      await sleep(HEALTH_WAIT_MS, undefined, { signal });
+    }
+  }
+}
+
+/** Removes the environment's containers from deployments older than this one. */
+async function removeOlder(release: Release, run: Run) {
+  const names: string[] = [];
+  await run(
+    'docker',
+    [
+      'ps',
+      '--all',
+      '--filter',
+      `label=deploycraft.environment=${release.environmentId}`,
+      '--format',
+      '{{.Names}}',
+    ],
+    { onLine: (name) => names.push(name) },
+  );
+  // A newer one may still be starting: leave it alone.
+  const older = names.filter((name) => Number(/-d(\d+)$/.exec(name)?.[1]) < release.deploymentId);
+  if (older.length > 0) await run('docker', ['rm', '--force', ...older]);
+}
+
+/** Starts the image and moves the environment's traffic to it. The old one stays up until then. */
+export async function goLive(
+  release: Release,
+  { run, reporter, signal }: { run: Run; reporter: Reporter; signal: AbortSignal },
+): Promise<string> {
+  const { deploymentId, projectId, environmentId } = release;
+  const container = `dc-p${projectId}-e${environmentId}-d${deploymentId}`;
+  const host = siteHost(release.slug, release.environmentName);
+  const remove = () => run('docker', ['rm', '--force', container]).catch(() => {});
+
+  try {
+    await reporter.step('START', async () => {
+      // Left over when the worker died and the job is run again.
+      await remove();
+      await run(
+        'docker',
+        [
+          'run',
+          '--detach',
+          '--name',
+          container,
+          '--network',
+          config.APPS_NETWORK,
+          '--restart',
+          'unless-stopped',
+          '--memory',
+          '128m',
+          '--cpus',
+          '0.5',
+          '--pids-limit',
+          '100',
+          '--label',
+          `deploycraft.environment=${environmentId}`,
+          // Usage metering (T54) groups containers by this label.
+          '--label',
+          `project_id=${projectId}`,
+          release.image,
+        ],
+        { signal, onLine: (line) => reporter.log(line) },
+      );
+    });
+
+    await reporter.step('HEALTH_CHECK', () => waitUntilHealthy(container, run, signal));
+
+    await reporter.step('TRAFFIC_SWITCH', () =>
+      inTurn(environmentId, async () => {
+        signal.throwIfAborted();
+        const environment = await prisma.environment.findUnique({
+          where: { id: environmentId },
+          select: { currentDeploymentId: true },
+        });
+        if ((environment?.currentDeploymentId ?? 0) > deploymentId) {
+          throw new Superseded('A newer deployment is already live');
+        }
+        const current = await prisma.deployment.findUnique({
+          where: { id: deploymentId },
+          select: { status: true },
+        });
+        if (current?.status !== 'BUILDING') throw new Error('The deployment was cancelled');
+
+        await setRoute({ environmentId, host, upstream: `${container}:${SITE_PORT}` }, run);
+        await prisma.environment.update({
+          where: { id: environmentId },
+          data: { currentDeploymentId: deploymentId, status: 'HEALTHY' },
+        });
+      }),
+    );
+  } catch (error) {
+    await remove();
+    throw error;
+  }
+
+  // The new site is live, so a failed clean-up does not fail the deployment.
+  await reporter
+    .step('CLEANUP', () => inTurn(environmentId, () => removeOlder(release, run)))
+    .catch((error: Error) => reporter.log(`Old containers were not removed: ${error.message}`));
+
+  return siteUrl(host);
+}

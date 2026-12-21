@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/server.ts'],
+  entry: { server: 'src/server.ts', worker: 'src/worker/index.ts' },
   format: ['esm'],
   platform: 'node',
   target: 'node24',

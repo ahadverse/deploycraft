@@ -4,10 +4,11 @@ import { pingDatabase, prisma } from './core/db';
 import { registerProcessErrorHandlers } from './core/errors/process-error-handlers';
 import { closeAllSseStreams } from './core/http/sse';
 import { logger } from './core/logger';
+import { closeQueues } from './core/queue';
 
 registerProcessErrorHandlers();
 
-const server = createApp().listen(config.PORT, (error) => {
+const server = createApp().listen(config.PORT, config.HOST, (error) => {
   if (error) {
     logger.fatal(`Cannot listen on port ${config.PORT}: ${error.message}`);
     process.exit(1);
@@ -28,7 +29,7 @@ function shutdown() {
   setTimeout(() => process.exit(1), 10_000).unref();
   closeAllSseStreams();
   server.close(() => {
-    void prisma.$disconnect().finally(() => process.exit(0));
+    void Promise.allSettled([closeQueues(), prisma.$disconnect()]).then(() => process.exit(0));
   });
 }
 process.once('SIGINT', shutdown);

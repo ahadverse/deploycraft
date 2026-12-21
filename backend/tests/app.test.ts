@@ -19,6 +19,20 @@ function appThatThrows(error: () => unknown) {
 const errorOf = (res: { body: unknown }) => (res.body as ApiError).error;
 
 describe('global error handling', () => {
+  it('returns a welcome message and health endpoint at the API root', async () => {
+    const res = await request(createApp()).get('/');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      success: true,
+      message: 'Welcome to the DeployCraft API',
+      data: {
+        service: 'DeployCraft API',
+        status: 'running',
+        health: '/api/v1/health',
+      },
+    });
+  });
+
   it('returns the standard body for an unknown route', async () => {
     const res = await request(createApp()).get('/api/v1/nope');
     expect(res.status).toBe(404);
@@ -46,6 +60,14 @@ describe('global error handling', () => {
     const res = await request(appThatThrows(() => new Error('secret detail'))).get('/boom');
     expect(res.status).toBe(500);
     expect(JSON.stringify(res.body)).not.toContain('secret detail');
+  });
+});
+
+describe('client IP', () => {
+  it('trusts a proxy on a private network, not a public one', () => {
+    const trust = createApp().get('trust proxy fn') as (ip: string, hop: number) => boolean;
+    expect(trust('172.18.0.2', 0)).toBe(true);
+    expect(trust('203.0.113.9', 0)).toBe(false);
   });
 });
 
