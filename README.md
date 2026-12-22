@@ -1,123 +1,69 @@
 # DeployCraft
 
-Self-hosted deployment ও release প্ল্যাটফর্ম। `docs/`-এ project-টা KZ7-12 নামে আছে; কী বানাব তা সেখানকার PRD-তে।
+A self-hosted platform to deploy apps from GitHub, manage releases and incidents, and track delivery metrics.
 
-| Folder | কী | Stack |
-|---|---|---|
-| `frontend/` | ইউজার ড্যাশবোর্ড | Next.js, TypeScript, Tailwind, TanStack Query |
-| `admin/` | Admin panel | React, Vite, React Router, Tailwind, TanStack Query |
-| `backend/` | API ও worker | Node.js, Express, TypeScript, Zod, Prisma, PostgreSQL |
-| `packages/` | তিনটার ভাগ করা code | `shared` (Zod, type), `api-client`, `ui` |
+## Features
 
-## প্রথমবার setup
+### Sign in
+- Sign in with GitHub or Google.
 
-লাগবে: Node 24, PostgreSQL, Redis, Docker Engine/Desktop, Git ও Nixpacks। GitHub repo clone/build-এর জন্য OAuth App থেকে আলাদা GitHub App-এর installation access-ও লাগবে।
+### Projects and environments
+- Create a project straight from a GitHub repository.
+- Build settings per project: framework, install command, build command, output directory, root directory, Node version.
+- Several environments per project (for example production and staging), each tied to its own branch, with a live status.
 
-1. `npm run all` (root থেকে, সব folder-এর package একবারে)
-2. তিনটা env file বানান (নিচের table), আর `backend/.env`-এর `DATABASE_URL`-এ নিজের password দিন।
-3. `npm run db:setup` (database না থাকলে বানিয়ে নেবে)
-4. macOS-এ একবার `brew install nixpacks` চালান; Docker Desktop চালু রাখুন। তারপর `npm run dev` চালান।
+### Environment variables
+- Add, edit and delete variables per environment, or paste a whole `.env` file.
+- Values are encrypted in the database (AES-256-GCM); secret values are never shown again and are masked in logs.
+- Compare the variables of two environments side by side.
 
-| Env file | কোথা থেকে বানাবেন | কী রাখবেন |
-|---|---|---|
-| `backend/.env` | `backend/.env.example` | সব secret: database, token, key |
-| `frontend/.env.local` | `frontend/.env.example` | server-এর value; `NEXT_PUBLIC_` দিলে browser-এ যায় |
-| `admin/.env.local` | `admin/.env.example` | কোনো secret নয়, সবই browser-এ যায় |
+### Deployments
+- Push to deploy: a push or pull request on GitHub starts a deployment automatically; manual deploys are also possible.
+- Builds with the repository's Dockerfile, or with Nixpacks when there is none; static sites and Node apps are supported.
+- Step-by-step progress: clone, install, build, push, start, health check, traffic switch, cleanup.
+- Live build log in the browser, with auto-scroll and search.
+- Runtime logs of the running app.
+- Cancel, retry, redeploy and one-click rollback to an earlier deployment.
+- Preview deployments for pull requests.
 
-| ঠিকানা | |
-|---|---|
-| Frontend | http://localhost:3000 |
-| Admin | http://localhost:5173/admin/ |
-| API health | http://localhost:4000/api/v1/health |
-| SSE demo | http://localhost:4000/api/v1/dev/sse |
+### Domains and HTTPS
+- Every project gets its own subdomain on the platform.
+- Connect a custom domain; ownership is checked through DNS (TXT plus CNAME or A record).
+- Automatic HTTPS certificates for verified domains.
+- Redirects between domains, such as `www` to the bare domain.
 
-## Command
+### Releases
+- Versioned releases with title, tag and notes.
+- Link deployments to a release and publish it.
+- Release checklist and changelog.
 
-| Command | কাজ |
-|---|---|
-| `npm run all` | সব folder-এর package install |
-| `npm run dev` | API, worker, frontend ও admin একসাথে |
-| `npm run dev:backend` | শুধু backend (পরিষ্কার log) |
-| `npm run worker` | শুধু queue worker |
-| `npm run dev:frontend`, `npm run dev:admin` | শুধু ওই app |
-| `npm run dev:worker` | Build worker; Docker ও Redis লাগে ([infra/README.md](infra/README.md)) |
-| `npm run typecheck` / `lint` / `test` / `build` | Code যাচাই |
-| `npm run format` | Prettier |
-| `npm run db:migrate` | Prisma migration |
+### Incidents
+- Report incidents with severity (SEV1 to SEV4) and track them from open to closed.
+- Timeline of every change and comment.
+- Post-mortem with root cause, resolution, lessons and action items.
+- Traceability: see which release and deployment led to which incident.
 
-নতুন package যোগ করতে root থেকে: `npx pnpm --filter backend add <name>` (`frontend`, `admin`-ও একইভাবে)। কোনো app folder-এ ঢুকে `npm i` দেবেন না।
+### Analytics
+- The four DORA metrics: deployment frequency, lead time for changes, change failure rate and time to restore.
+- Usage and request statistics per project, rolled up by day and hour.
 
-## Env var-এর encryption key
+### Audit log
+- Every change is recorded with who, what, when and from where, including the before and after values.
+- Entries are hash-chained, so tampering can be detected.
+- Filter the log and export it as CSV.
 
-User-এর env var database-এ AES-256-GCM দিয়ে encrypted থাকে। Key `.env`-এ রাখবেন না: repo-র বাইরে আলাদা file-এ রাখুন, আর `backend/.env`-এর `SECRETS_KEY_FILE`-এ শুধু তার path দিন। File বানাতে:
+### Cron jobs
+- Scheduled jobs per environment with standard cron expressions, an on/off switch and run history.
 
-```bash
-node -e "require('fs').writeFileSync(require('os').homedir() + '/.deploycraft.key', require('crypto').randomBytes(32).toString('hex'), { flag: 'wx' })"
-```
+### Admin panel
+- Users: search, suspend and unsuspend.
+- Projects: search, disable and enable.
+- Sub-admins with per-area permissions.
+- Plans with limits on projects, build minutes, bandwidth, memory and CPU.
+- System health: database, Redis and build queue.
+- Abuse reports: review, resolve or dismiss.
+- Platform-wide audit log with CSV export.
 
-- Key হারালে আগে save করা env var আর পড়া যাবে না। একটা offline copy রাখুন।
-- Code: `encryptSecret` / `decryptSecret` (`core/secrets.ts`), build step-এর env আর log mask-এর জন্য `prepareBuildEnv` (`worker/core`)।
-
-## Google OAuth login
-
-Frontend-এর `/login` page থেকে Google বা GitHub দিয়ে sign in করুন। Google login চালাতে Google Cloud Console-এ OAuth client তৈরি করে `backend/.env`-এ `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, এবং `GOOGLE_CALLBACK_URL` সেট করুন। Local callback URL হলো `http://localhost:3000/api/v1/auth/google/callback`; Google OAuth client-এর authorized redirect URI-তেও এটি যোগ করুন। Google-only account দিয়ে login করা যাবে, তবে GitHub repository access-এর জন্য GitHub identity লাগে। Provider account linking এখনো নেই; Google ও GitHub দিয়ে sign in করলে আলাদা user তৈরি হবে।
-
-## Response ও error
-
-- সফল: `{ success: true, message?, data, meta? }`
-- ব্যর্থ: `{ success: false, error: { code, message, details? } }`
-
-**Backend**
-
-- Response: `sendSuccess`, `sendCreated`, `sendPaginated`, `sendNoContent` (`core/http/api-response.ts`)।
-- Error: `badRequest()`, `notFound()`, `conflict()` ইত্যাদি throw করুন (`core/errors/app-error.ts`)। `try/catch` লাগে না।
-- সব error `core/errors/global-error-handler.ts` সামলায়: Zod → 400, duplicate → 409, অজানা error → 500 (ভেতরের তথ্য বাইরে যায় না)।
-
-**Frontend ও admin**
-
-- `apiFetch` শুধু `data` দেয়, list-এর জন্য `apiFetchPage` (`@deploycraft/api-client`)।
-- API error নিজে থেকেই toast হয়; page crash করলে error page দেখায়।
-
-## Backend-এ কাজের নিয়ম
-
-- **SSE:** আগে permission যাচাই, তারপর `openSse(req, res)` (`core/http/sse.ts`)। Client-এ `subscribeToEvents`।
-- **Router:** auth middleware প্রতিটি route-এ দিন, `router.use()`-এ নয়।
-- **Module:** অন্য module শুধু `@/modules/<name>` দিয়ে import করবেন। ভুল হলে `npm run lint` ধরবে।
-
-## Type কোথায় রাখবেন
-
-নিয়ম: একটা type একবারই লেখা হবে, অন্য জায়গায় import / re-export হবে।
-
-| Type | জায়গা |
-|---|---|
-| Entity ও API contract (তিন app-এর) | `packages/shared/src/types/<name>.ts` (Zod schema: `schemas`) |
-| এক backend module-এর | `modules/<name>/<name>.types.ts` |
-| এক frontend বা admin feature-এর | `features/<name>/types.ts` |
-| এক app-এর অনেক জায়গার | ওই app-এর `src/types/` |
-
-```ts
-// packages/shared/src/types/project.ts
-export interface Project {
-  id: Id;
-}
-
-// backend/src/modules/projects/projects.types.ts
-export type { Project } from '@deploycraft/shared';
-
-// backend/src/modules/projects/index.ts
-export type * from './projects.types';
-
-// অন্য module থেকে (শুধু index দিয়ে)
-import type { Project } from '@/modules/projects';
-```
-
-- ID: `Id` (number), আর BIGINT table-এর জন্য `BigId` (string)।
-- `npm run lint` type দেখে যাচাই করে: `any` ব্যবহার, `await` ছাড়া promise ইত্যাদি ধরে।
-
-## Build worker (T21)
-
-GitHub push ও same-repository PR থেকে তৈরি deployment `deployment-builds` queue-তে যায়। Worker GitHub App token দিয়ে নির্দিষ্ট commit আনে। `rootDirectory`-তে Dockerfile থাকলে Docker build চলে; না থাকলে Nixpacks build চলে। তৈরি image `deploycraft/project-<id>:deployment-<id>` নামে Docker Engine-এ থাকে।
-
-`ENV_CHANGE` trigger-সহ deployment-এ Docker এবং Nixpacks দুটোই `--no-cache` দিয়ে চলে। অন্য build-এ cache ব্যবহার করা যায়। Build log `build_logs` table-এ জমা হয় এবং secret value mask করা হয়। Build সফল হলে image reference ও BUILD step-এর status সংরক্ষিত হয়; সম্পূর্ণ deployment সফল কি না পরের deploy worker ঠিক করবে।
-
-Docker Compose-এর worker image তৈরির জন্য `/var/run/docker.sock` ব্যবহার করে। এতে Docker Engine-এর build access লাগে, তাই কেবল বিশ্বস্ত project build করার পরিবেশে worker চালাবেন। Worker image-এ Docker CLI ও Nixpacks আছে।
+### Operations
+- Monitoring and alerts with Prometheus, Grafana and Loki.
+- Daily database backups.
