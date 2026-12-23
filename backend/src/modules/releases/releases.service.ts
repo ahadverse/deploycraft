@@ -53,11 +53,11 @@ const listReleases = async (
     projectId,
     ...(filters.from || filters.to
       ? {
-          createdAt: {
-            ...(filters.from ? { gte: new Date(filters.from) } : {}),
-            ...(filters.to ? { lte: new Date(filters.to) } : {}),
-          },
-        }
+        createdAt: {
+          ...(filters.from ? { gte: new Date(filters.from) } : {}),
+          ...(filters.to ? { lte: new Date(filters.to) } : {}),
+        },
+      }
       : {}),
   };
 
@@ -67,7 +67,7 @@ const listReleases = async (
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * limit,
       take: limit,
-      select: releaseSelect,
+      select: { ...releaseSelect, _count: { select: { deployments: true } } },
     }),
     prisma.release.count({ where }),
   ]);
@@ -77,7 +77,14 @@ const listReleases = async (
 const getReleaseById = async (id: number, reqUser: IRequestUser) => {
   const release = await prisma.release.findUnique({
     where: { id },
-    select: { ...releaseSelect, project: { select: { userId: true } } },
+    select: {
+      ...releaseSelect,
+      project: { select: { userId: true } },
+      deployments: {
+        select: { id: true, commitSha: true, status: true, environment: { select: { name: true } } },
+        orderBy: { createdAt: 'desc' },
+      },
+    },
   });
   if (!release) throw notFound('Release not found');
   assertOwnership(reqUser, release.project.userId);
@@ -93,6 +100,7 @@ const getReleaseById = async (id: number, reqUser: IRequestUser) => {
     status: release.status,
     publishedAt: release.publishedAt,
     createdAt: release.createdAt,
+    deployments: release.deployments,
   };
 };
 
