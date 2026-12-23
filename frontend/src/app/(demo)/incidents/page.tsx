@@ -1,5 +1,11 @@
-import { DemoIncidentsPage } from '../_components/demo-pages';
+// import { DemoIncidentsPage } from '../_components/demo-pages';
+
+// export default function Page() {
+//   return <DemoIncidentsPage />;
+// }
+
+import { IncidentsPage } from '@/features/incidents/incidents-page';
 
 export default function Page() {
-  return <DemoIncidentsPage />;
+  return <IncidentsPage />;
 }

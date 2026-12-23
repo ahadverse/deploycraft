@@ -17,6 +17,7 @@ const incidentSelect = {
   status: true,
   startedAt: true,
   resolvedAt: true,
+  environment: { select: { name: true } },
 } as const;
 
 async function loadProjectForUser(projectId: number, reqUser: IRequestUser) {
@@ -123,11 +124,21 @@ const createIncident = async (
     severity: IncidentSeverity;
     environmentId: number;
     deploymentId?: number;
+    releaseId?: number;
   },
 ) => {
   await loadProjectForUser(projectId, reqUser);
 
   const links = await resolveLinks(projectId, payload.environmentId, payload.deploymentId);
+  if (payload.releaseId) {
+    const release = await prisma.release.findUnique({
+      where: { id: payload.releaseId },
+      select: { projectId: true },
+    });
+    if (release?.projectId !== projectId) {
+      throw badRequest('Release does not belong to this project');
+    }
+  }
 
   const incident = await prisma.incident.create({
     data: {
@@ -135,7 +146,7 @@ const createIncident = async (
       createdById: reqUser.userId,
       environmentId: payload.environmentId,
       deploymentId: links.deploymentId,
-      releaseId: links.releaseId,
+      releaseId: payload.releaseId ?? links.releaseId,
       title: payload.title,
       description: payload.description ?? null,
       severity: payload.severity,
