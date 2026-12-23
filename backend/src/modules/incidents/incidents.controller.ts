@@ -12,6 +12,7 @@ import {
   sendPaginated,
   sendSuccess,
 } from '@/core/http/api-response';
+import { z } from 'zod';
 import { IncidentService } from './incidents.service';
 
 const parseId = (raw: string | string[] | undefined): number => {
@@ -20,6 +21,10 @@ const parseId = (raw: string | string[] | undefined): number => {
   if (!Number.isInteger(id) || id <= 0) throw badRequest('Invalid id');
   return id;
 };
+
+export const newIncidentSchema = createIncidentSchema.extend({
+  releaseId: z.number().int().positive().optional(),
+});
 
 const listIncidents = catchAsync(async (req: Request, res: Response) => {
   const user = req.user;
