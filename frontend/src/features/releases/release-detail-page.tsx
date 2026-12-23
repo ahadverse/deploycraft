@@ -8,6 +8,7 @@ import { apiFetch, apiFetchPage } from '@deploycraft/api-client';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@deploycraft/ui';
 import type { DeploymentItem, ReleaseDetail } from './api';
 import { ReleaseFormDialog } from './release-form-dialog';
+import { ReleaseChecklist } from './release-checklist';
 
 function DetailContent() {
     const id = Number(useParams<{ id: string }>().id);
@@ -127,6 +128,7 @@ function DetailContent() {
                     ))}
                 </CardContent>
             </Card>
+            <ReleaseChecklist key={r.id} releaseId={r.id} changelog={r.changelog} />
         </div>
     );
 }

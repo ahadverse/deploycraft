@@ -144,6 +144,7 @@ const updateRelease = async (
     title?: string | null;
     tag?: string | null;
     notes?: string | null;
+    changelog?: string | null;
     status?: ReleaseStatus;
   },
 ) => {
@@ -217,6 +218,55 @@ const unlinkDeployment = async (
   });
 };
 
+const checklistSelect = {
+  id: true, releaseId: true, title: true, checked: true, position: true,
+} as const;
+
+const listChecklist = async (releaseId: number, reqUser: IRequestUser) => {
+  await loadReleaseForUser(releaseId, reqUser);
+  return prisma.checklistItem.findMany({
+    where: { releaseId },
+    orderBy: [{ position: 'asc' }, { id: 'asc' }],
+    select: checklistSelect,
+  });
+};
+
+const addChecklistItem = async (releaseId: number, title: string, reqUser: IRequestUser) => {
+  await loadReleaseForUser(releaseId, reqUser);
+  const last = await prisma.checklistItem.findFirst({
+    where: { releaseId },
+    orderBy: { position: 'desc' },
+    select: { position: true },
+  });
+  return prisma.checklistItem.create({
+    data: { releaseId, title, position: (last?.position ?? -1) + 1 },
+    select: checklistSelect,
+  });
+};
+
+async function checkItemOwner(id: number, reqUser: IRequestUser) {
+  const item = await prisma.checklistItem.findUnique({
+    where: { id },
+    select: { releaseId: true },
+  });
+  if (!item) throw notFound('Checklist item not found');
+  await loadReleaseForUser(item.releaseId, reqUser);
+}
+
+const updateChecklistItem = async (
+  id: number,
+  data: { title?: string; checked?: boolean; position?: number },
+  reqUser: IRequestUser,
+) => {
+  await checkItemOwner(id, reqUser);
+  return prisma.checklistItem.update({ where: { id }, data, select: checklistSelect });
+};
+
+const deleteChecklistItem = async (id: number, reqUser: IRequestUser) => {
+  await checkItemOwner(id, reqUser);
+  await prisma.checklistItem.delete({ where: { id } });
+};
+
 export const ReleaseService = {
   listReleases,
   getReleaseById,
@@ -226,4 +276,8 @@ export const ReleaseService = {
   publishRelease,
   linkDeployment,
   unlinkDeployment,
+  listChecklist,
+  addChecklistItem,
+  updateChecklistItem,
+  deleteChecklistItem,
 };

@@ -4,9 +4,10 @@ import {
   linkDeploymentSchema,
   updateReleaseSchema,
 } from '@deploycraft/shared';
+import { ReleaseController, releaseEditSchema } from './releases.controller';
 import { validateRequest } from '@/core/http/validate-request';
 import { checkAuth } from '@/modules/auth';
-import { ReleaseController } from './releases.controller';
+
 
 const router = Router();
 
@@ -21,7 +22,7 @@ router.get('/releases/:id', checkAuth(), ReleaseController.getRelease);
 router.patch(
   '/releases/:id',
   checkAuth(),
-  validateRequest(updateReleaseSchema),
+  validateRequest(releaseEditSchema),
   ReleaseController.updateRelease,
 );
 router.delete('/releases/:id', checkAuth(), ReleaseController.deleteRelease);
@@ -37,5 +38,10 @@ router.delete(
   checkAuth(),
   ReleaseController.unlinkDeployment,
 );
+
+router.get('/releases/:id/checklist', checkAuth(), ReleaseController.listChecklist);
+router.post('/releases/:id/checklist', checkAuth(), ReleaseController.addChecklistItem);
+router.patch('/checklist-items/:id', checkAuth(), ReleaseController.updateChecklistItem);
+router.delete('/checklist-items/:id', checkAuth(), ReleaseController.deleteChecklistItem);
 
 export const ReleaseRoutes = router;

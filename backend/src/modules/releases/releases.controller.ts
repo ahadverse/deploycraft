@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { Request, Response } from 'express';
 import {
   createReleaseSchema,
@@ -14,6 +15,10 @@ import {
   sendSuccess,
 } from '@/core/http/api-response';
 import { ReleaseService } from './releases.service';
+
+export const releaseEditSchema = updateReleaseSchema.extend({
+  changelog: z.string().max(10000).nullable().optional(),
+});
 
 const parseId = (raw: string | string[] | undefined): number => {
   const value = Array.isArray(raw) ? raw[0] : raw;
@@ -65,7 +70,7 @@ const updateRelease = catchAsync(async (req: Request, res: Response) => {
   if (!user) throw unauthorized();
 
   const id = parseId(req.params.id);
-  const payload = updateReleaseSchema.parse(req.body as unknown);
+  const payload = releaseEditSchema.parse(req.body as unknown);
   const release = await ReleaseService.updateRelease(id, user, payload);
   sendSuccess(res, release);
 });
@@ -112,6 +117,35 @@ const unlinkDeployment = catchAsync(async (req: Request, res: Response) => {
   sendNoContent(res);
 });
 
+const newItemSchema = z.object({ title: z.string().trim().min(1).max(255) });
+const editItemSchema = newItemSchema.partial().extend({
+  checked: z.boolean().optional(),
+  position: z.number().int().min(0).optional(),
+});
+
+const listChecklist = catchAsync(async (req: Request, res: Response) => {
+  if (!req.user) throw unauthorized();
+  sendSuccess(res, await ReleaseService.listChecklist(parseId(req.params.id), req.user));
+});
+
+const addChecklistItem = catchAsync(async (req: Request, res: Response) => {
+  if (!req.user) throw unauthorized();
+  const { title } = newItemSchema.parse(req.body);
+  sendCreated(res, await ReleaseService.addChecklistItem(parseId(req.params.id), title, req.user));
+});
+
+const updateChecklistItem = catchAsync(async (req: Request, res: Response) => {
+  if (!req.user) throw unauthorized();
+  const data = editItemSchema.parse(req.body);
+  sendSuccess(res, await ReleaseService.updateChecklistItem(parseId(req.params.id), data, req.user));
+});
+
+const deleteChecklistItem = catchAsync(async (req: Request, res: Response) => {
+  if (!req.user) throw unauthorized();
+  await ReleaseService.deleteChecklistItem(parseId(req.params.id), req.user);
+  sendNoContent(res);
+});
+
 export const ReleaseController = {
   listReleases,
   getRelease,
@@ -121,4 +155,8 @@ export const ReleaseController = {
   publishRelease,
   linkDeployment,
   unlinkDeployment,
+  listChecklist,
+  addChecklistItem,
+  updateChecklistItem,
+  deleteChecklistItem
 };
