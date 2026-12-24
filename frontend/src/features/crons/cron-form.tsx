@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button, Input, Label } from '@deploycraft/ui';
 import type { CronJobItem } from './api';
 
@@ -13,15 +13,8 @@ type CronFormProps = {
 };
 
 export function CronForm({ editing, isSaving, onCreate, onUpdate, onCancelEdit }: CronFormProps) {
-  const [schedule, setSchedule] = useState('0 * * * *');
-  const [target, setTarget] = useState('');
-
-  useEffect(() => {
-    if (editing) {
-      setSchedule(editing.schedule);
-      setTarget(editing.target);
-    }
-  }, [editing]);
+  const [schedule, setSchedule] = useState(editing?.schedule ?? '0 * * * *');
+  const [target, setTarget] = useState(editing?.target ?? '');
 
   const submit = () => {
     if (editing) {
