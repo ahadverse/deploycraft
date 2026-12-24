@@ -11,9 +11,10 @@ import {
   Skeleton,
 } from '@deploycraft/ui';
 import { getProject } from './api';
+import { CompareEnvironments } from './compare-environments';
 import { EnvVariablesEditor } from './env-variables-editor';
 
-type Tab = 'overview' | 'env';
+type Tab = 'overview' | 'env' | 'compare';
 
 export function ProjectDetail({ id }: { id: number }) {
   const router = useRouter();
@@ -94,6 +95,13 @@ export function ProjectDetail({ id }: { id: number }) {
         >
           Environment variables
         </Button>
+        <Button
+          type="button"
+          variant={tab === 'compare' ? 'default' : 'outline'}
+          onClick={() => setTab('compare')}
+        >
+          Compare
+        </Button>
       </div>
 
       {tab === 'overview' && (
@@ -136,6 +144,8 @@ export function ProjectDetail({ id }: { id: number }) {
       )}
 
       {tab === 'env' && <EnvVariablesEditor projectId={project.id} />}
+
+      {tab === 'compare' && <CompareEnvironments projectId={project.id} />}
     </div>
   );
 }
