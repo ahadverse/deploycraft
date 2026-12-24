@@ -13,9 +13,11 @@ const parseId = (raw: string | string[] | undefined): number => {
   return id;
 };
 
+const queryString = (value: unknown): string => (typeof value === 'string' ? value : '');
+
 const parseRange = (req: Request) => {
-  const from = new Date(String(req.query.from ?? ''));
-  const to = new Date(String(req.query.to ?? ''));
+  const from = new Date(queryString(req.query.from));
+  const to = new Date(queryString(req.query.to));
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from >= to) {
     throw badRequest('from and to must be valid dates with from before to');
   }
@@ -26,7 +28,7 @@ const parseEnvironmentIds = (req: Request): number[] => {
   const raw = req.query.environmentIds;
   const values = Array.isArray(raw) ? raw : [raw];
   const ids = values
-    .flatMap((value) => String(value ?? '').split(','))
+    .flatMap((value) => queryString(value).split(','))
     .map((value) => Number(value.trim()))
     .filter((value) => Number.isInteger(value) && value > 0);
   return [...new Set(ids)];
