@@ -67,7 +67,23 @@ const exportAdminAuditLogs = async (filters: AdminAuditFilters) => {
     orderBy: { ts: 'desc' },
     select: auditLogSelect,
   });
-  const escape = (value: unknown) => `"${String(value ?? '').replaceAll('"', '""')}"`;
+  const escape = (value: unknown) => {
+    let text: string;
+    if (value === null || value === undefined) {
+      text = '';
+    } else if (typeof value === 'string') {
+      text = value;
+    } else if (
+      typeof value === 'number' ||
+      typeof value === 'boolean' ||
+      typeof value === 'bigint'
+    ) {
+      text = String(value);
+    } else {
+      text = JSON.stringify(value);
+    }
+    return `"${text.replaceAll('"', '""')}"`;
+  };
   const header =
     'id,ts,actorId,ownerId,projectId,isAdmin,action,resourceType,resourceId,ip,before,after';
   const lines = items.map((item) =>
