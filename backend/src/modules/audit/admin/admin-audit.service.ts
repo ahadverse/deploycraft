@@ -43,10 +43,7 @@ const buildWhere = (filters: AdminAuditFilters) => {
   return where;
 };
 
-const listAdminAuditLogs = async (
-  { page, limit }: PaginationQuery,
-  filters: AdminAuditFilters,
-) => {
+const listAdminAuditLogs = async ({ page, limit }: PaginationQuery, filters: AdminAuditFilters) => {
   const where = buildWhere(filters);
   const [items, total] = await Promise.all([
     prisma.auditLog.findMany({

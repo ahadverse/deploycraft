@@ -21,6 +21,7 @@ const pages = [
   { label: 'Releases', href: '/releases' },
   { label: 'Incidents', href: '/incidents' },
   { label: 'Analytics', href: '/analytics' },
+  { label: 'Crons', href: '/crons' },
   { label: 'Audit log', href: '/audit' },
   { label: 'Notifications', href: '/notifications' },
   { label: 'Settings', href: '/settings' },

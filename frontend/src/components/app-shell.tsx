@@ -4,6 +4,7 @@ import { Button, Separator, cn } from '@deploycraft/ui';
 import {
   BarChart3,
   Bell,
+  Clock,
   FolderGit2,
   Home,
   Menu,
@@ -28,6 +29,7 @@ const navItems = [
   { label: 'Releases', href: '/releases', icon: Tags },
   { label: 'Incidents', href: '/incidents', icon: Siren },
   { label: 'Analytics', href: '/analytics', icon: BarChart3 },
+  { label: 'Crons', href: '/crons', icon: Clock },
   { label: 'Audit log', href: '/audit', icon: ScrollText },
   { label: 'Notifications', href: '/notifications', icon: Bell },
   { label: 'Settings', href: '/settings', icon: Settings },

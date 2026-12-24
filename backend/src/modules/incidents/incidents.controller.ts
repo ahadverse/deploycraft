@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import {
   createIncidentSchema,
+  incidentCommentSchema,
   incidentListQuerySchema,
   updateIncidentSchema,
 } from '@deploycraft/shared';
@@ -83,7 +84,22 @@ const deleteIncident = catchAsync(async (req: Request, res: Response) => {
   sendNoContent(res);
 });
 
+const listEvents = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+  sendSuccess(res, await IncidentService.listEvents(parseId(req.params.id), user));
+});
+
+const addComment = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+  const { message } = incidentCommentSchema.parse(req.body);
+  sendCreated(res, await IncidentService.addComment(parseId(req.params.id), user, message));
+});
+
 export const IncidentController = {
+  listEvents,
+  addComment,
   listIncidents,
   getIncident,
   createIncident,

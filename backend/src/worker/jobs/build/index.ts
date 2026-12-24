@@ -49,6 +49,23 @@ async function pipeline(
   if (project.user.status === 'SUSPENDED') throw new BuildError('The account is suspended');
   if (project.status === 'SUSPENDED') throw new BuildError('The project is suspended');
 
+  const release = {
+    deploymentId: deployment.id,
+    projectId: project.id,
+    environmentId: environment.id,
+    slug: project.slug,
+    environmentName: environment.name,
+  };
+
+  // T32: a rollback runs an image that was built and pushed before; nothing to build.
+  if (deployment.trigger === 'ROLLBACK' && deployment.imageRef) {
+    const image = deployment.imageRef;
+    for (const name of ['CLONE', 'INSTALL', 'BUILD', 'PUSH'] as const) await reporter.skip(name);
+    reporter.log(`Rolling back: starting the earlier image ${image}`);
+    const url = await goLive({ ...release, image }, { run: deps.run, reporter, signal });
+    return { image, url };
+  }
+
   const options = { signal, onLine: (line: string) => reporter.log(line) };
   const clone = join(dir, 'source');
   // Separate folders: everything in `meta` can be copied into the image, the env file must not.
@@ -120,17 +137,7 @@ async function pipeline(
   await reporter.step('BUILD', () => dockerBuild('--tag', image));
   await reporter.step('PUSH', () => run('docker', ['push', image], options));
 
-  const url = await goLive(
-    {
-      deploymentId: deployment.id,
-      projectId: project.id,
-      environmentId: environment.id,
-      slug: project.slug,
-      environmentName: environment.name,
-      image,
-    },
-    { run, reporter, signal },
-  );
+  const url = await goLive({ ...release, image }, { run, reporter, signal });
   return { image, url };
 }
 
@@ -162,7 +169,9 @@ export async function buildDeployment(
   if (claimed.count === 0) return;
   const deployment = await load(deploymentId);
   if (!deployment) return;
+  // A job that comes back after a worker died starts its steps and log again.
   await prisma.deploymentStep.deleteMany({ where: { deploymentId } });
+  await prisma.buildLog.deleteMany({ where: { deploymentId } });
 
   const reporter = createReporter(deploymentId, deps.publish);
   reporter.status('BUILDING');
@@ -178,16 +187,27 @@ export async function buildDeployment(
 
   try {
     const { image, url } = await pipeline(deployment, dir, deps, reporter, signal);
+    // The whole log is saved before the row says "finished" (a live viewer relies on it).
+    await reporter.drain();
     await finish({ status: 'SUCCESS', imageRef: image, url });
+    // The deployment a rollback replaced is no longer live.
+    if (deployment.trigger === 'ROLLBACK' && deployment.rollbackOfId) {
+      await prisma.deployment.updateMany({
+        where: { id: deployment.rollbackOfId, status: 'SUCCESS' },
+        data: { status: 'ROLLED_BACK' },
+      });
+    }
     reporter.status('SUCCESS', url);
   } catch (error) {
     const { status, message } = failure(error, signal, reporter);
     logger.warn(`Deployment ${deploymentId} ${status}: ${(error as Error).message}`);
+    await reporter.drain();
     const { count } = await finish({ status, errorMessage: message });
     // Nothing changed: it was cancelled from outside while the build went on.
     if (count === 0) reporter.status('CANCELLED');
     else reporter.status(status, null, message);
   } finally {
+    await reporter.drain();
     await rm(dir, { recursive: true, force: true }).catch((error: Error) =>
       logger.warn(`Temporary folder not removed: ${error.message}`),
     );

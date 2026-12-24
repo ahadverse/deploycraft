@@ -2,19 +2,15 @@
 
 import { Badge, Button, EmptyState, Input, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@deploycraft/ui';
 import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { listDeployments, listProjects } from './api';
+import { statusVariant } from './format';
 
-const statuses = ['PENDING', 'BUILDING', 'SUCCESS', 'FAILED', 'CANCELLED'];
-
-function statusVariant(status: string) {
-  if (status === 'SUCCESS') return 'default' as const;
-  if (status === 'FAILED') return 'destructive' as const;
-  if (status === 'BUILDING') return 'secondary' as const;
-  return 'outline' as const;
-}
+const statuses = ['PENDING', 'BUILDING', 'SUCCESS', 'FAILED', 'CANCELLED', 'ROLLED_BACK'];
 
 export function DeploymentHistory() {
+  const router = useRouter();
   const [projectId, setProjectId] = useState<number>();
   const [status, setStatus] = useState('');
   const [branch, setBranch] = useState('');
@@ -56,13 +52,13 @@ export function DeploymentHistory() {
               <TableHeader><TableRow><TableHead>Status</TableHead><TableHead>Commit</TableHead><TableHead>Branch</TableHead><TableHead>Trigger</TableHead><TableHead>Created</TableHead><TableHead>URL</TableHead></TableRow></TableHeader>
               <TableBody>
                 {deployments.data.data.map((d) => (
-                  <TableRow key={d.id}>
+                  <TableRow key={d.id} className="cursor-pointer" onClick={() => router.push(`/deployments/${d.id}`)}>
                     <TableCell><Badge variant={statusVariant(d.status)}>{d.status}</Badge></TableCell>
                     <TableCell><div className="font-medium">{d.commitMessage ?? 'No message'}</div><div className="text-xs text-muted-foreground">{d.commitSha.slice(0, 7)} · {d.commitAuthor ?? 'Unknown'}</div>{d.errorMessage && <div className="text-xs text-destructive">{d.errorMessage}</div>}</TableCell>
                     <TableCell>{d.branch}{d.prNumber ? ` #${d.prNumber}` : ''}</TableCell>
                     <TableCell>{d.trigger}</TableCell>
                     <TableCell>{new Date(d.createdAt).toLocaleString()}</TableCell>
-                    <TableCell>{d.url ? <a className="underline" href={d.url} target="_blank" rel="noreferrer">Visit</a> : '—'}</TableCell>
+                    <TableCell>{d.url ? <a className="underline" href={d.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Visit</a> : '—'}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   abuseReportStatusSchema,
+  adminAreaSchema,
   announcementTypeSchema,
   channelTypeSchema,
   deploymentStatusSchema,
@@ -53,7 +54,11 @@ export const createProjectSchema = z.object({
   ...buildSettings,
   envVars: z.array(envVarInputSchema).max(100).default([]),
 });
-export const updateProjectSchema = z.object({ name: text(100).optional(), ...buildSettings });
+export const updateProjectSchema = z.object({
+  name: text(100).optional(),
+  defaultBranch: branchName.optional(),
+  ...buildSettings,
+});
 export const createEnvironmentSchema = z.object({ name: text(100), branch: branchName });
 export const updateEnvironmentSchema = z.object({ branch: branchName });
 export const saveEnvSchema = z.object({ variables: z.array(envVarInputSchema).max(100) });
@@ -73,7 +78,11 @@ export const updateCronSchema = z.object({
   enabled: z.boolean().optional(),
 });
 
-export const createDomainSchema = z.object({ hostname: z.hostname(), environmentId: idSchema });
+// The API checks the hostname itself (T50) so it can say what is wrong.
+export const createDomainSchema = z.object({
+  hostname: z.string().max(300),
+  environmentId: idSchema,
+});
 export const updateDomainSchema = z.object({
   environmentId: idSchema.optional(),
   redirectTo: setting(255),
@@ -128,14 +137,47 @@ export const updateNotificationSchema = createNotificationSchema
 export const createApiTokenSchema = z.object({ name: text(100) });
 
 export const suspendSchema = z.object({ reason: text(1000) });
-export const createSubAdminSchema = z.object({ userId: idSchema });
+const adminAreas = z
+  .array(adminAreaSchema)
+  .max(5)
+  .transform((areas) => [...new Set(areas)]);
+// Admin sign-in is separate from the user login: its own email and password.
+const adminEmail = z.string().trim().toLowerCase().pipe(z.email().max(255));
+export const adminPasswordSchema = z
+  .string()
+  .min(12, 'Use at least 12 characters')
+  .max(128, 'Use at most 128 characters');
+export const adminLoginSchema = z.object({
+  email: adminEmail,
+  password: z.string().min(1).max(128),
+});
+export const changeAdminPasswordSchema = z
+  .object({ currentPassword: z.string().min(1).max(128), newPassword: adminPasswordSchema })
+  .refine((body) => body.currentPassword !== body.newPassword, {
+    message: 'Choose a password you have not used here',
+    path: ['newPassword'],
+  });
+/** T43: a sub-admin is a separate admin account, not a promoted user. */
+export const createSubAdminSchema = z.object({
+  name: text(100),
+  email: adminEmail,
+  password: adminPasswordSchema,
+  permissions: adminAreas,
+});
+export const updateSubAdminSchema = z
+  .object({ permissions: adminAreas.optional(), password: adminPasswordSchema.optional() })
+  .refine((body) => body.permissions !== undefined || body.password !== undefined, {
+    message: 'Nothing to update',
+  });
+// T45: every limit is a positive number.
+const positiveInt = z.number().int().positive().max(2_147_483_647);
 export const createPlanSchema = z.object({
   name: text(50),
-  maxProjects: z.number().int().min(0),
-  buildMinutes: z.number().int().min(0),
-  bandwidthGb: z.number().int().min(0),
-  memoryMb: z.number().int().positive(),
-  cpu: z.number().positive(),
+  maxProjects: positiveInt,
+  buildMinutes: positiveInt,
+  bandwidthGb: positiveInt,
+  memoryMb: positiveInt,
+  cpu: z.number().positive().max(99.99),
 });
 export const updatePlanSchema = createPlanSchema.partial();
 export const changeUserPlanSchema = z.object({ planId: idSchema });

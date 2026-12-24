@@ -83,7 +83,9 @@ describe('deployment history (T14)', () => {
     db.deployment.findUnique.mockResolvedValue({
       id: 31,
       steps: [{ name: 'CLONE', status: 'SUCCESS' }],
-      project: { userId: OWNER },
+      project: { userId: OWNER, name: 'Site' },
+      environment: { name: 'production', currentDeploymentId: 31 },
+      imageRef: 'localhost:5000/project-3:31',
     });
 
     const res = await request(app)
@@ -94,6 +96,9 @@ describe('deployment history (T14)', () => {
     expect((res.body as { data: unknown }).data).toEqual({
       id: 31,
       steps: [{ name: 'CLONE', status: 'SUCCESS' }],
+      environment: { name: 'production', currentDeploymentId: 31 },
+      projectName: 'Site',
+      hasImage: true,
     });
   });
 
@@ -181,5 +186,104 @@ describe('manual deploy (T14)', () => {
         data: { status: 'FAILED', errorMessage: 'The build could not be queued' },
       }),
     );
+  });
+});
+
+describe('deployment actions (T32)', () => {
+  const source = (over: Record<string, unknown> = {}) => ({
+    id: 40,
+    projectId: 3,
+    environmentId: 5,
+    branch: 'main',
+    commitSha: commit.sha,
+    commitMessage: 'fix: header',
+    commitAuthor: 'Octo',
+    commitAt: commit.committedAt,
+    prNumber: null,
+    status: 'SUCCESS',
+    imageRef: 'localhost:5000/project-3:40',
+    project,
+    environment: { currentDeploymentId: 45 },
+    ...over,
+  });
+
+  it('retries only a failed or cancelled deployment, with the same commit', async () => {
+    const cookie = await as(OWNER);
+    db.deployment.findUnique.mockResolvedValue(source({ status: 'SUCCESS' }));
+    await request(app).post('/api/v1/deployments/40/retry').set('Cookie', cookie).expect(409);
+
+    db.deployment.findUnique.mockResolvedValue(source({ status: 'FAILED' }));
+    await request(app).post('/api/v1/deployments/40/retry').set('Cookie', cookie).expect(201);
+    expect(db.deployment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ commitSha: commit.sha, environmentId: 5, trigger: 'MANUAL' }),
+      }),
+    );
+    expect(queue.enqueueBuild).toHaveBeenCalledWith(31);
+  });
+
+  it('redeploys a finished deployment, not a running one', async () => {
+    const cookie = await as(OWNER);
+    db.deployment.findUnique.mockResolvedValue(source({ status: 'BUILDING' }));
+    await request(app).post('/api/v1/deployments/40/redeploy').set('Cookie', cookie).expect(409);
+
+    db.deployment.findUnique.mockResolvedValue(source());
+    await request(app).post('/api/v1/deployments/40/redeploy').set('Cookie', cookie).expect(201);
+    expect(db.deployment.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ trigger: 'REDEPLOY' }) }),
+    );
+  });
+
+  it('rolls back to an earlier image and names the replaced deployment', async () => {
+    db.deployment.findUnique.mockResolvedValue(source());
+    db.deployment.count.mockResolvedValue(0);
+
+    await request(app)
+      .post('/api/v1/deployments/40/rollback')
+      .set('Cookie', await as(OWNER))
+      .send({ reason: 'checkout broken' })
+      .expect(201);
+
+    expect(db.deployment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          trigger: 'ROLLBACK',
+          imageRef: 'localhost:5000/project-3:40',
+          rollbackOfId: 45,
+          rollbackReason: 'checkout broken',
+        }),
+      }),
+    );
+  });
+
+  it('refuses a rollback without a reason, to the live one, or while a build runs', async () => {
+    const cookie = await as(OWNER);
+    db.deployment.findUnique.mockResolvedValue(source());
+    await request(app).post('/api/v1/deployments/40/rollback').set('Cookie', cookie).send({}).expect(400);
+
+    db.deployment.findUnique.mockResolvedValue(source({ environment: { currentDeploymentId: 40 } }));
+    await request(app)
+      .post('/api/v1/deployments/40/rollback')
+      .set('Cookie', cookie)
+      .send({ reason: 'x' })
+      .expect(409);
+
+    db.deployment.findUnique.mockResolvedValue(source());
+    db.deployment.count.mockResolvedValue(1);
+    await request(app)
+      .post('/api/v1/deployments/40/rollback')
+      .set('Cookie', cookie)
+      .send({ reason: 'x' })
+      .expect(409);
+    expect(db.deployment.create).not.toHaveBeenCalled();
+  });
+
+  it('hides another user’s deployment', async () => {
+    db.deployment.findUnique.mockResolvedValue(source());
+    await request(app)
+      .post('/api/v1/deployments/40/redeploy')
+      .set('Cookie', await as(OWNER + 1))
+      .expect(404);
+    expect(db.deployment.create).not.toHaveBeenCalled();
   });
 });

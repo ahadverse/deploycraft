@@ -1,6 +1,6 @@
 import { apiFetch, apiFetchPage } from '@deploycraft/api-client';
 import type { Environment, Project } from '@deploycraft/shared';
-import type { createProjectSchema } from '@deploycraft/shared';
+import type { createProjectSchema, updateProjectSchema } from '@deploycraft/shared';
 import type { z } from 'zod';
 
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
@@ -86,4 +86,15 @@ export interface EnvCompareResult {
 
 export function compareEnvironments(projectId: number, a: number, b: number) {
   return apiFetch<EnvCompareResult>(`/projects/${projectId}/env-compare?a=${a}&b=${b}`);
+}
+// --- T37: Project settings ---
+
+export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
+
+export function updateProject(id: number, payload: UpdateProjectInput) {
+  return apiFetch<Project>(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+}
+
+export function deleteProject(id: number) {
+  return apiFetch<void>(`/projects/${id}`, { method: 'DELETE' });
 }

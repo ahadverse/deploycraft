@@ -2,6 +2,7 @@ import { DeploymentHistory } from './deployment-history';
 
 export type * from './types';
 export { DeploymentHistory } from './deployment-history';
+export { DeploymentDetail } from './deployment-detail';
 
 export function DeploymentsPage() {
   return (

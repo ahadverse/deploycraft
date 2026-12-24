@@ -1,5 +1,6 @@
 import {
   type createDeploymentSchema,
+  type rollbackSchema,
   deploymentListQuerySchema,
   idSchema,
 } from '@deploycraft/shared';
@@ -9,6 +10,7 @@ import { badRequest, unauthorized } from '@/core/errors/app-error';
 import { sendCreated, sendPaginated, sendSuccess } from '@/core/http/api-response';
 import { catchAsync } from '@/core/http/catch-async';
 import { DeploymentService } from './deployments.service';
+import { streamDeploymentLog } from './deployments.stream';
 
 function requestContext(req: Request) {
   if (!req.user) throw unauthorized();
@@ -39,4 +41,49 @@ const create = catchAsync(async (req: Request, res: Response) => {
   sendCreated(res, await DeploymentService.createManualDeployment(id, user, body));
 });
 
-export const DeploymentController = { list, get, create };
+// T32
+const cancel = catchAsync(async (req: Request, res: Response) => {
+  const { user, id } = requestContext(req);
+  sendSuccess(res, await DeploymentService.cancelDeployment(id, user), 'Deployment cancelled');
+});
+
+const retry = catchAsync(async (req: Request, res: Response) => {
+  const { user, id } = requestContext(req);
+  sendCreated(res, await DeploymentService.retryDeployment(id, user));
+});
+
+const redeploy = catchAsync(async (req: Request, res: Response) => {
+  const { user, id } = requestContext(req);
+  sendCreated(res, await DeploymentService.redeployDeployment(id, user));
+});
+
+const rollback = catchAsync(async (req: Request, res: Response) => {
+  const { user, id } = requestContext(req);
+  // validateRequest has parsed it.
+  const { reason } = req.body as z.infer<typeof rollbackSchema>;
+  sendCreated(res, await DeploymentService.rollbackDeployment(id, user, reason));
+});
+
+/** T30: stored build log lines, then live ones, as Server-Sent Events. */
+const streamLogs = catchAsync(async (req: Request, res: Response) => {
+  const { user, id } = requestContext(req);
+  // Permission errors must go out as JSON, before the stream opens.
+  await DeploymentService.getDeployment(id, user);
+  const seq = (raw: unknown) => {
+    const value = Number(raw);
+    return Number.isInteger(value) && value > 0 ? value : 0;
+  };
+  const after = Math.max(seq(req.query.after), seq(req.get('last-event-id')));
+  await streamDeploymentLog(id, after, req, res);
+});
+
+export const DeploymentController = {
+  list,
+  get,
+  create,
+  streamLogs,
+  cancel,
+  retry,
+  redeploy,
+  rollback,
+};

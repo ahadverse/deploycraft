@@ -20,6 +20,7 @@ const dirs = await vi.hoisted(async () => {
 const db = vi.hoisted(() => ({
   deployment: { updateMany: vi.fn(), findUnique: vi.fn() },
   deploymentStep: { create: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
+  buildLog: { createMany: vi.fn(), deleteMany: vi.fn() },
   environment: { findUnique: vi.fn(), update: vi.fn() },
 }));
 vi.mock('@/core/db', () => ({ prisma: db }));

@@ -21,7 +21,8 @@
     "format:check": "prettier --check .",
     "db:setup": "pnpm -C backend run db:setup",
     "db:generate": "pnpm -C backend run db:generate",
-    "db:migrate": "pnpm -C backend run db:migrate"
+    "db:migrate": "pnpm -C backend run db:migrate",
+    "admin:create": "pnpm -C backend exec tsx scripts/admin-create.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

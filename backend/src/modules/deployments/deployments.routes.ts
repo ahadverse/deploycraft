@@ -1,4 +1,4 @@
-import { createDeploymentSchema } from '@deploycraft/shared';
+import { createDeploymentSchema, rollbackSchema } from '@deploycraft/shared';
 import { Router } from 'express';
 import { validateRequest } from '@/core/http/validate-request';
 import { checkAuth } from '@/modules/auth';
@@ -14,5 +14,15 @@ router.post(
   DeploymentController.create,
 );
 router.get('/deployments/:id', checkAuth(), DeploymentController.get);
+router.get('/deployments/:id/logs/stream', checkAuth(), DeploymentController.streamLogs);
+router.post('/deployments/:id/cancel', checkAuth(), DeploymentController.cancel);
+router.post('/deployments/:id/retry', checkAuth(), DeploymentController.retry);
+router.post('/deployments/:id/redeploy', checkAuth(), DeploymentController.redeploy);
+router.post(
+  '/deployments/:id/rollback',
+  checkAuth(),
+  validateRequest(rollbackSchema),
+  DeploymentController.rollback,
+);
 
 export const DeploymentRoutes = router;

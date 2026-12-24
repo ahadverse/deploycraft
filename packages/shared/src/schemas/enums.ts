@@ -73,3 +73,5 @@ export const auditActionSchema = z.enum([
   'PUBLISH',
   'ROLLBACK',
 ]);
+/** T43: admin areas a sub-admin can be given. */
+export const adminAreaSchema = z.enum(['users', 'projects', 'plans', 'reports', 'system']);

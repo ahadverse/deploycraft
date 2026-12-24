@@ -213,7 +213,40 @@ const deleteIncident = async (id: number, reqUser: IRequestUser) => {
   await prisma.incident.delete({ where: { id } });
 };
 
+// T33: the timeline, oldest first.
+const eventSelect = {
+  id: true,
+  type: true,
+  message: true,
+  createdAt: true,
+  createdBy: { select: { id: true, name: true, avatar: true } },
+} as const;
+
+const listEvents = async (id: number, reqUser: IRequestUser) => {
+  await loadIncidentForUser(id, reqUser);
+  return prisma.incidentEvent.findMany({
+    where: { incidentId: id },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: eventSelect,
+  });
+};
+
+const addComment = async (id: number, reqUser: IRequestUser, message: string) => {
+  await loadIncidentForUser(id, reqUser);
+  return prisma.incidentEvent.create({
+    data: {
+      incidentId: id,
+      createdById: reqUser.userId,
+      type: IncidentEventType.COMMENT,
+      message,
+    },
+    select: eventSelect,
+  });
+};
+
 export const IncidentService = {
+  listEvents,
+  addComment,
   listIncidents,
   getIncidentById,
   createIncident,

@@ -1,7 +1,9 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { config } from '@/core/config';
 import { prisma } from '@/core/db';
+import { logger } from '@/core/logger';
 import { setRoute, siteHost, siteUrl, type Reporter, type Run } from '@/worker/core';
+import { syncDomainRoutes } from '../caddy-sync/domains';
 import { HEALTH_PATH, SITE_PORT } from '../build/static';
 
 // T13: puts a built static image online. Health checks and limits for any app come with T23.
@@ -131,6 +133,10 @@ export async function goLive(
           where: { id: environmentId },
           data: { currentDeploymentId: deploymentId, status: 'HEALTHY' },
         });
+        // T40: custom domains follow the new deployment before the old container goes.
+        await syncDomainRoutes(run).catch((error: Error) =>
+          logger.warn(`Custom domains not moved yet: ${error.message}`),
+        );
       }),
     );
   } catch (error) {

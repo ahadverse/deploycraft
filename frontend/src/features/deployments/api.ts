@@ -1,5 +1,5 @@
 import { apiFetch, apiFetchPage } from '@deploycraft/api-client';
-import type { Deployment, Project } from '@deploycraft/shared';
+import type { Deployment, DeploymentStep, Project } from '@deploycraft/shared';
 
 export interface DeploymentFilters {
   status?: string;
@@ -7,6 +7,14 @@ export interface DeploymentFilters {
   environment?: number;
   page?: number;
 }
+
+export type DeploymentDetail = Deployment & {
+  projectName: string;
+  /** A rollback needs the image of the deployment it goes back to. */
+  hasImage: boolean;
+  steps: DeploymentStep[];
+  environment: { name: string; currentDeploymentId: number | null };
+};
 
 export function listProjects() {
   return apiFetchPage<Project>('/projects?limit=100');
@@ -22,5 +30,15 @@ export function listDeployments(projectId: number, filters: DeploymentFilters) {
 }
 
 export function getDeployment(id: number) {
-  return apiFetch<Deployment>(`/deployments/${id}`);
+  return apiFetch<DeploymentDetail>(`/deployments/${id}`);
+}
+
+// T32
+export type DeploymentAction = 'cancel' | 'retry' | 'redeploy' | 'rollback';
+
+export function runDeploymentAction(id: number, action: DeploymentAction, reason?: string) {
+  return apiFetch<Deployment>(`/deployments/${id}/${action}`, {
+    method: 'POST',
+    body: action === 'rollback' ? JSON.stringify({ reason }) : undefined,
+  });
 }

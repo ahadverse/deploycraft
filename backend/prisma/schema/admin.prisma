@@ -36,3 +36,33 @@ model AbuseReport {
   @@index([projectId])
   @@map("abuse_reports")
 }
+
+/// T43: the admin areas a sub-admin may use (users, projects, plans, reports, system).
+model AdminPermission {
+  userId    Int      @id @map("user_id")
+  areas     String[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("admin_permissions")
+}
+
+/// Admin sign-in (email + password), kept apart from the user login (Google/GitHub).
+/// Only accounts with a row here can open the admin app.
+model AdminCredential {
+  userId            Int       @id @map("user_id")
+  email             String    @unique @db.VarChar(255)
+  passwordHash      String    @map("password_hash") @db.VarChar(255)
+  failedAttempts    Int       @default(0) @map("failed_attempts")
+  lockedUntil       DateTime? @map("locked_until")
+  lastLoginAt       DateTime? @map("last_login_at")
+  passwordChangedAt DateTime  @default(now()) @map("password_changed_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("admin_credentials")
+}

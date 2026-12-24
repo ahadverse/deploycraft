@@ -36,6 +36,8 @@ model User {
   announcements        Announcement[]
   abuseReports         AbuseReport[]
   resolvedReports      AbuseReport[]         @relation("ResolvedBy")
+  adminPermission      AdminPermission?
+  adminCredential      AdminCredential?
 
   // Batch B back-relation
   projects             Project[]

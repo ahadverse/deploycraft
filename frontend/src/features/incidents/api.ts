@@ -17,3 +17,17 @@ export const listDeployments = (projectId: number) =>
     apiFetchPage<Dep>(`/projects/${projectId}/deployments?limit=100`);
 export const listReleases = (projectId: number) =>
     apiFetchPage<Release>(`/projects/${projectId}/releases?limit=100`); 
+// T33
+export type IncidentEventRow = {
+    id: number;
+    type: string;
+    message: string;
+    createdAt: string;
+    createdBy: { id: number; name: string | null; avatar: string | null };
+};
+export const listIncidentEvents = (id: number) => apiFetch<IncidentEventRow[]>(`/incidents/${id}/events`);
+export const addIncidentComment = (id: number, message: string) =>
+    apiFetch<IncidentEventRow>(`/incidents/${id}/events`, {
+        method: 'POST',
+        body: JSON.stringify({ message }),
+    });
