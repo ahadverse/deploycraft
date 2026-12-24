@@ -1,5 +1,5 @@
 import { apiFetch, apiFetchPage } from '@deploycraft/api-client';
-import type { Project } from '@deploycraft/shared';
+import type { Environment, Project } from '@deploycraft/shared';
 import type { createProjectSchema } from '@deploycraft/shared';
 import type { z } from 'zod';
 
@@ -29,4 +29,38 @@ export function createProject(payload: CreateProjectInput) {
     method: 'POST',
     body: JSON.stringify(payload),
   });
+}
+
+// --- T38: Environment variables ---
+
+export interface EnvVarRow {
+  id: number;
+  key: string;
+  /** null for secret — value never leaves the server */
+  value: string | null;
+  isSecret: boolean;
+}
+
+export interface SaveEnvVarInput {
+  key: string;
+  value?: string;
+  isSecret: boolean;
+}
+
+export function listEnvironmentVariables(environmentId: number) {
+  return apiFetch<EnvVarRow[]>(`/environments/${environmentId}/env-vars`);
+}
+
+export function saveEnvironmentVariables(
+  environmentId: number,
+  variables: SaveEnvVarInput[],
+) {
+  return apiFetch<EnvVarRow[]>(`/environments/${environmentId}/env-vars`, {
+    method: 'PUT',
+    body: JSON.stringify({ variables }),
+  });
+}
+
+export function listProjectEnvironments(projectId: number) {
+  return apiFetch<Environment[]>(`/projects/${projectId}/environments`);
 }
