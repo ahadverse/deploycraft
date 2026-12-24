@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import {
   Badge,
   Button,
@@ -10,9 +11,13 @@ import {
   Skeleton,
 } from '@deploycraft/ui';
 import { getProject } from './api';
+import { EnvVariablesEditor } from './env-variables-editor';
+
+type Tab = 'overview' | 'env';
 
 export function ProjectDetail({ id }: { id: number }) {
   const router = useRouter();
+  const [tab, setTab] = useState<Tab>('overview');
 
   const { data: project, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['project', id],
@@ -74,42 +79,63 @@ export function ProjectDetail({ id }: { id: number }) {
         </Badge>
       </div>
 
-      <Card>
-        <CardContent className="grid gap-4 p-6 md:grid-cols-2">
-          <div>
-            <p className="text-xs uppercase text-muted-foreground">Repository</p>
-            <p className="font-medium">{project.repoFullName}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-muted-foreground">Default branch</p>
-            <p className="font-medium">{project.defaultBranch}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-muted-foreground">Framework</p>
-            <p className="font-medium">{project.framework ?? '—'}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-muted-foreground">Node version</p>
-            <p className="font-medium">{project.nodeVersion ?? '—'}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-muted-foreground">Build command</p>
-            <p className="font-medium">{project.buildCommand ?? '—'}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-muted-foreground">Output directory</p>
-            <p className="font-medium">{project.outputDirectory ?? '—'}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-muted-foreground">Created</p>
-            <p className="font-medium">{new Date(project.createdAt).toLocaleString()}</p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-muted-foreground">Updated</p>
-            <p className="font-medium">{new Date(project.updatedAt).toLocaleString()}</p>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          variant={tab === 'overview' ? 'default' : 'outline'}
+          onClick={() => setTab('overview')}
+        >
+          Overview
+        </Button>
+        <Button
+          type="button"
+          variant={tab === 'env' ? 'default' : 'outline'}
+          onClick={() => setTab('env')}
+        >
+          Environment variables
+        </Button>
+      </div>
+
+      {tab === 'overview' && (
+        <Card>
+          <CardContent className="grid gap-4 p-6 md:grid-cols-2">
+            <div>
+              <p className="text-xs uppercase text-muted-foreground">Repository</p>
+              <p className="font-medium">{project.repoFullName}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase text-muted-foreground">Default branch</p>
+              <p className="font-medium">{project.defaultBranch}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase text-muted-foreground">Framework</p>
+              <p className="font-medium">{project.framework ?? '—'}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase text-muted-foreground">Node version</p>
+              <p className="font-medium">{project.nodeVersion ?? '—'}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase text-muted-foreground">Build command</p>
+              <p className="font-medium">{project.buildCommand ?? '—'}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase text-muted-foreground">Output directory</p>
+              <p className="font-medium">{project.outputDirectory ?? '—'}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase text-muted-foreground">Created</p>
+              <p className="font-medium">{new Date(project.createdAt).toLocaleString()}</p>
+            </div>
+            <div>
+              <p className="text-xs uppercase text-muted-foreground">Updated</p>
+              <p className="font-medium">{new Date(project.updatedAt).toLocaleString()}</p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {tab === 'env' && <EnvVariablesEditor projectId={project.id} />}
     </div>
   );
 }
