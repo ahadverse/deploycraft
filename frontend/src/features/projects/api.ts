@@ -64,3 +64,26 @@ export function saveEnvironmentVariables(
 export function listProjectEnvironments(projectId: number) {
   return apiFetch<Environment[]>(`/projects/${projectId}/environments`);
 }
+
+// --- T48: Environment comparison ---
+
+export interface EnvCompareOnlyItem {
+  key: string;
+  isSecret: boolean;
+}
+
+export interface EnvCompareBothItem {
+  key: string;
+  isSecret: boolean;
+  differs: boolean;
+}
+
+export interface EnvCompareResult {
+  onlyInA: EnvCompareOnlyItem[];
+  onlyInB: EnvCompareOnlyItem[];
+  inBoth: EnvCompareBothItem[];
+}
+
+export function compareEnvironments(projectId: number, a: number, b: number) {
+  return apiFetch<EnvCompareResult>(`/projects/${projectId}/env-compare?a=${a}&b=${b}`);
+}

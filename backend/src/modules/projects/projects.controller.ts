@@ -149,7 +149,17 @@ const listGithubRepos = catchAsync(async (req: Request, res: Response) => {
   const repos = await ProjectService.listGithubRepos(user);
   sendSuccess(res, repos);
 });
+const compareEnvironments = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
 
+  const projectId = parseId(req.params.id);
+  const a = parseId(req.query.a as string | string[] | undefined);
+  const b = parseId(req.query.b as string | string[] | undefined);
+
+  const result = await ProjectService.compareEnvironments(projectId, a, b, user);
+  sendSuccess(res, result);
+});
 export const ProjectController = {
   listProjects,
   getProject,
@@ -164,4 +174,5 @@ export const ProjectController = {
   listEnvironmentVariables,
   saveEnvironmentVariables,
   listGithubRepos,
+    compareEnvironments,
 };

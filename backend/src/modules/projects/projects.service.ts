@@ -387,7 +387,72 @@ const saveEnvironmentVariables = async (
 
   return listEnvironmentVariables(id, reqUser);
 };
+const compareEnvironments = async (
+  projectId: number,
+  aId: number,
+  bId: number,
+  reqUser: IRequestUser,
+) => {
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { id: true, userId: true },
+  });
+  if (!project) throw notFound('Project not found');
+  assertOwnership(reqUser, project.userId);
 
+  const envs = await prisma.environment.findMany({
+    where: { projectId, id: { in: [aId, bId] } },
+    select: {
+      id: true,
+      envVars: { select: { key: true, valueEncrypted: true, isSecret: true } },
+    },
+  });
+
+  const envA = envs.find((e) => e.id === aId);
+  const envB = envs.find((e) => e.id === bId);
+  if (!envA || !envB) {
+    throw badRequest('Both environments must belong to this project');
+  }
+
+  const mapA = new Map(envA.envVars.map((v) => [v.key, v]));
+  const mapB = new Map(envB.envVars.map((v) => [v.key, v]));
+
+  const onlyInA: Array<{ key: string; isSecret: boolean }> = [];
+  const onlyInB: Array<{ key: string; isSecret: boolean }> = [];
+  const inBoth: Array<{ key: string; isSecret: boolean; differs: boolean }> = [];
+
+  for (const [key, vA] of mapA) {
+    const vB = mapB.get(key);
+    if (!vB) {
+      onlyInA.push({ key, isSecret: vA.isSecret });
+      continue;
+    }
+
+    const isSecret = vA.isSecret || vB.isSecret;
+    let differs = false;
+    if (!isSecret) {
+      try {
+        differs = decryptSecret(vA.valueEncrypted) !== decryptSecret(vB.valueEncrypted);
+      } catch {
+        differs = true;
+      }
+    }
+    inBoth.push({ key, isSecret, differs });
+  }
+
+  for (const [key, vB] of mapB) {
+    if (!mapA.has(key)) onlyInB.push({ key, isSecret: vB.isSecret });
+  }
+
+  const sortByKey = <T extends { key: string }>(arr: T[]) =>
+    arr.sort((a, b) => a.key.localeCompare(b.key));
+
+  return {
+    onlyInA: sortByKey(onlyInA),
+    onlyInB: sortByKey(onlyInB),
+    inBoth: sortByKey(inBoth),
+  };
+};
 const listGithubRepos = async (reqUser: IRequestUser) => {
   const user = await prisma.user.findUnique({
     where: { id: reqUser.userId },
@@ -418,5 +483,6 @@ export const ProjectService = {
   deleteEnvironment,
   listEnvironmentVariables,
   saveEnvironmentVariables,
+    compareEnvironments,
   listGithubRepos,
 };

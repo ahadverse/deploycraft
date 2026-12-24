@@ -57,3 +57,4 @@ router.patch(
 );
 router.get('/github/repos', checkAuth(), ProjectController.listGithubRepos);
 export const ProjectRoutes = router;
+router.get('/projects/:id/env-compare', checkAuth(), ProjectController.compareEnvironments);
