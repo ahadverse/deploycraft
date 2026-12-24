@@ -27,7 +27,8 @@ export function CronsPageContent() {
 
   const projectsQuery = useQuery({ queryKey: ['cron-projects'], queryFn: listProjects });
   const projects = projectsQuery.data?.data ?? [];
-  const selectedProjectId = projects.find((project) => project.id === projectId)?.id ?? projects[0]?.id ?? 0;
+  const selectedProjectId =
+    projects.find((project) => project.id === projectId)?.id ?? projects[0]?.id ?? 0;
 
   const environmentsQuery = useQuery({
     queryKey: ['cron-environments', selectedProjectId],
@@ -46,8 +47,9 @@ export function CronsPageContent() {
     enabled: selectedEnvironmentId > 0,
   });
 
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: ['crons', selectedEnvironmentId] });
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ['crons', selectedEnvironmentId] });
+  };
 
   const createMutation = useMutation({
     mutationFn: (data: { schedule: string; target: string }) =>
@@ -55,8 +57,13 @@ export function CronsPageContent() {
     onSuccess: invalidate,
   });
   const updateMutation = useMutation({
-    mutationFn: ({ cronId, data }: { cronId: number; data: { schedule?: string; enabled?: boolean } }) =>
-      updateCron(cronId, data),
+    mutationFn: ({
+      cronId,
+      data,
+    }: {
+      cronId: number;
+      data: { schedule?: string; enabled?: boolean };
+    }) => updateCron(cronId, data),
     onSuccess: () => {
       setEditing(null);
       invalidate();
@@ -123,6 +130,7 @@ export function CronsPageContent() {
 
       {selectedEnvironmentId > 0 ? (
         <CronForm
+          key={editing?.id ?? 'new'}
           editing={editing}
           isSaving={createMutation.isPending || updateMutation.isPending}
           onCreate={(data) => createMutation.mutate(data)}
