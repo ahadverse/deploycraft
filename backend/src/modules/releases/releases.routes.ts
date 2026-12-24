@@ -44,4 +44,6 @@ router.post('/releases/:id/checklist', checkAuth(), ReleaseController.addCheckli
 router.patch('/checklist-items/:id', checkAuth(), ReleaseController.updateChecklistItem);
 router.delete('/checklist-items/:id', checkAuth(), ReleaseController.deleteChecklistItem);
 
+router.get('/releases/:id/trace', checkAuth(), ReleaseController.getTrace);
+
 export const ReleaseRoutes = router;

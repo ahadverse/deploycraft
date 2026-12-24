@@ -63,6 +63,7 @@ function DetailContent() {
             <Link href={`/releases?project=${r.projectId}`} className="text-muted-foreground text-sm">
                 ← Releases
             </Link>
+            <Link href={`/releases/${r.id}/trace`} className="block text-sm underline">View trace</Link>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
