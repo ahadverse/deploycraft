@@ -1,18 +1,10 @@
 import { Router } from 'express';
-import { checkAuth } from '@/modules/auth';
+import { requireAdmin } from '@/modules/auth';
 import { AdminAuditController } from './admin-audit.controller';
 
 const router = Router();
 
-router.get(
-  '/admin/audit-logs',
-  checkAuth('SUPER_ADMIN', 'SUB_ADMIN'),
-  AdminAuditController.listAdminAuditLogs,
-);
-router.get(
-  '/admin/audit-logs/export',
-  checkAuth('SUPER_ADMIN', 'SUB_ADMIN'),
-  AdminAuditController.exportAdminAuditLogs,
-);
+router.get('/admin/audit-logs', requireAdmin(), AdminAuditController.listAdminAuditLogs);
+router.get('/admin/audit-logs/export', requireAdmin(), AdminAuditController.exportAdminAuditLogs);
 
 export const AdminAuditRoutes = router;

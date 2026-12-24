@@ -4,7 +4,7 @@ import { prisma } from '@/core/db';
 import { badRequest, conflict, forbidden, notFound } from '@/core/errors/app-error';
 import { getCommit } from '@/core/github/app';
 import { enqueueBuild, stopBuild } from '@/core/queue';
-import type { DeploymentTrigger } from '@/generated/prisma/enums';
+import type { DeploymentStatus, DeploymentTrigger } from '@/generated/prisma/enums';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
 
 type ListQuery = z.infer<typeof deploymentListQuerySchema>;
@@ -71,13 +71,19 @@ const getDeployment = async (id: number, reqUser: IRequestUser) => {
     select: {
       ...deploymentSelect,
       steps: { orderBy: { id: 'asc' }, select: stepSelect },
-      project: { select: { userId: true } },
+      project: { select: { userId: true, name: true } },
+      environment: { select: { name: true, currentDeploymentId: true } },
+      imageRef: true,
     },
   });
   if (!found) throw notFound('Deployment not found');
-  const { project, ...deployment } = found;
-  assertOwnership(reqUser, project.userId);
-  return deployment;
+  const {
+    project: { userId, name: projectName },
+    imageRef,
+    ...deployment
+  } = found;
+  assertOwnership(reqUser, userId);
+  return { ...deployment, projectName, hasImage: Boolean(imageRef) };
 };
 
 interface NewDeployment {
@@ -90,6 +96,11 @@ interface NewDeployment {
   commitAt?: Date | null;
   trigger: DeploymentTrigger;
   triggeredById?: number | null;
+  prNumber?: number | null;
+  /** A rollback starts this image again instead of building. */
+  imageRef?: string | null;
+  rollbackOfId?: number | null;
+  rollbackReason?: string | null;
 }
 
 /** Records a deployment and queues its build. Every way of deploying ends up here (T15 too). */
@@ -153,9 +164,99 @@ const createManualDeployment = async (
   });
 };
 
-/** T12: stops a waiting or running build. The route for it comes with T32. */
+// T32: actions on an existing deployment.
+const RUNNING: DeploymentStatus[] = ['PENDING', 'BUILDING'];
+
+/** The deployment, after the owner and suspension checks every action needs. */
+const loadForAction = async (id: number, reqUser: IRequestUser) => {
+  const found = await prisma.deployment.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      projectId: true,
+      environmentId: true,
+      branch: true,
+      commitSha: true,
+      commitMessage: true,
+      commitAuthor: true,
+      commitAt: true,
+      prNumber: true,
+      status: true,
+      imageRef: true,
+      project: { select: { userId: true, status: true, user: { select: { status: true } } } },
+      environment: { select: { currentDeploymentId: true } },
+    },
+  });
+  if (!found) throw notFound('Deployment not found');
+  assertOwnership(reqUser, found.project.userId);
+  if (found.project.user.status === 'SUSPENDED') throw forbidden('Account is suspended');
+  if (found.project.status === 'SUSPENDED') throw forbidden('Project is suspended');
+  return found;
+};
+
+const sameCommit = (source: Awaited<ReturnType<typeof loadForAction>>) => ({
+  projectId: source.projectId,
+  environmentId: source.environmentId,
+  branch: source.branch,
+  commitSha: source.commitSha,
+  commitMessage: source.commitMessage,
+  commitAuthor: source.commitAuthor,
+  commitAt: source.commitAt,
+  prNumber: source.prNumber,
+});
+
+/** Only a failed or cancelled deployment: builds the same commit again. */
+const retryDeployment = async (id: number, reqUser: IRequestUser) => {
+  const source = await loadForAction(id, reqUser);
+  if (source.status !== 'FAILED' && source.status !== 'CANCELLED') {
+    throw conflict('Only a failed or cancelled deployment can be retried');
+  }
+  return queueDeployment({ ...sameCommit(source), trigger: 'MANUAL', triggeredById: reqUser.userId });
+};
+
+/** A fresh build of the same commit. */
+const redeployDeployment = async (id: number, reqUser: IRequestUser) => {
+  const source = await loadForAction(id, reqUser);
+  if (RUNNING.includes(source.status)) throw conflict('This deployment is still running');
+  return queueDeployment({
+    ...sameCommit(source),
+    trigger: 'REDEPLOY',
+    triggeredById: reqUser.userId,
+  });
+};
+
+/**
+ * Puts an earlier successful deployment (`id`) back live: a new ROLLBACK deployment starts its
+ * image again, and the one it replaces becomes ROLLED_BACK once traffic has moved.
+ */
+const rollbackDeployment = async (id: number, reqUser: IRequestUser, reason: string) => {
+  const target = await loadForAction(id, reqUser);
+  const liveId = target.environment.currentDeploymentId;
+  if (target.status !== 'SUCCESS' || !target.imageRef) {
+    throw conflict('Only a successful deployment with a kept image can be rolled back to');
+  }
+  if (liveId === target.id) throw conflict('This deployment is already live');
+  if (!liveId) throw conflict('The environment has no live deployment to replace');
+
+  const running = await prisma.deployment.count({
+    where: { environmentId: target.environmentId, status: { in: RUNNING } },
+  });
+  if (running > 0) throw conflict('Wait for the running deployment of this environment to finish');
+
+  return queueDeployment({
+    ...sameCommit(target),
+    trigger: 'ROLLBACK',
+    triggeredById: reqUser.userId,
+    imageRef: target.imageRef,
+    rollbackOfId: liveId,
+    rollbackReason: reason,
+  });
+};
+
+/** T12: stops a waiting or running build. */
 const cancelDeployment = async (id: number, reqUser: IRequestUser) => {
   await getDeployment(id, reqUser);
+  // Answers the current row, so the page can show the new status.
   const { count } = await prisma.deployment.updateMany({
     where: { id, status: { in: ['PENDING', 'BUILDING'] } },
     data: { status: 'CANCELLED', finishedAt: new Date() },
@@ -163,6 +264,7 @@ const cancelDeployment = async (id: number, reqUser: IRequestUser) => {
   if (count === 0) throw conflict('This deployment has already finished');
   // The worker also checks the status, so a lost signal cannot put a cancelled build live.
   await stopBuild(id);
+  return getDeployment(id, reqUser);
 };
 
 export const DeploymentService = {
@@ -171,4 +273,7 @@ export const DeploymentService = {
   queueDeployment,
   createManualDeployment,
   cancelDeployment,
+  retryDeployment,
+  redeployDeployment,
+  rollbackDeployment,
 };

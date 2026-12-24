@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@deploycraft/api-client';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@deploycraft/ui';
 import { statuses, type IncidentRow } from './api';
+import { IncidentTimeline } from './incident-timeline';
 
 function DetailContent() {
     const id = Number(useParams<{ id: string }>().id);
@@ -71,6 +72,8 @@ function DetailContent() {
                     <p>Resolved: {i.resolvedAt ? new Date(i.resolvedAt).toLocaleString() : '-'}</p>
                 </CardContent>
             </Card>
+
+            <IncidentTimeline incidentId={i.id} />
         </div>
     );
 }

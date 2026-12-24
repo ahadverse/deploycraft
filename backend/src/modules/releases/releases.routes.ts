@@ -1,13 +1,8 @@
 import { Router } from 'express';
-import {
-  createReleaseSchema,
-  linkDeploymentSchema,
-  updateReleaseSchema,
-} from '@deploycraft/shared';
+import { createReleaseSchema, linkDeploymentSchema } from '@deploycraft/shared';
 import { ReleaseController, releaseEditSchema } from './releases.controller';
 import { validateRequest } from '@/core/http/validate-request';
 import { checkAuth } from '@/modules/auth';
-
 
 const router = Router();
 

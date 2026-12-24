@@ -8,12 +8,12 @@
   },
   "scripts": {
     "all": "npx --yes pnpm@10.15.0 install",
-    "dev": "concurrently -n api,types,web,admin -c green,blue,magenta,yellow \"pnpm --silent -C backend dev:api\" \"pnpm --silent -C backend dev:types\" \"pnpm --silent -C frontend dev\" \"pnpm --silent -C admin dev\"",
-    "dev:backend": "pnpm -C backend run dev",
-    "dev:frontend": "pnpm -C frontend run dev",
-    "dev:admin": "pnpm -C admin run dev",
-    "dev:worker": "pnpm -C backend run dev:worker",
-    "build": "pnpm --filter \"!deploycraft\" run build",
+    "dev": "node init && concurrently -n api,types,web,admin -c green,blue,magenta,yellow \"pnpm --silent -C backend dev:api\" \"pnpm --silent -C backend dev:types\" \"pnpm --silent -C frontend dev\" \"pnpm --silent -C admin dev\"",
+    "dev:backend": "node init && pnpm -C backend run dev",
+    "dev:frontend": "node init && pnpm -C frontend run dev",
+    "dev:admin": "node init && pnpm -C admin run dev",
+    "dev:worker": "node init && pnpm -C backend run dev:worker",
+    "build": "node init && pnpm --filter \"!deploycraft\" run build",
     "typecheck": "pnpm --filter \"!deploycraft\" run typecheck",
     "test": "pnpm --filter \"!deploycraft\" --if-present run test",
     "lint": "eslint .",
@@ -21,7 +21,8 @@
     "format:check": "prettier --check .",
     "db:setup": "pnpm -C backend run db:setup",
     "db:generate": "pnpm -C backend run db:generate",
-    "db:migrate": "pnpm -C backend run db:migrate"
+    "db:migrate": "pnpm -C backend run db:migrate",
+    "admin:create": "pnpm -C backend exec tsx scripts/admin-create.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

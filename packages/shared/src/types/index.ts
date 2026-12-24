@@ -1,4 +1,6 @@
 export type * from './abuse-report';
+export type * from './admin';
+export type * from './analytics';
 export type * from './announcement';
 export type * from './api';
 export type * from './audit-log';

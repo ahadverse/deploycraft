@@ -1,5 +1,5 @@
-import { DemoDeploymentsPage } from '../_components/demo-pages';
+import { DeploymentsPage } from '@/features/deployments';
 
 export default function Page() {
-  return <DemoDeploymentsPage />;
+  return <DeploymentsPage />;
 }

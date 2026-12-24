@@ -48,6 +48,9 @@ const schema = z.object({
   APPS_NETWORK: z.string().min(1).default('deploycraft-apps'),
   CADDY_CONTAINER: z.string().min(1).default('deploycraft-caddy-1'),
   CADDY_SITES_DIR: z.string().min(1).default('../infra/caddy/sites'),
+
+  // Custom domains (T50): an apex domain needs an A record to this address.
+  SERVER_IP: z.preprocess((v) => (v === '' ? undefined : v), z.ipv4().optional()),
 });
 
 const result = schema.safeParse(process.env);

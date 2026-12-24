@@ -2,6 +2,11 @@
 {
 	metrics
 	admin 0.0.0.0:2019
+	# T40: certificates for custom domains are issued on the first visit, and only for
+	# domains the API says are verified.
+	on_demand_tls {
+		ask http://api:4000/internal/caddy/ask
+	}
 }
 
 {$SITE_ADDRESS} {
@@ -41,5 +46,6 @@
 	metrics /metrics
 }
 
-# User sites (T13): the build worker writes one file per environment.
+# User sites (T13): the build worker writes one file per environment, and one per verified
+# custom domain (T40, with on-demand HTTPS).
 import /etc/caddy/sites/*.caddy

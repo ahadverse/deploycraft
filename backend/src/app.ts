@@ -8,14 +8,17 @@ import { healthRouter } from './core/health';
 import { sendSuccess } from './core/http/api-response';
 import { jsonReplacer } from './core/http/json-replacer';
 import { requestLogger } from './core/http/request-logger';
-import { auditMiddleware } from './modules/audit/audit.middleware';
+import { AdminRoutes } from './modules/admin';
+import { AnalyticsRoutes } from './modules/analytics';
+import { AdminAuditRoutes, AuditRoutes, auditMiddleware } from './modules/audit';
 import { AuthRoutes } from './modules/auth';
+import { CronsRoutes } from './modules/crons';
 import { DeploymentRoutes } from './modules/deployments';
-import { ProjectRoutes } from './modules/projects';
-import { WebhooksRoutes } from './modules/webhooks';
+import { CaddyAskRoutes, DomainRoutes } from './modules/domains';
 import { IncidentRoutes } from './modules/incidents';
-import { AuditRoutes } from './modules/audit';
+import { ProjectRoutes } from './modules/projects';
 import { ReleaseRoutes } from './modules/releases';
+import { WebhooksRoutes } from './modules/webhooks';
 export function createApp() {
   const app = express();
   // loopback: the dev proxy. uniquelocal: Caddy on the private Docker network.
@@ -26,6 +29,8 @@ export function createApp() {
   app.use(helmet());
   app.use(cookieParser());
   app.use('/webhooks', WebhooksRoutes);
+  // T50: Caddy asks here before issuing a certificate for a custom domain.
+  app.use(CaddyAskRoutes);
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/', (_req, res) => {
@@ -46,6 +51,11 @@ export function createApp() {
   api.use(ReleaseRoutes);
   api.use(IncidentRoutes);
   api.use(AuditRoutes);
+  api.use(AnalyticsRoutes);
+  api.use(CronsRoutes);
+  api.use(AdminAuditRoutes);
+  api.use(AdminRoutes);
+  api.use(DomainRoutes);
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

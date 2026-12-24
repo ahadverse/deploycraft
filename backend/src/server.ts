@@ -5,6 +5,7 @@ import { registerProcessErrorHandlers } from './core/errors/process-error-handle
 import { closeAllSseStreams } from './core/http/sse';
 import { logger } from './core/logger';
 import { closeQueues } from './core/queue';
+import { closeLogStreams } from './modules/deployments/deployments.stream';
 
 registerProcessErrorHandlers();
 
@@ -29,7 +30,7 @@ function shutdown() {
   setTimeout(() => process.exit(1), 10_000).unref();
   closeAllSseStreams();
   server.close(() => {
-    void Promise.allSettled([closeQueues(), prisma.$disconnect()]).then(() => process.exit(0));
+    void Promise.allSettled([closeQueues(), closeLogStreams(), prisma.$disconnect()]).then(() => process.exit(0));
   });
 }
 process.once('SIGINT', shutdown);

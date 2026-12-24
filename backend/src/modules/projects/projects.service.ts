@@ -72,6 +72,7 @@ const updateProject = async (
   reqUser: IRequestUser,
   data: {
     name?: string;
+    defaultBranch?: string;
     framework?: string | null;
     installCommand?: string | null;
     buildCommand?: string | null;
