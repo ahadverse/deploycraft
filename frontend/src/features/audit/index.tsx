@@ -1,5 +1,8 @@
+import { AuditLogPage } from './audit-log-page';
+
 export type * from './types';
+export { AuditLogPage };
 
 export function AuditPage() {
-  return <h1 className="text-2xl font-semibold">Audit</h1>;
+  return <AuditLogPage />;
 }

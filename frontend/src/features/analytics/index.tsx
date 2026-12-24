@@ -1,5 +1,8 @@
+import { AnalyticsPageContent } from './analytics-page';
+
 export type * from './types';
+export { AnalyticsPageContent };
 
 export function AnalyticsPage() {
-  return <h1 className="text-2xl font-semibold">Analytics</h1>;
+  return <AnalyticsPageContent />;
 }

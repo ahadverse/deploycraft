@@ -26,27 +26,20 @@ const auditLogSelect = {
 
 const toJsonInput = (v: unknown): Prisma.InputJsonValue | undefined => {
   if (v === null || v === undefined) return undefined;
-  return v ;
+  return v;
 };
 
-/**
- * Append one entry to the hash chain.
- * Serialized via advisory lock so concurrent writes never share the same prevHash.
- */
 const createAuditLog = async (input: CreateAuditLogInput) => {
   return prisma.$transaction(
     async (tx) => {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(${AUDIT_CHAIN_LOCK_ID})`;
-
       const last = await tx.auditLog.findFirst({
         orderBy: { id: 'desc' },
         select: { currentHash: true },
       });
       const prevHash = last?.currentHash ?? null;
-
       const ts = new Date();
       const resourceIdBig = input.resourceId != null ? BigInt(input.resourceId) : null;
-
       const currentHash = computeAuditHash({
         prevHash,
         actorId: input.actorId,
@@ -60,7 +53,6 @@ const createAuditLog = async (input: CreateAuditLogInput) => {
         ip: input.ip ?? null,
         ts: ts.toISOString(),
       });
-
       return tx.auditLog.create({
         data: {
           actorId: input.actorId,
@@ -84,7 +76,6 @@ const createAuditLog = async (input: CreateAuditLogInput) => {
   );
 };
 
-/** Recompute the chain and detect tampering. Optional [fromId, toId] range. */
 const verifyChain = async (fromId?: bigint, toId?: bigint): Promise<VerifyChainResult> => {
   let expectedPrev: string | null = null;
   if (fromId !== undefined) {
@@ -95,7 +86,6 @@ const verifyChain = async (fromId?: bigint, toId?: bigint): Promise<VerifyChainR
     });
     expectedPrev = prior?.currentHash ?? null;
   }
-
   const idFilter: Prisma.BigIntFilter | undefined =
     fromId !== undefined || toId !== undefined
       ? {
@@ -103,18 +93,15 @@ const verifyChain = async (fromId?: bigint, toId?: bigint): Promise<VerifyChainR
           ...(toId !== undefined ? { lte: toId } : {}),
         }
       : undefined;
-
   const logs = await prisma.auditLog.findMany({
     where: idFilter ? { id: idFilter } : {},
     orderBy: { id: 'asc' },
   });
-
   let checked = 0;
   for (const log of logs) {
     if (log.prevHash !== expectedPrev) {
       return { valid: false, checked, brokenAt: log.id, reason: 'prevHash mismatch' };
     }
-
     const recomputed = computeAuditHash({
       prevHash: log.prevHash,
       actorId: log.actorId,
@@ -128,27 +115,18 @@ const verifyChain = async (fromId?: bigint, toId?: bigint): Promise<VerifyChainR
       ip: log.ip,
       ts: log.ts.toISOString(),
     });
-
     if (recomputed !== log.currentHash) {
       return { valid: false, checked, brokenAt: log.id, reason: 'currentHash mismatch' };
     }
     expectedPrev = log.currentHash;
     checked += 1;
   }
-
   return { valid: true, checked };
 };
 
-const listAuditLogs = async (
-  reqUser: IRequestUser,
-  { page, limit }: PaginationQuery,
-  filters: ListAuditFilters,
-) => {
+const buildWhere = (reqUser: IRequestUser, filters: ListAuditFilters) => {
   const where: Prisma.AuditLogWhereInput & { projectId?: number } = {};
-
-  if (reqUser.role !== 'SUPER_ADMIN') {
-    where.ownerId = reqUser.userId;
-  }
+  if (reqUser.role !== 'SUPER_ADMIN') where.ownerId = reqUser.userId;
   if (filters.project !== undefined) where.projectId = filters.project;
   if (filters.action) where.action = filters.action;
   if (filters.from || filters.to) {
@@ -157,7 +135,15 @@ const listAuditLogs = async (
       ...(filters.to ? { lte: new Date(filters.to) } : {}),
     };
   }
+  return where;
+};
 
+const listAuditLogs = async (
+  reqUser: IRequestUser,
+  { page, limit }: PaginationQuery,
+  filters: ListAuditFilters,
+) => {
+  const where = buildWhere(reqUser, filters);
   const [items, total] = await Promise.all([
     prisma.auditLog.findMany({
       where,
@@ -168,12 +154,43 @@ const listAuditLogs = async (
     }),
     prisma.auditLog.count({ where }),
   ]);
-
   return { items, total };
+};
+
+const exportAuditLogs = async (reqUser: IRequestUser, filters: ListAuditFilters) => {
+  const where = buildWhere(reqUser, filters);
+  const items = await prisma.auditLog.findMany({
+    where,
+    orderBy: { ts: 'desc' },
+    select: auditLogSelect,
+  });
+  const escape = (value: unknown) => `"${String(value ?? '').replaceAll('"', '""')}"`;
+  const header =
+    'id,ts,actorId,ownerId,projectId,isAdmin,action,resourceType,resourceId,ip,before,after';
+  const lines = items.map((item) =>
+    [
+      item.id.toString(),
+      item.ts.toISOString(),
+      item.actorId,
+      item.ownerId,
+      item.projectId,
+      item.isAdmin,
+      item.action,
+      item.resourceType,
+      item.resourceId?.toString() ?? '',
+      item.ip,
+      JSON.stringify(item.before ?? null),
+      JSON.stringify(item.after ?? null),
+    ]
+      .map(escape)
+      .join(','),
+  );
+  return [header, ...lines].join('\n');
 };
 
 export const AuditService = {
   createAuditLog,
   verifyChain,
   listAuditLogs,
+  exportAuditLogs,
 };
