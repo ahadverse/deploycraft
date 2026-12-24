@@ -213,10 +213,59 @@ const deleteIncident = async (id: number, reqUser: IRequestUser) => {
   await prisma.incident.delete({ where: { id } });
 };
 
+const getPostmortem = async (id: number, reqUser: IRequestUser) => {
+  await loadIncidentForUser(id, reqUser);
+  return prisma.postmortem.findUnique({ where: { incidentId: id } });
+};
+
+const eventSelect = {
+  id: true, type: true, message: true, createdAt: true,
+  createdBy: { select: { name: true } },
+} as const;
+
+const listEvents = async (id: number, reqUser: IRequestUser) => {
+  await loadIncidentForUser(id, reqUser);
+  return prisma.incidentEvent.findMany({
+    where: { incidentId: id },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: eventSelect,
+  });
+};
+
+const addComment = async (id: number, message: string, reqUser: IRequestUser) => {
+  await loadIncidentForUser(id, reqUser);
+  return prisma.incidentEvent.create({
+    data: { incidentId: id, createdById: reqUser.userId, type: IncidentEventType.COMMENT, message },
+    select: eventSelect,
+  });
+};
+
+const savePostmortem = async (
+  id: number,
+  data: {
+    rootCause?: string | null;
+    resolution?: string | null;
+    lessons?: string | null;
+    actionItems?: string | null;
+  },
+  reqUser: IRequestUser,
+) => {
+  await loadIncidentForUser(id, reqUser);
+  return prisma.postmortem.upsert({
+    where: { incidentId: id },
+    create: { ...data, incidentId: id, createdById: reqUser.userId },
+    update: data,
+  });
+};
+
 export const IncidentService = {
   listIncidents,
   getIncidentById,
   createIncident,
   updateIncident,
   deleteIncident,
+  listEvents,
+  addComment,
+  getPostmortem,
+  savePostmortem,
 };

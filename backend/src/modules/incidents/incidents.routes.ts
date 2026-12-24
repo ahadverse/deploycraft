@@ -22,4 +22,10 @@ router.patch(
 );
 router.delete('/incidents/:id', checkAuth(), IncidentController.deleteIncident);
 
+router.get('/incidents/:id/events', checkAuth(), IncidentController.listEvents);
+router.post('/incidents/:id/events', checkAuth(), IncidentController.addComment);
+
+router.get('/incidents/:id/postmortem', checkAuth(), IncidentController.getPostmortem);
+router.put('/incidents/:id/postmortem', checkAuth(), IncidentController.savePostmortem);
+
 export const IncidentRoutes = router;

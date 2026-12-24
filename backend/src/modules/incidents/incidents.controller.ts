@@ -2,6 +2,8 @@ import type { Request, Response } from 'express';
 import {
   createIncidentSchema,
   incidentListQuerySchema,
+  incidentCommentSchema,
+  savePostmortemSchema,
   updateIncidentSchema,
 } from '@deploycraft/shared';
 import { badRequest, unauthorized } from '@/core/errors/app-error';
@@ -83,10 +85,36 @@ const deleteIncident = catchAsync(async (req: Request, res: Response) => {
   sendNoContent(res);
 });
 
+const listEvents = catchAsync(async (req: Request, res: Response) => {
+  if (!req.user) throw unauthorized();
+  sendSuccess(res, await IncidentService.listEvents(parseId(req.params.id), req.user));
+});
+
+const addComment = catchAsync(async (req: Request, res: Response) => {
+  if (!req.user) throw unauthorized();
+  const { message } = incidentCommentSchema.parse(req.body);
+  sendCreated(res, await IncidentService.addComment(parseId(req.params.id), message, req.user));
+});
+
+const getPostmortem = catchAsync(async (req: Request, res: Response) => {
+  if (!req.user) throw unauthorized();
+  sendSuccess(res, await IncidentService.getPostmortem(parseId(req.params.id), req.user));
+});
+
+const savePostmortem = catchAsync(async (req: Request, res: Response) => {
+  if (!req.user) throw unauthorized();
+  const data = savePostmortemSchema.parse(req.body);
+  sendSuccess(res, await IncidentService.savePostmortem(parseId(req.params.id), data, req.user));
+});
+
 export const IncidentController = {
   listIncidents,
   getIncident,
   createIncident,
   updateIncident,
   deleteIncident,
+  listEvents,
+  addComment,
+  getPostmortem,
+  savePostmortem,
 };
