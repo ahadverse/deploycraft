@@ -33,7 +33,8 @@ const createCron = catchAsync(async (req: Request, res: Response) => {
   const user = req.user;
   if (!user) throw unauthorized();
   const environmentId = parseId(req.params.id, 'environment');
-  const cron = await CronsService.createCron(environmentId, user, req.body);
+  const body = req.body as { schedule: string; target: string };
+  const cron = await CronsService.createCron(environmentId, user, body);
   sendCreated(res, cron);
 });
 
@@ -41,7 +42,8 @@ const updateCron = catchAsync(async (req: Request, res: Response) => {
   const user = req.user;
   if (!user) throw unauthorized();
   const cronId = parseId(req.params.id, 'cron');
-  const cron = await CronsService.updateCron(cronId, user, req.body);
+  const body = req.body as { schedule?: string; enabled?: boolean };
+  const cron = await CronsService.updateCron(cronId, user, body);
   sendSuccess(res, cron);
 });
 
