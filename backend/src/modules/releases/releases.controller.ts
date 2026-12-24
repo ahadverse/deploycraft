@@ -146,6 +146,11 @@ const deleteChecklistItem = catchAsync(async (req: Request, res: Response) => {
   sendNoContent(res);
 });
 
+const getTrace = catchAsync(async (req: Request, res: Response) => {
+  if (!req.user) throw unauthorized();
+  sendSuccess(res, await ReleaseService.getTrace(parseId(req.params.id), req.user));
+});
+
 export const ReleaseController = {
   listReleases,
   getRelease,
@@ -158,5 +163,6 @@ export const ReleaseController = {
   listChecklist,
   addChecklistItem,
   updateChecklistItem,
-  deleteChecklistItem
+  deleteChecklistItem,
+  getTrace,
 };

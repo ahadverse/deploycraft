@@ -267,6 +267,27 @@ const deleteChecklistItem = async (id: number, reqUser: IRequestUser) => {
   await prisma.checklistItem.delete({ where: { id } });
 };
 
+const getTrace = async (id: number, reqUser: IRequestUser) => {
+  await loadReleaseForUser(id, reqUser);
+  return prisma.release.findUnique({
+    where: { id },
+    select: {
+      id: true, version: true, status: true, publishedAt: true, createdAt: true,
+      deployments: {
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true, commitSha: true, status: true, createdAt: true,
+          environment: { select: { name: true } },
+          incidents: {
+            orderBy: { startedAt: 'asc' },
+            select: { id: true, title: true, severity: true, status: true, startedAt: true },
+          },
+        },
+      },
+    },
+  });
+};
+
 export const ReleaseService = {
   listReleases,
   getReleaseById,
@@ -280,4 +301,5 @@ export const ReleaseService = {
   addChecklistItem,
   updateChecklistItem,
   deleteChecklistItem,
+  getTrace,
 };
