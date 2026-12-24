@@ -1,5 +1,4 @@
 export type * from './types';
-
-export function ProjectsPage() {
-  return <h1 className="text-2xl font-semibold">Projects</h1>;
-}
+export { ProjectsList } from './projects-list';
+export { ProjectNewForm } from './project-new-form';
+export { ProjectDetail } from './project-detail';
