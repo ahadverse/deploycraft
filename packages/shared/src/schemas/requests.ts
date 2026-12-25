@@ -208,6 +208,14 @@ export const deploymentListQuerySchema = paginationQuerySchema.extend({
   environment: queryId.optional(),
   status: deploymentStatusSchema.optional(),
   branch: z.string().optional(),
+  /** T59: e.g. PR for preview deployments. */
+  trigger: deploymentTriggerSchema.optional(),
+});
+/** T60: runtime log lines of one deployment, newest first. */
+export const runtimeLogQuerySchema = z.object({
+  since: dateTimeSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(1000).default(200),
+  search: z.string().trim().max(200).optional(),
 });
 export const releaseListQuerySchema = paginationQuerySchema.extend({
   from: dateTimeSchema.optional(),

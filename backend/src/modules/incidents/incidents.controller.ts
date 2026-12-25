@@ -3,6 +3,7 @@ import {
   createIncidentSchema,
   incidentCommentSchema,
   incidentListQuerySchema,
+  type savePostmortemSchema,
   updateIncidentSchema,
 } from '@deploycraft/shared';
 import { badRequest, unauthorized } from '@/core/errors/app-error';
@@ -97,7 +98,23 @@ const addComment = catchAsync(async (req: Request, res: Response) => {
   sendCreated(res, await IncidentService.addComment(parseId(req.params.id), user, message));
 });
 
+const getPostmortem = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+  sendSuccess(res, await IncidentService.getPostmortem(parseId(req.params.id), user));
+});
+
+const savePostmortem = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+  // validateRequest has parsed it.
+  const body = req.body as z.infer<typeof savePostmortemSchema>;
+  sendSuccess(res, await IncidentService.savePostmortem(parseId(req.params.id), user, body));
+});
+
 export const IncidentController = {
+  getPostmortem,
+  savePostmortem,
   listEvents,
   addComment,
   listIncidents,

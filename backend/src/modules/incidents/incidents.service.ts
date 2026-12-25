@@ -253,7 +253,45 @@ const addComment = async (id: number, reqUser: IRequestUser, message: string) =>
   });
 };
 
+// T62: one post-mortem per incident.
+const postmortemSelect = {
+  id: true,
+  incidentId: true,
+  rootCause: true,
+  resolution: true,
+  lessons: true,
+  actionItems: true,
+  createdAt: true,
+  updatedAt: true,
+  createdBy: { select: { id: true, name: true } },
+} as const;
+
+type PostmortemFields = {
+  rootCause?: string | null;
+  resolution?: string | null;
+  lessons?: string | null;
+  actionItems?: string | null;
+};
+
+/** Null until someone writes it. */
+const getPostmortem = async (id: number, reqUser: IRequestUser) => {
+  await loadIncidentForUser(id, reqUser);
+  return prisma.postmortem.findUnique({ where: { incidentId: id }, select: postmortemSelect });
+};
+
+const savePostmortem = async (id: number, reqUser: IRequestUser, fields: PostmortemFields) => {
+  await loadIncidentForUser(id, reqUser);
+  return prisma.postmortem.upsert({
+    where: { incidentId: id },
+    create: { incidentId: id, createdById: reqUser.userId, ...fields },
+    update: fields,
+    select: postmortemSelect,
+  });
+};
+
 export const IncidentService = {
+  getPostmortem,
+  savePostmortem,
   listEvents,
   addComment,
   listIncidents,

@@ -15,6 +15,7 @@ router.post(
 );
 router.get('/deployments/:id', checkAuth(), DeploymentController.get);
 router.get('/deployments/:id/logs/stream', checkAuth(), DeploymentController.streamLogs);
+router.get('/deployments/:id/runtime-logs', checkAuth(), DeploymentController.runtimeLogs);
 router.post('/deployments/:id/cancel', checkAuth(), DeploymentController.cancel);
 router.post('/deployments/:id/retry', checkAuth(), DeploymentController.retry);
 router.post('/deployments/:id/redeploy', checkAuth(), DeploymentController.redeploy);

@@ -5,6 +5,8 @@ export interface DeploymentFilters {
   status?: string;
   branch?: string;
   environment?: number;
+  /** T59: PR for preview deployments. */
+  trigger?: string;
   page?: number;
 }
 
@@ -25,6 +27,7 @@ export function listDeployments(projectId: number, filters: DeploymentFilters) {
   if (filters.status) query.set('status', filters.status);
   if (filters.branch) query.set('branch', filters.branch);
   if (filters.environment) query.set('environment', String(filters.environment));
+  if (filters.trigger) query.set('trigger', filters.trigger);
   query.set('page', String(filters.page ?? 1));
   return apiFetchPage<Deployment>(`/projects/${projectId}/deployments?${query}`);
 }

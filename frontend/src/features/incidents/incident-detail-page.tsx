@@ -8,6 +8,7 @@ import { apiFetch } from '@deploycraft/api-client';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@deploycraft/ui';
 import { statuses, type IncidentRow } from './api';
 import { IncidentTimeline } from './incident-timeline';
+import { PostmortemForm } from './postmortem-form';
 
 function DetailContent() {
     const id = Number(useParams<{ id: string }>().id);
@@ -61,7 +62,10 @@ function DetailContent() {
                 <CardContent className="space-y-2 text-sm">
                     <p className="whitespace-pre-wrap">{i.description ?? 'No description.'}</p>
                     <p>Environment: {i.environment.name}</p>
-                    <p>Deployment: #{i.deploymentId}</p>
+                    <p>
+                        Deployment:{' '}
+                        <Link href={`/deployments/${i.deploymentId}`} className="underline">#{i.deploymentId}</Link>
+                    </p>
                     <p>
                         Release:{' '}
                         {i.releaseId ? (
@@ -74,6 +78,8 @@ function DetailContent() {
             </Card>
 
             <IncidentTimeline incidentId={i.id} />
+
+            <PostmortemForm incidentId={i.id} />
         </div>
     );
 }

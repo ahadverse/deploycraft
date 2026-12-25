@@ -70,6 +70,9 @@ function DetailContent() {
                     <Badge>{r.status}</Badge>
                 </div>
                 <div className="flex gap-2">
+                    <Button size="sm" variant="outline" render={<Link href={`/releases/${r.id}/trace`} />}>
+                        Trace
+                    </Button>
                     <ReleaseFormDialog projectId={r.projectId} release={r} />
                     {r.status !== 'RELEASED' && (
                         <Button size="sm" disabled={publish.isPending}

@@ -3,12 +3,14 @@ import {
   type rollbackSchema,
   deploymentListQuerySchema,
   idSchema,
+  runtimeLogQuerySchema,
 } from '@deploycraft/shared';
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
 import { badRequest, unauthorized } from '@/core/errors/app-error';
 import { sendCreated, sendPaginated, sendSuccess } from '@/core/http/api-response';
 import { catchAsync } from '@/core/http/catch-async';
+import { readRuntimeLogs } from './deployments.runtime-logs';
 import { DeploymentService } from './deployments.service';
 import { streamDeploymentLog } from './deployments.stream';
 
@@ -64,6 +66,15 @@ const rollback = catchAsync(async (req: Request, res: Response) => {
   sendCreated(res, await DeploymentService.rollbackDeployment(id, user, reason));
 });
 
+/** T60: what the running app printed, newest first. Owner only. */
+const runtimeLogs = catchAsync(async (req: Request, res: Response) => {
+  const { user, id } = requestContext(req);
+  const query = runtimeLogQuerySchema.safeParse(req.query);
+  if (!query.success) throw badRequest('Invalid query', query.error.issues);
+  await DeploymentService.getDeployment(id, user);
+  sendSuccess(res, await readRuntimeLogs(id, query.data));
+});
+
 /** T30: stored build log lines, then live ones, as Server-Sent Events. */
 const streamLogs = catchAsync(async (req: Request, res: Response) => {
   const { user, id } = requestContext(req);
@@ -82,6 +93,7 @@ export const DeploymentController = {
   get,
   create,
   streamLogs,
+  runtimeLogs,
   cancel,
   retry,
   redeploy,

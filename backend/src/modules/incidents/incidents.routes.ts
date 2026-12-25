@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   createIncidentSchema,
   incidentCommentSchema,
+  savePostmortemSchema,
   updateIncidentSchema,
 } from '@deploycraft/shared';
 import { validateRequest } from '@/core/http/validate-request';
@@ -32,6 +33,15 @@ router.post(
   checkAuth(),
   validateRequest(incidentCommentSchema),
   IncidentController.addComment,
+);
+
+// T62
+router.get('/incidents/:id/postmortem', checkAuth(), IncidentController.getPostmortem);
+router.put(
+  '/incidents/:id/postmortem',
+  checkAuth(),
+  validateRequest(savePostmortemSchema),
+  IncidentController.savePostmortem,
 );
 
 export const IncidentRoutes = router;

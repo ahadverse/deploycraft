@@ -1,4 +1,4 @@
-import type { PaginationQuery } from '@deploycraft/shared';
+import type { PaginationQuery, ReleaseTrace } from '@deploycraft/shared';
 import type { ReleaseStatus } from '@/generated/prisma/enums';
 import { prisma } from '@/core/db';
 import { badRequest, conflict, notFound } from '@/core/errors/app-error';
@@ -267,6 +267,74 @@ const deleteChecklistItem = async (id: number, reqUser: IRequestUser) => {
   await prisma.checklistItem.delete({ where: { id } });
 };
 
+// T61: release → its deployments → the incidents each deployment caused.
+const getTrace = async (id: number, reqUser: IRequestUser): Promise<ReleaseTrace> => {
+  const release = await prisma.release.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      projectId: true,
+      version: true,
+      title: true,
+      status: true,
+      publishedAt: true,
+      createdAt: true,
+      project: { select: { userId: true, name: true } },
+      deployments: {
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          commitSha: true,
+          commitMessage: true,
+          branch: true,
+          trigger: true,
+          status: true,
+          url: true,
+          createdAt: true,
+          finishedAt: true,
+          environment: { select: { name: true } },
+          incidents: {
+            orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
+            select: {
+              id: true,
+              title: true,
+              severity: true,
+              status: true,
+              startedAt: true,
+              resolvedAt: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!release) throw notFound('Release not found');
+  assertOwnership(reqUser, release.project.userId);
+
+  const iso = (d: Date | null) => (d ? d.toISOString() : null);
+  return {
+    id: release.id,
+    projectId: release.projectId,
+    projectName: release.project.name,
+    version: release.version,
+    title: release.title,
+    status: release.status,
+    publishedAt: iso(release.publishedAt),
+    createdAt: release.createdAt.toISOString(),
+    deployments: release.deployments.map(({ environment, incidents, ...d }) => ({
+      ...d,
+      environmentName: environment.name,
+      createdAt: d.createdAt.toISOString(),
+      finishedAt: iso(d.finishedAt),
+      incidents: incidents.map((i) => ({
+        ...i,
+        startedAt: i.startedAt.toISOString(),
+        resolvedAt: iso(i.resolvedAt),
+      })),
+    })),
+  };
+};
+
 export const ReleaseService = {
   listReleases,
   getReleaseById,
@@ -280,4 +348,5 @@ export const ReleaseService = {
   addChecklistItem,
   updateChecklistItem,
   deleteChecklistItem,
+  getTrace,
 };

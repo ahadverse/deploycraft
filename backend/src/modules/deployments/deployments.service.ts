@@ -42,7 +42,7 @@ const stepSelect = {
 const listDeployments = async (
   projectId: number,
   reqUser: IRequestUser,
-  { page, limit, environment, status, branch }: ListQuery,
+  { page, limit, environment, status, branch, trigger }: ListQuery,
 ) => {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
@@ -51,7 +51,7 @@ const listDeployments = async (
   if (!project) throw notFound('Project not found');
   assertOwnership(reqUser, project.userId);
 
-  const where = { projectId, environmentId: environment, status, branch };
+  const where = { projectId, environmentId: environment, status, branch, trigger };
   const [items, total] = await Promise.all([
     prisma.deployment.findMany({
       where,

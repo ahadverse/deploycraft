@@ -9,6 +9,7 @@ import { getDeployment } from './api';
 import { BuildLog, type LogLine } from './build-log';
 import { DeploymentActions } from './deployment-actions';
 import { DeploymentStepper } from './deployment-stepper';
+import { RuntimeLogs } from './runtime-logs';
 import { duration, RUNNING_STATUSES, statusVariant } from './format';
 
 function useNow(active: boolean) {
@@ -86,6 +87,7 @@ export function DeploymentDetail({ id }: { id: number }) {
   const running = RUNNING_STATUSES.includes(deployment.data?.status ?? '');
   const now = useNow(running);
   const lines = useDeploymentStream(id);
+  const [logTab, setLogTab] = useState<'build' | 'runtime'>('build');
 
   if (!valid) return <EmptyState title="Deployment not found" description="The link is not valid." />;
   if (deployment.isPending) return <Skeleton className="h-96 w-full" />;
@@ -163,11 +165,36 @@ export function DeploymentDetail({ id }: { id: number }) {
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Build log</CardTitle>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+          <CardTitle>Logs</CardTitle>
+          <div role="tablist" aria-label="Logs" className="flex gap-1 rounded-md border p-1">
+            {(
+              [
+                ['build', 'Build log'],
+                ['runtime', 'Runtime logs'],
+              ] as const
+            ).map(([tab, label]) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={logTab === tab}
+                onClick={() => setLogTab(tab)}
+                className={`rounded px-3 py-1 text-sm transition-colors ${
+                  logTab === tab ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </CardHeader>
         <CardContent>
-          <BuildLog lines={lines} waiting={d.status === 'PENDING'} />
+          {logTab === 'build' ? (
+            <BuildLog lines={lines} waiting={d.status === 'PENDING'} />
+          ) : (
+            <RuntimeLogs deploymentId={d.id} />
+          )}
         </CardContent>
       </Card>
     </div>

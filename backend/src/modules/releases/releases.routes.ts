@@ -14,6 +14,8 @@ router.post(
   ReleaseController.createRelease,
 );
 router.get('/releases/:id', checkAuth(), ReleaseController.getRelease);
+// T61
+router.get('/releases/:id/trace', checkAuth(), ReleaseController.getTrace);
 router.patch(
   '/releases/:id',
   checkAuth(),
