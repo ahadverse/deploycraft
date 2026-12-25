@@ -29,6 +29,7 @@ const db = vi.hoisted(() => ({
 vi.mock('@/core/db', () => ({ prisma: db, pingDatabase: vi.fn() }));
 
 const github = vi.hoisted(() => ({
+  getAppInstallUrl: vi.fn(),
   getRepository: vi.fn(),
   getUserInstallationId: vi.fn(),
   listInstallationRepos: vi.fn(),
@@ -243,8 +244,19 @@ describe('GET /github/repos (T11)', () => {
     expect(github.listInstallationRepos).toHaveBeenCalledWith(42);
   });
 
-  it('says so when the App is not installed', async () => {
+  it('says so, with a code the client knows, when the App is not installed', async () => {
     github.getUserInstallationId.mockResolvedValue(null);
-    expect((await repos()).status).toBe(400);
+    const res = await repos();
+    expect(res.status).toBe(409);
+    expect((res.body as { error: { code: string } }).error.code).toBe('GITHUB_APP_NOT_INSTALLED');
+  });
+
+  it('gives the page where the App is installed', async () => {
+    github.getAppInstallUrl.mockResolvedValue('https://github.com/apps/dc/installations/new');
+    const res = await request(app)
+      .get('/api/v1/github/install-url')
+      .set('Cookie', await as(OWNER))
+      .expect(200);
+    expect(res.body).toMatchObject({ data: { url: 'https://github.com/apps/dc/installations/new' } });
   });
 });

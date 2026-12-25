@@ -12,9 +12,11 @@ import {
   Label,
   Skeleton,
 } from '@deploycraft/ui';
-import { Link2 } from 'lucide-react';
+import { ApiRequestError } from '@deploycraft/api-client';
+import { Link2, RefreshCw, Settings2 } from 'lucide-react';
 import {
   createProject,
+  getGithubInstallUrl,
   getMe,
   githubConnectHref,
   listGithubRepos,
@@ -35,7 +37,21 @@ export function ProjectNewForm() {
     queryKey: ['github-repos'],
     queryFn: listGithubRepos,
     enabled: githubLinked === true,
+    retry: false,
+    meta: { inlineError: true },
   });
+  // The App's install page: to install it, or to give it more repositories.
+  const installQuery = useQuery({
+    queryKey: ['github-install-url'],
+    queryFn: getGithubInstallUrl,
+    enabled: githubLinked === true,
+    staleTime: Infinity,
+    retry: false,
+    meta: { inlineError: true },
+  });
+  const installUrl = installQuery.data?.url;
+  const notInstalled =
+    reposQuery.error instanceof ApiRequestError && reposQuery.error.code === 'GITHUB_APP_NOT_INSTALLED';
 
   const [search, setSearch] = useState('');
   const [selectedRepo, setSelectedRepo] = useState<GithubRepo | null>(null);
@@ -151,6 +167,30 @@ export function ProjectNewForm() {
         <Skeleton className="h-12 w-full" />
       </div>
     );
+  } else if (notInstalled) {
+    repoListSection = (
+      <div className="flex flex-col items-start gap-3 rounded-md border border-dashed p-4 text-sm">
+        <div className="space-y-1">
+          <p className="font-medium">Install the DeployCraft GitHub App</p>
+          <p className="text-muted-foreground">
+            It lets DeployCraft read the repositories you choose, and nothing else. GitHub brings you
+            back here when it is done.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {installUrl && (
+            <Button render={<a href={installUrl} />}>
+              <Link2 />
+              Install GitHub App
+            </Button>
+          )}
+          <Button variant="outline" disabled={reposQuery.isFetching} onClick={() => void reposQuery.refetch()}>
+            <RefreshCw className={reposQuery.isFetching ? 'animate-spin' : undefined} />
+            I installed it
+          </Button>
+        </div>
+      </div>
+    );
   } else if (reposQuery.isError) {
     repoListSection = (
       <div className="space-y-2 text-sm">
@@ -163,9 +203,17 @@ export function ProjectNewForm() {
     );
   } else if ((reposQuery.data ?? []).length === 0) {
     repoListSection = (
-      <p className="text-sm text-muted-foreground">
-        No repositories are visible to the GitHub App. Install the App on your account and reload.
-      </p>
+      <div className="flex flex-col items-start gap-3 text-sm">
+        <p className="text-muted-foreground">
+          The GitHub App cannot see any repository yet. Choose which ones it may read.
+        </p>
+        {installUrl && (
+          <Button variant="outline" render={<a href={installUrl} />}>
+            <Settings2 />
+            Choose repositories
+          </Button>
+        )}
+      </div>
     );
   } else if (filteredRepos.length === 0) {
     repoListSection = (
@@ -209,7 +257,7 @@ export function ProjectNewForm() {
       <Card>
         <CardContent className="space-y-3 p-6">
           <h2 className="text-lg font-semibold">1. Repository</h2>
-          {githubLinked && (
+          {githubLinked && !notInstalled && (
             <Input
               placeholder="Search repositories..."
               value={search}
@@ -217,6 +265,15 @@ export function ProjectNewForm() {
             />
           )}
           {repoListSection}
+          {installUrl && (reposQuery.data?.length ?? 0) > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Missing a repository?{' '}
+              <a className="underline" href={installUrl}>
+                Give the GitHub App access to it
+              </a>
+              .
+            </p>
+          )}
           {selectedRepo && (
             <p className="text-sm text-muted-foreground">
               Selected: <span className="font-medium text-foreground">{selectedRepo.fullName}</span>

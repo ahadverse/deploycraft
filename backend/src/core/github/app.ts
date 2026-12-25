@@ -34,6 +34,18 @@ export async function getRepoInstallationId(repoFullName: string): Promise<numbe
   });
   return data.id;
 }
+let installUrl: string | undefined;
+
+/** Where a user installs the App, or changes which repositories it may read (same page). */
+export async function getAppInstallUrl(): Promise<string> {
+  if (!installUrl) {
+    const { data } = await githubApp().octokit.request('GET /app');
+    if (!data?.slug) throw new AppError(502, 'GITHUB_API_ERROR', 'Could not read the GitHub App');
+    installUrl = `https://github.com/apps/${data.slug}/installations/new`;
+  }
+  return installUrl;
+}
+
 /** Finds the GitHub App installation that belongs to this GitHub user (by githubId). */
 export async function getUserInstallationId(githubId: number): Promise<number | null> {
   const { data } = await githubApp().octokit.request('GET /app/installations');

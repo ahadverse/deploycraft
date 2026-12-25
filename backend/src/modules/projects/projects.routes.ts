@@ -56,5 +56,6 @@ router.patch(
   ProjectController.saveEnvironmentVariables,
 );
 router.get('/github/repos', checkAuth(), ProjectController.listGithubRepos);
+router.get('/github/install-url', checkAuth(), ProjectController.githubInstallUrl);
 export const ProjectRoutes = router;
 router.get('/projects/:id/env-compare', checkAuth(), ProjectController.compareEnvironments);

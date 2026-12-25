@@ -24,6 +24,11 @@ export function listGithubRepos() {
   return apiFetch<GithubRepo[]>('/github/repos');
 }
 
+/** Where the user installs the GitHub App, or changes which repositories it may read. */
+export function getGithubInstallUrl() {
+  return apiFetch<{ url: string }>('/github/install-url');
+}
+
 /** The signed-in user; githubId is null until a GitHub account is linked. */
 export async function getMe(): Promise<AuthUser> {
   const parsed = authUserSchema.safeParse(await apiFetch<unknown>('/me'));

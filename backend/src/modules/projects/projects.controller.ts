@@ -143,6 +143,10 @@ const saveEnvironmentVariables = catchAsync(async (req: Request, res: Response) 
   sendSuccess(res, variables);
 });
 
+const githubInstallUrl = catchAsync(async (_req: Request, res: Response) => {
+  sendSuccess(res, { url: await ProjectService.getAppInstallUrl() });
+});
+
 const listGithubRepos = catchAsync(async (req: Request, res: Response) => {
   const user = req.user;
   if (!user) throw unauthorized();
@@ -175,5 +179,6 @@ export const ProjectController = {
   listEnvironmentVariables,
   saveEnvironmentVariables,
   listGithubRepos,
+  githubInstallUrl,
     compareEnvironments,
 };

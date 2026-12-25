@@ -1,7 +1,19 @@
 import type { PaginationQuery } from '@deploycraft/shared';
 import { prisma } from '@/core/db';
-import { badRequest, conflict, forbidden, notFound, unauthorized } from '@/core/errors/app-error';
-import { getRepository, getUserInstallationId, listInstallationRepos } from '@/core/github/app';
+import {
+  AppError,
+  badRequest,
+  conflict,
+  forbidden,
+  notFound,
+  unauthorized,
+} from '@/core/errors/app-error';
+import {
+  getAppInstallUrl,
+  getRepository,
+  getUserInstallationId,
+  listInstallationRepos,
+} from '@/core/github/app';
 import { decryptSecret, encryptSecret } from '@/core/secrets';
 import { enqueueBuild } from '@/core/queue';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
@@ -474,12 +486,18 @@ const listGithubRepos = async (reqUser: IRequestUser) => {
 
   const installationId = await getUserInstallationId(Number(user.githubId));
   if (!installationId) {
-    throw badRequest('GitHub App is not installed for your account');
+    // The client shows an "Install GitHub App" button for this code.
+    throw new AppError(
+      409,
+      'GITHUB_APP_NOT_INSTALLED',
+      'Install the DeployCraft GitHub App on your GitHub account to import its repositories',
+    );
   }
   return listInstallationRepos(installationId);
 };
 
 export const ProjectService = {
+  getAppInstallUrl,
   listProjects,
   getProjectById,
   updateProject,
