@@ -1,4 +1,4 @@
-import { apiFetch } from '@deploycraft/api-client';
+import { apiFetch, apiFetchPage } from '@deploycraft/api-client';
 import type { AdminSubAdminRow } from '@deploycraft/shared';
 
 export const AREAS = [
@@ -9,7 +9,8 @@ export const AREAS = [
   { value: 'system', label: 'System' },
 ] as const;
 
-export const listSubAdmins = () => apiFetch<AdminSubAdminRow[]>('/admin/sub-admins');
+export const listSubAdmins = (query: string) =>
+  apiFetchPage<AdminSubAdminRow>(`/admin/sub-admins?${query}`);
 
 export const createSubAdmin = (data: {
   name: string;

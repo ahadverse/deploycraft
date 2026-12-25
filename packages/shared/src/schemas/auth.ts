@@ -24,4 +24,6 @@ export const authUserSchema = z.object({
   status: userStatusSchema,
   plan: planSchema,
   createdAt: dateTimeSchema,
+  /** The admin viewing the app as this user (read-only), when one is. */
+  impersonatedBy: z.object({ id: idSchema, name: z.string().nullable() }).optional(),
 });

@@ -3,6 +3,8 @@ import { forbidden, notFound, unauthorized } from '@/core/errors/app-error';
 import { jwtUtils } from '@/core/jwt';
 import type { PlatformRole } from '@/generated/prisma/enums';
 
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 export const checkAuth =
   (...allowedRoles: PlatformRole[]) =>
   async (req: Request, _res: Response, next: NextFunction) => {
@@ -12,6 +14,13 @@ export const checkAuth =
     try {
       const payload = await jwtUtils.verify(token);
       req.user = payload;
+
+      // An admin viewing the app as a user may look, not change anything (signing out excepted).
+      if (payload.impersonatorId !== undefined && !READ_METHODS.has(req.method)) {
+        if (!req.originalUrl.split('?')[0]?.endsWith('/auth/logout')) {
+          return next(forbidden('Read-only: you are viewing this account as an admin'));
+        }
+      }
 
       if (allowedRoles.length > 0 && !allowedRoles.includes(payload.role)) {
         return next(forbidden('You do not have permission to perform this action'));

@@ -1,5 +1,10 @@
 import {
-  adminListQuerySchema,
+  adminDashboardQuerySchema,
+  adminDeploymentListQuerySchema,
+  adminPlanListQuerySchema,
+  adminProjectListQuerySchema,
+  adminSubAdminListQuerySchema,
+  adminUserListQuerySchema,
   adminLoginSchema,
   changeAdminPasswordSchema,
   createPlanSchema,
@@ -17,6 +22,7 @@ import { sendCreated, sendNoContent, sendPaginated, sendSuccess } from '@/core/h
 import { catchAsync } from '@/core/http/catch-async';
 import { AdminAccessService } from './admin-access.service';
 import { AdminAuthService } from './admin-auth.service';
+import { AdminDashboardService } from './admin-dashboard.service';
 import { AdminOpsService } from './admin-ops.service';
 import { ADMIN_COOKIE, adminCookieOptions, clearAdminCookie } from '@/modules/auth';
 import { AdminService } from './admin.service';
@@ -32,14 +38,15 @@ export const requireId = (id: number | undefined) => {
   return id;
 };
 
-const parseList = (req: Request) => {
-  const query = adminListQuerySchema.safeParse(req.query);
+/** Reads a list query (page, search, filters, sort) or answers 400. */
+const parseList = <T>(req: Request, schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: { issues: unknown } } }) => {
+  const query = schema.safeParse(req.query);
   if (!query.success) throw badRequest('Invalid query', query.error.issues);
   return query.data;
 };
 
 const listUsers = catchAsync(async (req: Request, res: Response) => {
-  const query = parseList(req);
+  const query = parseList(req, adminUserListQuerySchema);
   const { items, total } = await AdminService.listUsers(query);
   sendPaginated(res, items, query, total);
 });
@@ -55,9 +62,20 @@ const unsuspendUser = catchAsync(async (req: Request, res: Response) => {
   sendSuccess(res, await AdminService.unsuspendUser(requireId(id), admin), 'User unsuspended');
 });
 
+const impersonateUser = catchAsync(async (req: Request, res: Response) => {
+  const { admin, id } = adminContext(req);
+  sendSuccess(res, await AdminService.impersonateUser(requireId(id), admin, req.ip));
+});
+
 const listProjects = catchAsync(async (req: Request, res: Response) => {
-  const query = parseList(req);
+  const query = parseList(req, adminProjectListQuerySchema);
   const { items, total } = await AdminService.listProjects(query);
+  sendPaginated(res, items, query, total);
+});
+
+const listDeployments = catchAsync(async (req: Request, res: Response) => {
+  const query = parseList(req, adminDeploymentListQuerySchema);
+  const { items, total } = await AdminService.listDeployments(query);
   sendPaginated(res, items, query, total);
 });
 
@@ -98,8 +116,10 @@ const me = catchAsync(async (req: Request, res: Response) => {
   sendSuccess(res, await AdminAuthService.me(admin.userId));
 });
 
-const listSubAdmins = catchAsync(async (_req: Request, res: Response) => {
-  sendSuccess(res, await AdminAccessService.listSubAdmins());
+const listSubAdmins = catchAsync(async (req: Request, res: Response) => {
+  const query = parseList(req, adminSubAdminListQuerySchema);
+  const { items, total } = await AdminAccessService.listSubAdmins(query);
+  sendPaginated(res, items, query, total);
 });
 
 const createSubAdmin = catchAsync(async (req: Request, res: Response) => {
@@ -119,8 +139,10 @@ const removeSubAdmin = catchAsync(async (req: Request, res: Response) => {
 });
 
 // T45
-const listPlans = catchAsync(async (_req: Request, res: Response) => {
-  sendSuccess(res, await AdminAccessService.listPlans());
+const listPlans = catchAsync(async (req: Request, res: Response) => {
+  const query = parseList(req, adminPlanListQuerySchema);
+  const { items, total } = await AdminAccessService.listPlans(query);
+  sendPaginated(res, items, query, total);
 });
 
 const createPlan = catchAsync(async (req: Request, res: Response) => {
@@ -139,16 +161,20 @@ const deletePlan = catchAsync(async (req: Request, res: Response) => {
   sendNoContent(res);
 });
 
+const dashboard = catchAsync(async (req: Request, res: Response) => {
+  const { days } = parseList(req, adminDashboardQuerySchema);
+  sendSuccess(res, await AdminDashboardService.getDashboard(days));
+});
+
 // T57
 const systemHealth = catchAsync(async (_req: Request, res: Response) => {
   sendSuccess(res, await AdminOpsService.systemHealth());
 });
 
 const listReports = catchAsync(async (req: Request, res: Response) => {
-  const query = reportListQuerySchema.safeParse(req.query);
-  if (!query.success) throw badRequest('Invalid query', query.error.issues);
-  const { items, total } = await AdminOpsService.listReports(query.data);
-  sendPaginated(res, items, query.data, total);
+  const query = parseList(req, reportListQuerySchema);
+  const { items, total } = await AdminOpsService.listReports(query);
+  sendPaginated(res, items, query, total);
 });
 
 const decide = (status: 'RESOLVED' | 'DISMISSED') =>
@@ -162,6 +188,7 @@ const decide = (status: 'RESOLVED' | 'DISMISSED') =>
   });
 
 export const AdminController = {
+  dashboard,
   systemHealth,
   listReports,
   resolveReport: decide('RESOLVED'),
@@ -181,7 +208,9 @@ export const AdminController = {
   listUsers,
   suspendUser,
   unsuspendUser,
+  impersonateUser,
   listProjects,
+  listDeployments,
   disableProject,
   enableProject,
 };

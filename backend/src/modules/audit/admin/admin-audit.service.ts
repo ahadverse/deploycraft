@@ -3,8 +3,10 @@ import type { PaginationQuery } from '@deploycraft/shared';
 import { prisma } from '@/core/db';
 
 export interface AdminAuditFilters {
+  search?: string;
   project?: number;
   action?: string;
+  resourceType?: string;
   actor?: number;
   isAdmin?: boolean;
   from?: string;
@@ -32,6 +34,12 @@ const buildWhere = (filters: AdminAuditFilters) => {
   const where: Prisma.AuditLogWhereInput & { projectId?: number } = {};
   if (filters.project !== undefined) where.projectId = filters.project;
   if (filters.action) where.action = filters.action;
+  if (filters.resourceType) where.resourceType = filters.resourceType;
+  const term = filters.search?.trim();
+  if (term) {
+    const like = { contains: term, mode: 'insensitive' as const };
+    where.OR = [{ action: like }, { resourceType: like }, { ip: like }];
+  }
   if (filters.actor !== undefined) where.actorId = filters.actor;
   if (filters.isAdmin !== undefined) where.isAdmin = filters.isAdmin;
   if (filters.from || filters.to) {
@@ -43,12 +51,33 @@ const buildWhere = (filters: AdminAuditFilters) => {
   return where;
 };
 
-const listAdminAuditLogs = async ({ page, limit }: PaginationQuery, filters: AdminAuditFilters) => {
+export interface AdminAuditSort {
+  sort: 'ts' | 'action' | 'resourceType' | 'actor';
+  order: 'asc' | 'desc';
+}
+
+const auditOrder = ({ sort, order }: AdminAuditSort): Prisma.AuditLogOrderByWithRelationInput[] => {
+  const column: Prisma.AuditLogOrderByWithRelationInput =
+    sort === 'action'
+      ? { action: order }
+      : sort === 'resourceType'
+        ? { resourceType: order }
+        : sort === 'actor'
+          ? { actorId: { sort: order, nulls: 'last' } }
+          : { ts: order };
+  return [column, { id: order }];
+};
+
+const listAdminAuditLogs = async (
+  { page, limit }: PaginationQuery,
+  filters: AdminAuditFilters,
+  sort: AdminAuditSort = { sort: 'ts', order: 'desc' },
+) => {
   const where = buildWhere(filters);
   const [items, total] = await Promise.all([
     prisma.auditLog.findMany({
       where,
-      orderBy: { ts: 'desc' },
+      orderBy: auditOrder(sort),
       skip: (page - 1) * limit,
       take: limit,
       select: auditLogSelect,
@@ -58,10 +87,13 @@ const listAdminAuditLogs = async ({ page, limit }: PaginationQuery, filters: Adm
   return { items, total };
 };
 
-const exportAdminAuditLogs = async (filters: AdminAuditFilters) => {
+const exportAdminAuditLogs = async (
+  filters: AdminAuditFilters,
+  sort: AdminAuditSort = { sort: 'ts', order: 'desc' },
+) => {
   const items = await prisma.auditLog.findMany({
     where: buildWhere(filters),
-    orderBy: { ts: 'desc' },
+    orderBy: auditOrder(sort),
     select: auditLogSelect,
   });
   const escape = (value: unknown) => {

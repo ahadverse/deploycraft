@@ -15,30 +15,13 @@ export type AdminAuditLog = {
   ts: string;
 };
 
-export type AdminAuditFilters = {
-  action?: string;
-  project?: string;
-  actor?: string;
-  isAdmin?: string;
-  from?: string;
-  to?: string;
-  page?: number;
+export const listAdminAuditLogs = (query: string) =>
+  apiFetchPage<AdminAuditLog>(`/admin/audit-logs?${query}`);
+
+/** The CSV of every entry the current search and filters match (no paging). */
+export const adminAuditExportUrl = (query: string) => {
+  const params = new URLSearchParams(query);
+  params.delete('page');
+  params.delete('limit');
+  return `/api/v1/admin/audit-logs/export?${params}`;
 };
-
-const buildQuery = (filters: AdminAuditFilters) => {
-  const query = new URLSearchParams();
-  if (filters.action) query.set('action', filters.action);
-  if (filters.project) query.set('project', filters.project);
-  if (filters.actor) query.set('actor', filters.actor);
-  if (filters.isAdmin) query.set('isAdmin', filters.isAdmin);
-  if (filters.from) query.set('from', new Date(filters.from).toISOString());
-  if (filters.to) query.set('to', new Date(filters.to).toISOString());
-  if (filters.page) query.set('page', String(filters.page));
-  return query;
-};
-
-export const listAdminAuditLogs = (filters: AdminAuditFilters) =>
-  apiFetchPage<AdminAuditLog>(`/admin/audit-logs?${buildQuery(filters).toString()}`);
-
-export const adminAuditExportUrl = (filters: AdminAuditFilters) =>
-  `/api/v1/admin/audit-logs/export?${buildQuery({ ...filters, page: undefined }).toString()}`;

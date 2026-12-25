@@ -7,19 +7,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  EmptyState,
   Input,
   Label,
-  Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
 } from '@deploycraft/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Icon } from '@/components/icons';
+import { Spinner } from '@/components/loading';
+import { DataTable, ListToolbar, Pagination, useListParams, useListQuery, type Column } from '@/components/list';
+import { IconAction, RowActions } from '@/components/icon-action';
+import { PageHeader } from '@/components/page-header';
 import { createPlan, deletePlan, listPlans, updatePlan, type PlanInput } from './api';
 
 const KEY = ['admin', 'plans'];
@@ -65,7 +62,8 @@ function validate(form: Form): { data?: PlanInput; errors: Partial<Record<keyof 
 export function AdminPlansPage() {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: KEY });
-  const plans = useQuery({ queryKey: KEY, queryFn: listPlans });
+  const list = useListParams({ sort: 'createdAt', order: 'asc' });
+  const plans = useListQuery([...KEY], list.apiQuery, listPlans);
 
   // `editing` undefined: closed; null: a new plan.
   const [editing, setEditing] = useState<AdminPlanRow | null>();
@@ -96,65 +94,114 @@ export function AdminPlansPage() {
     setEditing(plan);
   };
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Plans</h1>
-        <Button onClick={() => open(null)}>New plan</Button>
-      </div>
+  const columns: Column<AdminPlanRow>[] = [
+    {
+      key: 'name',
+      header: 'Plan',
+      sortKey: 'name',
+      cell: (p) => <span className="font-medium">{p.name}</span>,
+    },
+    {
+      key: 'maxProjects',
+      header: 'Projects',
+      sortKey: 'maxProjects',
+      firstOrder: 'desc',
+      align: 'right',
+      cell: (p) => <span className="tabular-nums">{p.maxProjects.toLocaleString()}</span>,
+    },
+    {
+      key: 'buildMinutes',
+      header: 'Build min',
+      sortKey: 'buildMinutes',
+      firstOrder: 'desc',
+      align: 'right',
+      cell: (p) => <span className="tabular-nums">{p.buildMinutes.toLocaleString()}</span>,
+    },
+    {
+      key: 'bandwidthGb',
+      header: 'Bandwidth',
+      sortKey: 'bandwidthGb',
+      firstOrder: 'desc',
+      align: 'right',
+      cell: (p) => <span className="tabular-nums">{p.bandwidthGb.toLocaleString()} GB</span>,
+    },
+    {
+      key: 'memoryMb',
+      header: 'Memory',
+      sortKey: 'memoryMb',
+      firstOrder: 'desc',
+      align: 'right',
+      cell: (p) => <span className="tabular-nums">{p.memoryMb.toLocaleString()} MB</span>,
+    },
+    {
+      key: 'cpu',
+      header: 'CPU',
+      sortKey: 'cpu',
+      firstOrder: 'desc',
+      align: 'right',
+      cell: (p) => <span className="tabular-nums">{p.cpu}</span>,
+    },
+    {
+      key: 'users',
+      header: 'Users',
+      sortKey: 'users',
+      firstOrder: 'desc',
+      align: 'right',
+      cell: (p) => <span className="tabular-nums">{p.users.toLocaleString()}</span>,
+    },
+    {
+      key: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      align: 'right',
+      cell: (p) => (
+        <RowActions>
+          <IconAction icon="pencil" label="Edit plan" onClick={() => open(p)} />
+          <IconAction
+            icon="trash"
+            label="Delete plan"
+            tone="danger"
+            onClick={() => {
+              remove.reset();
+              setRemoving(p);
+            }}
+          />
+        </RowActions>
+      ),
+    },
+  ];
 
-      {plans.isPending ? (
-        <Skeleton className="h-48 w-full" />
-      ) : plans.isError ? (
-        <EmptyState title="Could not load plans" description={plans.error.message} />
-      ) : plans.data.length === 0 ? (
-        <EmptyState title="No plans" />
-      ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead className="text-right">Projects</TableHead>
-                <TableHead className="text-right">Build min</TableHead>
-                <TableHead className="text-right">Bandwidth</TableHead>
-                <TableHead className="text-right">Memory</TableHead>
-                <TableHead className="text-right">CPU</TableHead>
-                <TableHead className="text-right">Users</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {plans.data.map((p) => (
-                <TableRow key={p.id}>
-                  <TableCell className="font-medium">{p.name}</TableCell>
-                  <TableCell className="text-right">{p.maxProjects}</TableCell>
-                  <TableCell className="text-right">{p.buildMinutes}</TableCell>
-                  <TableCell className="text-right">{p.bandwidthGb} GB</TableCell>
-                  <TableCell className="text-right">{p.memoryMb} MB</TableCell>
-                  <TableCell className="text-right">{p.cpu}</TableCell>
-                  <TableCell className="text-right">{p.users}</TableCell>
-                  <TableCell className="space-x-2 text-right">
-                    <Button size="sm" variant="outline" onClick={() => open(p)}>
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      onClick={() => {
-                        remove.reset();
-                        setRemoving(p);
-                      }}
-                    >
-                      Delete
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+  return (
+    <>
+      <PageHeader
+        icon="layers"
+        title="Plans"
+        description="Limits for each plan, and how many users are on it."
+        actions={
+          <Button onClick={() => open(null)}>
+            <Icon name="plus" /> New plan
+          </Button>
+        }
+      />
+      <ListToolbar
+        search={list.search}
+        onSearch={list.setSearch}
+        placeholder="Search plan name"
+        active={list.search ? 1 : 0}
+        onClear={list.clearFilters}
+      />
+      <DataTable
+        columns={columns}
+        rows={plans.data?.data}
+        rowKey={(p) => p.id}
+        sort={list.sort}
+        order={list.order}
+        onSort={list.toggleSort}
+        loading={plans.isPending}
+        fetching={plans.isFetching}
+        error={plans.isError ? plans.error.message : undefined}
+        empty={{ icon: 'layers', title: 'No plans found', description: 'Try another name, or add a plan.' }}
+      />
+      {plans.data && <Pagination meta={plans.data.meta} onPage={list.setPage} onLimit={list.setLimit} noun="plans" />}
 
       <Dialog open={editing !== undefined} onOpenChange={(o) => !o && setEditing(undefined)}>
         <DialogContent>
@@ -203,7 +250,7 @@ export function AdminPlansPage() {
                 Cancel
               </Button>
               <Button type="submit" disabled={save.isPending}>
-                {save.isPending ? 'Saving…' : 'Save'}
+                {save.isPending && <Spinner />} Save
               </Button>
             </DialogFooter>
           </form>
@@ -225,6 +272,6 @@ export function AdminPlansPage() {
         error={remove.error?.message}
         onConfirm={() => removing && remove.mutate(removing.id)}
       />
-    </div>
+    </>
   );
 }

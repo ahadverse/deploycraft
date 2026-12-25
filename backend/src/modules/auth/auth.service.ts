@@ -4,6 +4,7 @@ import { config } from '@/core/config';
 import { prisma } from '@/core/db';
 import { AppError, badRequest, unauthorized } from '@/core/errors/app-error';
 import { jwtUtils } from '@/core/jwt';
+import { loadAdmin } from './admin-session';
 import type { AuthUser } from './auth.types';
 import type { PlatformRole, UserStatus } from '@/generated/prisma/enums';
 
@@ -225,10 +226,52 @@ const loginWithGoogle = async (
   return { token, user: toAuthUser(user) };
 };
 
-const getMe = async (userId: number): Promise<AuthUser> => {
+const getMe = async (userId: number, impersonatorId?: number): Promise<AuthUser> => {
   const user = await prisma.user.findUnique({ where: { id: userId }, include: { plan: true } });
   if (!user) throw unauthorized('User not found');
-  return toAuthUser(user);
+  if (impersonatorId === undefined) return toAuthUser(user);
+  const admin = await prisma.user.findUnique({
+    where: { id: impersonatorId },
+    select: { id: true, name: true },
+  });
+  return { ...toAuthUser(user), impersonatedBy: admin ?? { id: impersonatorId, name: null } };
+};
+
+/** How long an admin may view the app as a user before the session ends. */
+export const IMPERSONATION_SESSION = '1h';
+export const IMPERSONATION_SESSION_MS = 60 * 60 * 1000;
+
+// Tickets already traded for a session, until they would have expired anyway.
+const usedTickets = new Map<string, number>();
+
+/**
+ * Trades an admin's one-minute ticket for a read-only session as that user. The admin must
+ * still be an admin with the users area, and the account must be a customer's.
+ */
+const startImpersonation = async (ticket: string) => {
+  let claims: Awaited<ReturnType<typeof jwtUtils.verifyImpersonationTicket>>;
+  try {
+    claims = await jwtUtils.verifyImpersonationTicket(ticket);
+  } catch {
+    throw unauthorized('This link has expired. Start again from the admin panel.');
+  }
+  const now = Date.now();
+  for (const [jti, expiresAt] of usedTickets) if (expiresAt < now) usedTickets.delete(jti);
+  if (usedTickets.has(claims.jti)) throw unauthorized('This link was already used.');
+  usedTickets.set(claims.jti, claims.expiresAt);
+
+  const admin = await loadAdmin(claims.adminId);
+  if (!admin?.areas.includes('users')) throw unauthorized('Admin access is required.');
+  const user = await prisma.user.findUnique({
+    where: { id: claims.userId },
+    select: { id: true, platformRole: true },
+  });
+  if (user?.platformRole !== 'USER') throw unauthorized('Only customer accounts can be opened.');
+
+  return jwtUtils.sign(
+    { userId: user.id, role: user.platformRole, impersonatorId: admin.id },
+    IMPERSONATION_SESSION,
+  );
 };
 
 export const AuthService = {
@@ -237,4 +280,5 @@ export const AuthService = {
   loginWithGithub,
   loginWithGoogle,
   getMe,
+  startImpersonation,
 };

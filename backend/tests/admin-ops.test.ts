@@ -8,6 +8,7 @@ import type * as QueueModule from '@/core/queue';
 const db = vi.hoisted(() => ({
   user: { findUnique: vi.fn() },
   abuseReport: { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn(), update: vi.fn() },
+  deployment: { findMany: vi.fn(), count: vi.fn() },
 }));
 const ping = vi.hoisted(() => vi.fn());
 vi.mock('@/core/db', () => ({ prisma: db, pingDatabase: ping }));
@@ -104,5 +105,38 @@ describe('abuse reports (T57)', () => {
   it('needs the reports area for a sub-admin', async () => {
     caller('SUB_ADMIN', ['system']);
     await request(app).get('/api/v1/admin/reports').set('Cookie', await as(ADMIN)).expect(403);
+  });
+});
+
+describe('all deployments', () => {
+  it('lists every user\'s deployments newest first', async () => {
+    db.deployment.findMany.mockResolvedValue([{ id: 9 }, { id: 8 }]);
+    db.deployment.count.mockResolvedValue(2);
+    const res = await request(app).get('/api/v1/admin/deployments').set('Cookie', await as(ADMIN)).expect(200);
+    expect(db.deployment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: {}, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
+    );
+    expect((res.body as { meta: { total: number } }).meta.total).toBe(2);
+  });
+
+  it('filters by the project owner and status', async () => {
+    db.deployment.findMany.mockResolvedValue([]);
+    db.deployment.count.mockResolvedValue(0);
+    await request(app)
+      .get('/api/v1/admin/deployments?user=7&status=FAILED')
+      .set('Cookie', await as(ADMIN))
+      .expect(200);
+    expect(db.deployment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { status: 'FAILED', project: { userId: 7 } } }),
+    );
+  });
+
+  it('rejects an unknown sort field', async () => {
+    await request(app).get('/api/v1/admin/deployments?sort=secret').set('Cookie', await as(ADMIN)).expect(400);
+  });
+
+  it('needs the projects area for a sub-admin', async () => {
+    caller('SUB_ADMIN', ['users']);
+    await request(app).get('/api/v1/admin/deployments').set('Cookie', await as(ADMIN)).expect(403);
   });
 });

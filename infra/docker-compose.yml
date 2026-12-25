@@ -175,7 +175,7 @@ services:
       context: ..
       dockerfile: admin/Dockerfile
     healthcheck:
-      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:80/admin/']
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:80/']
       interval: 10s
       timeout: 5s
       retries: 10
@@ -186,8 +186,10 @@ services:
     ports:
       - '${HTTP_PORT:-80}:80'
       - '${HTTPS_PORT:-443}:443'
+      - '${ADMIN_HTTP_PORT:-8080}:8080'
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      ADMIN_ADDRESS: ${ADMIN_ADDRESS:-:8080}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/sites:/etc/caddy/sites:ro

@@ -1,137 +1,151 @@
 import type { AdminProjectRow } from '@deploycraft/shared';
-import {
-  Badge,
-  Button,
-  ConfirmDialog,
-  EmptyState,
-  Input,
-  Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@deploycraft/ui';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ConfirmDialog } from '@deploycraft/ui';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { FilterSelect, Pagination } from '@/components/pagination';
+import {
+  DataTable,
+  FilterSelect,
+  ListToolbar,
+  Pagination,
+  useListParams,
+  useListQuery,
+  type Column,
+} from '@/components/list';
+import { IconAction, RowActions } from '@/components/icon-action';
+import { PageHeader } from '@/components/page-header';
+import { StatusBadge } from '@/components/status-badge';
 import { listAdminProjects, setProjectEnabled } from './api';
 
-const STATUS_OPTIONS = [
-  { value: '', label: 'All statuses' },
-  { value: 'ACTIVE', label: 'Active' },
+const STATUSES = [
+  { value: 'ACTIVE', label: 'Enabled' },
   { value: 'SUSPENDED', label: 'Disabled' },
 ];
 
-/** T39: all projects, with disable and enable. */
+/** T39: every project with its owner; disable / enable with confirmation. */
 export function AdminProjectsPage() {
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
-  const [page, setPage] = useState(1);
+  const list = useListParams({ sort: 'createdAt', filters: ['status'] as const });
   const [target, setTarget] = useState<AdminProjectRow>();
 
-  const projects = useQuery({
-    queryKey: ['admin', 'projects', search, status, page],
-    queryFn: () => listAdminProjects({ search, status, page }),
-    placeholderData: keepPreviousData,
-  });
-  const enabling = target?.status === 'SUSPENDED';
-  const action = useMutation({
-    mutationFn: () => setProjectEnabled(target!.id, enabling),
+  const projects = useListQuery(['admin', 'projects'], list.apiQuery, listAdminProjects);
+
+  const toggle = useMutation({
+    mutationFn: (p: AdminProjectRow) => setProjectEnabled(p.id, p.status !== 'ACTIVE'),
     onSuccess: () => {
       setTarget(undefined);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'projects'] });
     },
   });
 
-  return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Projects</h1>
-      <div className="flex flex-wrap gap-2">
-        <Input
-          className="w-64"
-          placeholder="Search project, repo or owner"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-        />
-        <FilterSelect
-          label="Status"
-          value={status}
-          options={STATUS_OPTIONS}
-          onChange={(value) => {
-            setStatus(value);
-            setPage(1);
-          }}
-        />
-      </div>
+  const columns: Column<AdminProjectRow>[] = [
+    {
+      key: 'name',
+      header: 'Project',
+      sortKey: 'name',
+      cell: (p) => (
+        <div className="min-w-0">
+          <p className="truncate font-medium">{p.name}</p>
+          <p className="truncate font-mono text-xs text-muted-foreground">{p.slug}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'owner',
+      header: 'Owner',
+      sortKey: 'owner',
+      cell: (p) => (
+        <div className="min-w-0">
+          <p className="truncate">{p.user.name ?? '—'}</p>
+          <p className="truncate text-xs text-muted-foreground">{p.user.email ?? ''}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'repo',
+      header: 'Repository',
+      sortKey: 'repo',
+      cell: (p) => <span className="font-mono text-xs">{p.repoFullName}</span>,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      sortKey: 'status',
+      cell: (p) => (
+        <StatusBadge tone={p.status === 'ACTIVE' ? 'success' : 'danger'}>
+          {p.status === 'ACTIVE' ? 'Enabled' : 'Disabled'}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: 'createdAt',
+      header: 'Created',
+      sortKey: 'createdAt',
+      firstOrder: 'desc',
+      cell: (p) => <span className="text-muted-foreground">{new Date(p.createdAt).toLocaleDateString()}</span>,
+    },
+    {
+      key: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      align: 'right',
+      cell: (p) => (
+        <RowActions>
+          <IconAction
+            icon={p.status === 'ACTIVE' ? 'ban' : 'power'}
+            label={p.status === 'ACTIVE' ? 'Disable project' : 'Enable project'}
+            tone={p.status === 'ACTIVE' ? 'danger' : 'success'}
+            onClick={() => {
+              toggle.reset();
+              setTarget(p);
+            }}
+          />
+        </RowActions>
+      ),
+    },
+  ];
 
-      {projects.isPending ? (
-        <Skeleton className="h-64 w-full" />
-      ) : projects.isError ? (
-        <EmptyState title="Could not load projects" description={projects.error.message} />
-      ) : projects.data.data.length === 0 ? (
-        <EmptyState title="No projects" description="Nothing matches these filters." />
-      ) : (
-        <>
-          <div className="overflow-x-auto rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Owner</TableHead>
-                  <TableHead>Repository</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {projects.data.data.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="font-medium">{p.name}</TableCell>
-                    <TableCell>{p.user.name ?? p.user.email ?? '—'}</TableCell>
-                    <TableCell>{p.repoFullName}</TableCell>
-                    <TableCell>
-                      <Badge variant={p.status === 'ACTIVE' ? 'default' : 'destructive'}>
-                        {p.status === 'ACTIVE' ? 'ACTIVE' : 'DISABLED'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        variant={p.status === 'ACTIVE' ? 'destructive' : 'outline'}
-                        onClick={() => {
-                          action.reset();
-                          setTarget(p);
-                        }}
-                      >
-                        {p.status === 'ACTIVE' ? 'Disable' : 'Enable'}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <Pagination meta={projects.data.meta} onPage={setPage} />
-        </>
+  return (
+    <>
+      <PageHeader icon="folder" title="Projects" description="Every project on the platform and who owns it." />
+      <ListToolbar
+        search={list.search}
+        onSearch={list.setSearch}
+        placeholder="Search project, repository or owner"
+        active={list.activeFilters + (list.search ? 1 : 0)}
+        onClear={list.clearFilters}
+      >
+        <FilterSelect label="Status" allLabel="All statuses" value={list.filters.status} onChange={(v) => list.setFilter('status', v)} options={STATUSES} />
+      </ListToolbar>
+      <DataTable
+        columns={columns}
+        rows={projects.data?.data}
+        rowKey={(p) => p.id}
+        sort={list.sort}
+        order={list.order}
+        onSort={list.toggleSort}
+        loading={projects.isPending}
+        fetching={projects.isFetching}
+        error={projects.isError ? projects.error.message : undefined}
+        empty={{ icon: 'folder', title: 'No projects found', description: 'Try another search or clear the filters.' }}
+      />
+      {projects.data && (
+        <Pagination meta={projects.data.meta} onPage={list.setPage} onLimit={list.setLimit} noun="projects" />
       )}
 
       <ConfirmDialog
         open={Boolean(target)}
         onOpenChange={(open) => !open && setTarget(undefined)}
-        title={enabling ? `Enable ${target?.name}?` : `Disable ${target?.name}?`}
-        description={enabling ? 'The owner can deploy it again.' : 'New deployments of this project are refused.'}
-        confirmLabel={enabling ? 'Enable' : 'Disable'}
-        destructive={!enabling}
-        pending={action.isPending}
-        error={action.error?.message}
-        onConfirm={() => action.mutate()}
+        title={target?.status === 'ACTIVE' ? `Disable ${target.name}?` : `Enable ${target?.name ?? 'this project'}?`}
+        description={
+          target?.status === 'ACTIVE'
+            ? 'New deployments of this project are refused.'
+            : 'The owner can deploy it again.'
+        }
+        confirmLabel={target?.status === 'ACTIVE' ? 'Disable' : 'Enable'}
+        destructive={target?.status === 'ACTIVE'}
+        pending={toggle.isPending}
+        error={toggle.error?.message}
+        onConfirm={() => target && toggle.mutate(target)}
       />
-    </div>
+    </>
   );
 }

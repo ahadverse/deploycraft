@@ -1,6 +1,5 @@
 import type { AdminReportRow } from '@deploycraft/shared';
 import {
-  Badge,
   Button,
   Dialog,
   DialogContent,
@@ -8,54 +7,55 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  EmptyState,
   Label,
-  Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Textarea,
 } from '@deploycraft/ui';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { FilterSelect, Pagination } from '@/components/pagination';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import {
+  DataTable,
+  FilterSelect,
+  ListToolbar,
+  Pagination,
+  useListParams,
+  useListQuery,
+  type Column,
+} from '@/components/list';
+import { Spinner } from '@/components/loading';
+import { IconAction, RowActions } from '@/components/icon-action';
+import { PageHeader } from '@/components/page-header';
+import { StatusBadge, type Tone } from '@/components/status-badge';
 import { decideReport, listReports } from './api';
 
-const STATUS_OPTIONS = [
+const STATUSES = [
   { value: 'PENDING', label: 'Pending' },
   { value: 'RESOLVED', label: 'Resolved' },
   { value: 'DISMISSED', label: 'Dismissed' },
-  { value: '', label: 'All' },
 ];
+const TONE: Record<AdminReportRow['status'], Tone> = {
+  PENDING: 'warning',
+  RESOLVED: 'success',
+  DISMISSED: 'neutral',
+};
+const label = (status: AdminReportRow['status']) => STATUSES.find((s) => s.value === status)?.label ?? status;
 
-const statusVariant = (status: AdminReportRow['status']) =>
-  status === 'PENDING' ? 'destructive' : status === 'RESOLVED' ? 'default' : 'outline';
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ name, children }: { name: string; children: ReactNode }) {
   return (
     <div className="space-y-0.5">
-      <p className="text-xs uppercase text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{name}</p>
       <div className="text-sm">{children}</div>
     </div>
   );
 }
 
-/** T67: abuse reports by status, a detail view, and resolve / dismiss with a note. */
+/** T67: abuse reports with search, filters and sorting; a detail view to resolve or dismiss. */
 export function AdminReportsPage() {
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState('PENDING');
-  const [page, setPage] = useState(1);
+  // Opens on what needs attention: pending reports.
+  const list = useListParams({ sort: 'createdAt', filters: ['status'] as const, defaults: { status: 'PENDING' } });
+  const reports = useListQuery(['admin', 'reports'], list.apiQuery, listReports);
   const [open, setOpen] = useState<AdminReportRow>();
   const [note, setNote] = useState('');
-
-  const reports = useQuery({
-    queryKey: ['admin', 'reports', status, page],
-    queryFn: () => listReports(status, page),
-    placeholderData: keepPreviousData,
-  });
 
   const decide = useMutation({
     mutationFn: (decision: 'resolve' | 'dismiss') => decideReport(open!.id, decision, note),
@@ -64,88 +64,116 @@ export function AdminReportsPage() {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'reports'] });
     },
   });
-
   const show = (report: AdminReportRow) => {
     decide.reset();
     setNote(report.note ?? '');
     setOpen(report);
   };
 
+  const columns: Column<AdminReportRow>[] = [
+    {
+      key: 'project',
+      header: 'Project',
+      sortKey: 'project',
+      cell: (r) => (
+        <div className="min-w-0">
+          <p className="truncate font-medium">{r.project.name}</p>
+          <p className="truncate font-mono text-xs text-muted-foreground">{r.project.slug}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'reason',
+      header: 'Reason',
+      sortKey: 'reason',
+      cell: (r) => <span className="line-clamp-1 max-w-64">{r.reason}</span>,
+    },
+    { key: 'reporter', header: 'Reporter', sortKey: 'reporter', cell: (r) => r.reporterEmail },
+    {
+      key: 'status',
+      header: 'Status',
+      sortKey: 'status',
+      cell: (r) => <StatusBadge tone={TONE[r.status]}>{label(r.status)}</StatusBadge>,
+    },
+    {
+      key: 'createdAt',
+      header: 'Received',
+      sortKey: 'createdAt',
+      firstOrder: 'desc',
+      cell: (r) => <span className="whitespace-nowrap text-muted-foreground">{new Date(r.createdAt).toLocaleString()}</span>,
+    },
+    {
+      key: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      align: 'right',
+      cell: (r) => (
+        <RowActions>
+          <IconAction
+            icon={r.status === 'PENDING' ? 'clipboardCheck' : 'eye'}
+            label={r.status === 'PENDING' ? 'Review report' : 'View report'}
+            tone={r.status === 'PENDING' ? 'primary' : 'default'}
+            onClick={() => show(r)}
+          />
+        </RowActions>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Abuse reports</h1>
-      <FilterSelect
-        label="Status"
-        value={status}
-        options={STATUS_OPTIONS}
-        onChange={(value) => {
-          setStatus(value);
-          setPage(1);
+    <>
+      <PageHeader icon="flag" title="Abuse reports" description="Reports about projects, from anyone. Review and close each one." />
+      <ListToolbar
+        search={list.search}
+        onSearch={list.setSearch}
+        placeholder="Search project, reason or reporter"
+        active={(list.filters.status !== 'PENDING' && list.filters.status ? 1 : 0) + (list.search ? 1 : 0)}
+        onClear={list.clearFilters}
+      >
+        <FilterSelect label="Status" allLabel="All statuses" value={list.filters.status} onChange={(v) => list.setFilter('status', v)} options={STATUSES} />
+      </ListToolbar>
+      <DataTable
+        columns={columns}
+        rows={reports.data?.data}
+        rowKey={(r) => r.id}
+        sort={list.sort}
+        order={list.order}
+        onSort={list.toggleSort}
+        loading={reports.isPending}
+        fetching={reports.isFetching}
+        error={reports.isError ? reports.error.message : undefined}
+        onRowClick={show}
+        empty={{
+          icon: 'flag',
+          title: list.filters.status === 'PENDING' && !list.search ? 'Nothing to review' : 'No reports found',
+          description:
+            list.filters.status === 'PENDING' && !list.search
+              ? 'Every report has been handled.'
+              : 'Try another search or status.',
         }}
       />
+      {reports.data && <Pagination meta={reports.data.meta} onPage={list.setPage} onLimit={list.setLimit} noun="reports" />}
 
-      {reports.isPending ? (
-        <Skeleton className="h-64 w-full" />
-      ) : reports.isError ? (
-        <EmptyState title="Could not load reports" description={reports.error.message} />
-      ) : reports.data.data.length === 0 ? (
-        <EmptyState title="No reports" description="Nothing with this status." />
-      ) : (
-        <>
-          <div className="overflow-x-auto rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Project</TableHead>
-                  <TableHead>Reason</TableHead>
-                  <TableHead>Reporter</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Received</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {reports.data.data.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell className="font-medium">{r.project.name}</TableCell>
-                    <TableCell>{r.reason}</TableCell>
-                    <TableCell>{r.reporterEmail}</TableCell>
-                    <TableCell>
-                      <Badge variant={statusVariant(r.status)}>{r.status}</Badge>
-                    </TableCell>
-                    <TableCell>{new Date(r.createdAt).toLocaleString()}</TableCell>
-                    <TableCell className="text-right">
-                      <Button size="sm" variant="outline" onClick={() => show(r)}>
-                        {r.status === 'PENDING' ? 'Review' : 'View'}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <Pagination meta={reports.data.meta} onPage={setPage} />
-        </>
-      )}
-
-      <Dialog open={Boolean(open)} onOpenChange={(o) => !o && setOpen(undefined)}>
-        <DialogContent>
+      <Dialog open={Boolean(open)} onOpenChange={(o) => !o && !decide.isPending && setOpen(undefined)}>
+        <DialogContent className="sm:max-w-lg">
           {open && (
             <>
               <DialogHeader>
-                <DialogTitle>Report #{open.id}</DialogTitle>
+                <div className="flex items-center gap-2">
+                  <DialogTitle>Report #{open.id}</DialogTitle>
+                  <StatusBadge tone={TONE[open.status]}>{label(open.status)}</StatusBadge>
+                </div>
                 <DialogDescription>{open.reason}</DialogDescription>
               </DialogHeader>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Project">
+              <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2">
+                <Field name="Project">
                   {open.project.name}{' '}
-                  {open.project.status === 'SUSPENDED' && <Badge variant="destructive">Disabled</Badge>}
+                  {open.project.status === 'SUSPENDED' && <StatusBadge tone="danger">Disabled</StatusBadge>}
                 </Field>
-                <Field label="Owner">{open.user?.name ?? open.user?.email ?? '—'}</Field>
-                <Field label="Reporter">{open.reporterEmail}</Field>
-                <Field label="Received">{new Date(open.createdAt).toLocaleString()}</Field>
+                <Field name="Owner">{open.user?.name ?? open.user?.email ?? '—'}</Field>
+                <Field name="Reporter">{open.reporterEmail}</Field>
+                <Field name="Received">{new Date(open.createdAt).toLocaleString()}</Field>
               </div>
-              <Field label="Details">
+              <Field name="Details">
                 <p className="whitespace-pre-wrap">{open.details ?? 'No details given.'}</p>
               </Field>
               {open.status === 'PENDING' ? (
@@ -158,15 +186,13 @@ export function AdminReportsPage() {
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="What you did, e.g. disabled the project"
                   />
-                  <p className="text-xs text-muted-foreground">
-                    To act on the project, disable it from the Projects page.
-                  </p>
+                  <p className="text-xs text-muted-foreground">To act on the project, disable it from the Projects page.</p>
                 </div>
               ) : (
-                <Field label={open.status === 'RESOLVED' ? 'Resolved' : 'Dismissed'}>
+                <Field name={open.status === 'RESOLVED' ? 'Resolved by' : 'Dismissed by'}>
                   {open.resolvedBy?.name ?? 'An admin'}
                   {open.resolvedAt ? ` · ${new Date(open.resolvedAt).toLocaleString()}` : ''}
-                  {open.note && <p className="mt-1 whitespace-pre-wrap">{open.note}</p>}
+                  {open.note && <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{open.note}</p>}
                 </Field>
               )}
               {decide.isError && <p className="text-sm text-destructive">{decide.error.message}</p>}
@@ -176,15 +202,11 @@ export function AdminReportsPage() {
                 </Button>
                 {open.status === 'PENDING' && (
                   <>
-                    <Button
-                      variant="outline"
-                      disabled={decide.isPending}
-                      onClick={() => decide.mutate('dismiss')}
-                    >
-                      Dismiss
+                    <Button variant="outline" disabled={decide.isPending} onClick={() => decide.mutate('dismiss')}>
+                      {decide.isPending && decide.variables === 'dismiss' && <Spinner />} Dismiss
                     </Button>
                     <Button disabled={decide.isPending} onClick={() => decide.mutate('resolve')}>
-                      {decide.isPending ? 'Saving…' : 'Resolve'}
+                      {decide.isPending && decide.variables === 'resolve' && <Spinner />} Resolve
                     </Button>
                   </>
                 )}
@@ -193,6 +215,6 @@ export function AdminReportsPage() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

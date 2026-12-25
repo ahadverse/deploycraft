@@ -3,7 +3,7 @@ import { config } from '@/core/config';
 import { badRequest, unauthorized } from '@/core/errors/app-error';
 import { catchAsync } from '@/core/http/catch-async';
 import { sendNoContent, sendSuccess } from '@/core/http/api-response';
-import { AuthService } from './auth.service';
+import { AuthService, IMPERSONATION_SESSION_MS } from './auth.service';
 import { AuthValidation } from './auth.validation';
 import type { IRequestUser } from './auth.types';
 
@@ -79,6 +79,19 @@ const handleGoogleCallback = catchAsync(async (req: Request, res: Response) => {
   res.redirect(config.FRONTEND_URL);
 });
 
+// "Log in as user": the admin panel opens this with a one-minute ticket.
+const impersonate = catchAsync(async (req: Request, res: Response) => {
+  const ticket = typeof req.query.ticket === 'string' ? req.query.ticket : '';
+  try {
+    const token = await AuthService.startImpersonation(ticket);
+    res.cookie('token', token, { ...sessionCookie, maxAge: IMPERSONATION_SESSION_MS });
+    res.redirect(`${config.FRONTEND_URL}/`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Could not open the account';
+    res.redirect(`${config.FRONTEND_URL}/login?error=${encodeURIComponent(message)}`);
+  }
+});
+
 const logout = catchAsync(async (_req: Request, res: Response) => {
   res.clearCookie('token', { path: '/' });
   sendNoContent(res);
@@ -88,7 +101,7 @@ const getMe = catchAsync(async (req: Request, res: Response) => {
   const user = req.user as unknown as IRequestUser;
   if (!user) throw unauthorized();
 
-  const result = await AuthService.getMe(user.userId);
+  const result = await AuthService.getMe(user.userId, user.impersonatorId);
   sendSuccess(res, result);
 });
 
@@ -97,6 +110,7 @@ export const AuthController = {
   handleGithubCallback,
   initiateGoogle,
   handleGoogleCallback,
+  impersonate,
   logout,
   getMe,
 };

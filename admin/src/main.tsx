@@ -15,7 +15,14 @@ const queryClient = createQueryClient((error, meta) => {
     toast.error('Your admin session has ended. Sign in again.');
     return;
   }
+  // Lists and dialogs that show the error themselves.
+  if (meta?.inlineError) return;
   toast.error(error.message);
+});
+// Every admin mutation runs in a dialog or form that shows its own error.
+queryClient.setDefaultOptions({
+  ...queryClient.getDefaultOptions(),
+  mutations: { meta: { inlineError: true } },
 });
 
 createRoot(document.getElementById('root')!).render(

@@ -24,15 +24,25 @@
 		reverse_proxy 127.0.0.1:8081
 	}
 
-	@admin path /admin /admin/*
-	handle @admin {
+	handle {
 		encode zstd gzip
-		reverse_proxy admin:80
+		reverse_proxy web:3000
+	}
+}
+
+# The admin panel has its own address and serves from the root. Its API calls go to the
+# same API, from the admin's own origin, so its session cookie stays first-party.
+{$ADMIN_ADDRESS} {
+	@api path /api/*
+	handle @api {
+		reverse_proxy api:4000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	handle {
 		encode zstd gzip
-		reverse_proxy web:3000
+		reverse_proxy admin:80
 	}
 }
 

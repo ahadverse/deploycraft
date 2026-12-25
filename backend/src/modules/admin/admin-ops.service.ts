@@ -1,6 +1,9 @@
+import type { reportListQuerySchema } from '@deploycraft/shared';
+import type { z } from 'zod';
 import { pingDatabase, prisma } from '@/core/db';
 import { conflict, notFound } from '@/core/errors/app-error';
 import { queueHealth } from '@/core/queue';
+import type { Prisma } from '@/generated/prisma/client';
 import type { IRequestUser } from '@/modules/auth';
 
 // T57: system health and abuse reports.
@@ -41,20 +44,46 @@ const reportSelect = {
   resolvedBy: { select: { id: true, name: true } },
 } as const;
 
-const listReports = async ({
-  page,
-  limit,
-  status,
-}: {
-  page: number;
-  limit: number;
-  status?: 'PENDING' | 'RESOLVED' | 'DISMISSED';
-}) => {
-  const where = status ? { status } : {};
+const contains = (search: string) => ({ contains: search, mode: 'insensitive' as const });
+
+const reportOrder = ({
+  sort,
+  order,
+}: z.infer<typeof reportListQuerySchema>): Prisma.AbuseReportOrderByWithRelationInput => {
+  switch (sort) {
+    case 'status':
+      return { status: order };
+    case 'reason':
+      return { reason: order };
+    case 'project':
+      return { project: { name: order } };
+    case 'reporter':
+      return { reporterEmail: order };
+    default:
+      return { createdAt: order };
+  }
+};
+
+const listReports = async (query: z.infer<typeof reportListQuerySchema>) => {
+  const { page, limit, status, search } = query;
+  const term = search?.trim();
+  const where: Prisma.AbuseReportWhereInput = {
+    status,
+    ...(term
+      ? {
+          OR: [
+            { reason: contains(term) },
+            { details: contains(term) },
+            { reporterEmail: contains(term) },
+            { project: { name: contains(term) } },
+          ],
+        }
+      : {}),
+  };
   const [items, total] = await Promise.all([
     prisma.abuseReport.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy: [reportOrder(query), { id: query.order }],
       skip: (page - 1) * limit,
       take: limit,
       select: reportSelect,

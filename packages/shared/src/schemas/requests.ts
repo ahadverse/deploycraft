@@ -5,9 +5,11 @@ import {
   announcementTypeSchema,
   channelTypeSchema,
   deploymentStatusSchema,
+  deploymentTriggerSchema,
   incidentSeveritySchema,
   incidentStatusSchema,
   notificationEventSchema,
+  platformRoleSchema,
   releaseStatusSchema,
   userStatusSchema,
 } from './enums';
@@ -197,9 +199,6 @@ export const createAnnouncementSchema = z.object({
 });
 /** T57: resolve or dismiss an abuse report, with an optional note. */
 export const reportNoteSchema = z.object({ note: setting(2000) });
-export const reportListQuerySchema = paginationQuerySchema.extend({
-  status: abuseReportStatusSchema.optional(),
-});
 export const reportDecisionSchema = z.object({
   status: abuseReportStatusSchema.exclude(['PENDING']),
   note: setting(2000),
@@ -219,9 +218,81 @@ export const incidentListQuerySchema = paginationQuerySchema.extend({
   severity: incidentSeveritySchema.optional(),
   environment: queryId.optional(),
 });
-export const adminListQuerySchema = paginationQuerySchema.extend({
-  search: z.string().max(100).optional(),
+// Admin lists: search, filters, a sort field from a fixed list, and the order.
+export const sortOrderSchema = z.enum(['asc', 'desc']);
+const adminList = <const T extends readonly [string, ...string[]]>(sortFields: T) =>
+  paginationQuerySchema.extend({
+    search: z.string().trim().max(100).optional(),
+    sort: z.enum(sortFields).default(sortFields[0]),
+    order: sortOrderSchema.default('desc'),
+  });
+export const adminUserListQuerySchema = adminList([
+  'createdAt',
+  'name',
+  'email',
+  'role',
+  'status',
+  'plan',
+]).extend({
   status: userStatusSchema.optional(),
+  role: platformRoleSchema.optional(),
+  plan: queryId.optional(),
+});
+export const adminProjectListQuerySchema = adminList([
+  'createdAt',
+  'name',
+  'repo',
+  'owner',
+  'status',
+]).extend({ status: z.enum(['ACTIVE', 'SUSPENDED']).optional() });
+/** The admin dashboard covers the last 7, 30 or 90 days. */
+export const adminDashboardQuerySchema = z.object({
+  days: z.enum(['7', '30', '90']).default('30').transform(Number),
+});
+/** All deployments of every user, newest first; `user` is the project owner. */
+export const adminDeploymentListQuerySchema = adminList([
+  'createdAt',
+  'status',
+  'project',
+  'owner',
+  'branch',
+]).extend({
+  user: queryId.optional(),
+  project: queryId.optional(),
+  status: deploymentStatusSchema.optional(),
+  trigger: deploymentTriggerSchema.optional(),
+});
+export const adminSubAdminListQuerySchema = adminList([
+  'createdAt',
+  'name',
+  'email',
+  'lastLoginAt',
+]).extend({ area: adminAreaSchema.optional() });
+export const adminPlanListQuerySchema = adminList([
+  'createdAt',
+  'name',
+  'maxProjects',
+  'buildMinutes',
+  'bandwidthGb',
+  'memoryMb',
+  'cpu',
+  'users',
+]);
+export const reportListQuerySchema = adminList([
+  'createdAt',
+  'status',
+  'reason',
+  'project',
+  'reporter',
+]).extend({ status: abuseReportStatusSchema.optional() });
+export const adminAuditListQuerySchema = adminList(['ts', 'action', 'resourceType', 'actor']).extend({
+  project: queryId.optional(),
+  action: z.string().max(100).optional(),
+  resourceType: z.string().max(100).optional(),
+  actor: queryId.optional(),
+  isAdmin: z.enum(['true', 'false']).optional(),
+  from: dateTimeSchema.optional(),
+  to: dateTimeSchema.optional(),
 });
 export const auditQuerySchema = paginationQuerySchema.extend({
   project: queryId.optional(),

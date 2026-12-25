@@ -1,4 +1,4 @@
-import { apiFetch } from '@deploycraft/api-client';
+import { apiFetch, apiFetchPage } from '@deploycraft/api-client';
 import type { AdminPlanRow } from '@deploycraft/shared';
 
 export type PlanInput = Pick<
@@ -6,7 +6,7 @@ export type PlanInput = Pick<
   'name' | 'maxProjects' | 'buildMinutes' | 'bandwidthGb' | 'memoryMb' | 'cpu'
 >;
 
-export const listPlans = () => apiFetch<AdminPlanRow[]>('/admin/plans');
+export const listPlans = (query: string) => apiFetchPage<AdminPlanRow>(`/admin/plans?${query}`);
 
 export const createPlan = (data: PlanInput) =>
   apiFetch<AdminPlanRow>('/admin/plans', { method: 'POST', body: JSON.stringify(data) });

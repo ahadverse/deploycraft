@@ -27,6 +27,9 @@ router.post(
 // T43: who the caller is in the admin app (name, role and areas, for the sidebar).
 router.get('/admin/me', requireAdmin(), AdminController.me);
 
+// Platform totals and charts; every admin may see them.
+router.get('/admin/dashboard', requireAdmin(), AdminController.dashboard);
+
 // T28: users and projects.
 router.get('/admin/users', requireAdmin('users'), AdminController.listUsers);
 router.post(
@@ -36,6 +39,8 @@ router.post(
   AdminController.suspendUser,
 );
 router.post('/admin/users/:id/unsuspend', requireAdmin('users'), AdminController.unsuspendUser);
+// "Log in as user": a one-minute link to the user app, read-only, recorded in the audit log.
+router.post('/admin/users/:id/impersonate', requireAdmin('users'), AdminController.impersonateUser);
 router.get('/admin/projects', requireAdmin('projects'), AdminController.listProjects);
 router.post(
   '/admin/projects/:id/disable',
@@ -43,6 +48,8 @@ router.post(
   AdminController.disableProject,
 );
 router.post('/admin/projects/:id/enable', requireAdmin('projects'), AdminController.enableProject);
+// Every user's deployments, under the projects area.
+router.get('/admin/deployments', requireAdmin('projects'), AdminController.listDeployments);
 
 // T43: sub-admins, super admins only.
 router.get('/admin/sub-admins', requireAdmin('super'), AdminController.listSubAdmins);

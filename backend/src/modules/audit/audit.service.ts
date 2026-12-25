@@ -32,7 +32,8 @@ const toJsonInput = (v: unknown): Prisma.InputJsonValue | undefined => {
 const createAuditLog = async (input: CreateAuditLogInput) => {
   return prisma.$transaction(
     async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(${AUDIT_CHAIN_LOCK_ID})`;
+      // $executeRaw: the lock function returns void, which $queryRaw cannot read back.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${AUDIT_CHAIN_LOCK_ID})`;
       const last = await tx.auditLog.findFirst({
         orderBy: { id: 'desc' },
         select: { currentHash: true },

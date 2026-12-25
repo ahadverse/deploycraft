@@ -1,44 +1,46 @@
 import type { AdminUserRow } from '@deploycraft/shared';
-import {
-  Badge,
-  Button,
-  ConfirmDialog,
-  EmptyState,
-  Input,
-  Label,
-  Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Textarea,
-} from '@deploycraft/ui';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ConfirmDialog, Label, Textarea } from '@deploycraft/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { FilterSelect, Pagination } from '@/components/pagination';
-import { listUsers, suspendUser, unsuspendUser } from './api';
+import {
+  DataTable,
+  FilterSelect,
+  ListToolbar,
+  Pagination,
+  useListParams,
+  useListQuery,
+  type Column,
+} from '@/components/list';
+import { IconAction, RowActions } from '@/components/icon-action';
+import { PageHeader } from '@/components/page-header';
+import { Initials, StatusBadge } from '@/components/status-badge';
+import { listPlanOptions, listUsers, startImpersonation, suspendUser, unsuspendUser } from './api';
 
-const STATUS_OPTIONS = [
-  { value: '', label: 'All statuses' },
+const STATUSES = [
   { value: 'ACTIVE', label: 'Active' },
   { value: 'SUSPENDED', label: 'Suspended' },
 ];
+const ROLES = [
+  { value: 'USER', label: 'User' },
+  { value: 'SUB_ADMIN', label: 'Sub-admin' },
+  { value: 'SUPER_ADMIN', label: 'Super admin' },
+];
+const roleLabel = (role: string) => ROLES.find((r) => r.value === role)?.label ?? role;
 
-/** T39: users with search, status filter, suspend and unsuspend. */
+/** T39: users with search, filters, sorting, suspend and unsuspend. */
 export function AdminUsersPage() {
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
-  const [page, setPage] = useState(1);
+  const list = useListParams({ sort: 'createdAt', filters: ['status', 'role', 'plan'] as const });
   const [target, setTarget] = useState<{ user: AdminUserRow; action: 'suspend' | 'unsuspend' }>();
   const [reason, setReason] = useState('');
+  const [viewing, setViewing] = useState<AdminUserRow>();
 
-  const users = useQuery({
-    queryKey: ['admin', 'users', search, status, page],
-    queryFn: () => listUsers({ search, status, page }),
-    placeholderData: keepPreviousData,
+  const users = useListQuery(['admin', 'users'], list.apiQuery, listUsers);
+  const plans = useQuery({
+    queryKey: ['admin', 'plan-options'],
+    queryFn: listPlanOptions,
+    meta: { silent: true },
+    retry: false,
   });
 
   const action = useMutation({
@@ -47,10 +49,18 @@ export function AdminUsersPage() {
         ? suspendUser(target!.user.id, reason.trim())
         : unsuspendUser(target!.user.id),
     onSuccess: () => {
-      setTarget(undefined);
-      setReason('');
+      close();
       void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
     },
+  });
+  const impersonate = useMutation({
+    mutationFn: ({ user }: { user: AdminUserRow; tab: Window | null }) => startImpersonation(user.id),
+    onSuccess: ({ url }, { tab }) => {
+      setViewing(undefined);
+      if (tab) tab.location.href = url;
+      else window.open(url, '_blank');
+    },
+    onError: (_error, { tab }) => tab?.close(),
   });
 
   const close = () => {
@@ -59,84 +69,122 @@ export function AdminUsersPage() {
     action.reset();
   };
 
-  return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Users</h1>
-      <div className="flex flex-wrap gap-2">
-        <Input
-          className="w-64"
-          placeholder="Search name or email"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-        />
-        <FilterSelect
-          label="Status"
-          value={status}
-          options={STATUS_OPTIONS}
-          onChange={(value) => {
-            setStatus(value);
-            setPage(1);
-          }}
-        />
-      </div>
-
-      {users.isPending ? (
-        <Skeleton className="h-64 w-full" />
-      ) : users.isError ? (
-        <EmptyState title="Could not load users" description={users.error.message} />
-      ) : users.data.data.length === 0 ? (
-        <EmptyState title="No users" description="Nothing matches these filters." />
-      ) : (
-        <>
-          <div className="overflow-x-auto rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Plan</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {users.data.data.map((u) => (
-                  <TableRow key={u.id}>
-                    <TableCell className="font-medium">{u.name ?? '—'}</TableCell>
-                    <TableCell>{u.email ?? '—'}</TableCell>
-                    <TableCell>{u.platformRole.replace('_', ' ')}</TableCell>
-                    <TableCell>{u.plan.name}</TableCell>
-                    <TableCell>
-                      <Badge variant={u.status === 'ACTIVE' ? 'default' : 'destructive'} title={u.suspendedReason ?? undefined}>
-                        {u.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{new Date(u.createdAt).toLocaleDateString()}</TableCell>
-                    <TableCell className="text-right">
-                      {u.platformRole !== 'SUPER_ADMIN' &&
-                        (u.status === 'ACTIVE' ? (
-                          <Button size="sm" variant="destructive" onClick={() => setTarget({ user: u, action: 'suspend' })}>
-                            Suspend
-                          </Button>
-                        ) : (
-                          <Button size="sm" variant="outline" onClick={() => setTarget({ user: u, action: 'unsuspend' })}>
-                            Unsuspend
-                          </Button>
-                        ))}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+  const columns: Column<AdminUserRow>[] = [
+    {
+      key: 'user',
+      header: 'User',
+      sortKey: 'name',
+      cell: (u) => (
+        <div className="flex items-center gap-3">
+          <Initials text={u.name ?? u.email ?? '?'} />
+          <div className="min-w-0">
+            <p className="truncate font-medium">{u.name ?? 'No name'}</p>
+            <p className="truncate text-xs text-muted-foreground">{u.email ?? '—'}</p>
           </div>
-          <Pagination meta={users.data.meta} onPage={setPage} />
-        </>
-      )}
+        </div>
+      ),
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      sortKey: 'role',
+      cell: (u) =>
+        u.platformRole === 'USER' ? (
+          <span className="text-muted-foreground">User</span>
+        ) : (
+          <StatusBadge tone="info">{roleLabel(u.platformRole)}</StatusBadge>
+        ),
+    },
+    { key: 'plan', header: 'Plan', sortKey: 'plan', cell: (u) => u.plan.name },
+    {
+      key: 'status',
+      header: 'Status',
+      sortKey: 'status',
+      cell: (u) => (
+        <StatusBadge tone={u.status === 'ACTIVE' ? 'success' : 'danger'} title={u.suspendedReason ?? undefined}>
+          {u.status === 'ACTIVE' ? 'Active' : 'Suspended'}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: 'createdAt',
+      header: 'Joined',
+      sortKey: 'createdAt',
+      firstOrder: 'desc',
+      cell: (u) => <span className="text-muted-foreground">{new Date(u.createdAt).toLocaleDateString()}</span>,
+    },
+    {
+      key: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      align: 'right',
+      cell: (u) => (
+        <RowActions>
+          {u.platformRole === 'USER' && (
+            <IconAction
+              icon="logIn"
+              label="Log in as user"
+              onClick={() => {
+                impersonate.reset();
+                setViewing(u);
+              }}
+            />
+          )}
+          {u.platformRole !== 'SUPER_ADMIN' &&
+            (u.status === 'ACTIVE' ? (
+              <IconAction
+                icon="ban"
+                label="Suspend user"
+                tone="danger"
+                onClick={() => setTarget({ user: u, action: 'suspend' })}
+              />
+            ) : (
+              <IconAction
+                icon="circleCheck"
+                label="Unsuspend user"
+                tone="success"
+                onClick={() => setTarget({ user: u, action: 'unsuspend' })}
+              />
+            ))}
+        </RowActions>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader icon="users" title="Users" description="Everyone with an account: search, filter and suspend." />
+      <ListToolbar
+        search={list.search}
+        onSearch={list.setSearch}
+        placeholder="Search name or email"
+        active={list.activeFilters + (list.search ? 1 : 0)}
+        onClear={list.clearFilters}
+      >
+        <FilterSelect label="Status" allLabel="All statuses" value={list.filters.status} onChange={(v) => list.setFilter('status', v)} options={STATUSES} />
+        <FilterSelect label="Role" allLabel="All roles" value={list.filters.role} onChange={(v) => list.setFilter('role', v)} options={ROLES} />
+        {plans.data && (
+          <FilterSelect
+            label="Plan"
+            allLabel="All plans"
+            value={list.filters.plan}
+            onChange={(v) => list.setFilter('plan', v)}
+            options={plans.data.data.map((p) => ({ value: String(p.id), label: p.name }))}
+          />
+        )}
+      </ListToolbar>
+      <DataTable
+        columns={columns}
+        rows={users.data?.data}
+        rowKey={(u) => u.id}
+        sort={list.sort}
+        order={list.order}
+        onSort={list.toggleSort}
+        loading={users.isPending}
+        fetching={users.isFetching}
+        error={users.isError ? users.error.message : undefined}
+        empty={{ icon: 'users', title: 'No users found', description: 'Try another search or clear the filters.' }}
+      />
+      {users.data && <Pagination meta={users.data.meta} onPage={list.setPage} onLimit={list.setLimit} noun="users" />}
 
       <ConfirmDialog
         open={Boolean(target)}
@@ -161,6 +209,20 @@ export function AdminUsersPage() {
           </div>
         )}
       </ConfirmDialog>
-    </div>
+
+      <ConfirmDialog
+        open={Boolean(viewing)}
+        onOpenChange={(open) => !open && setViewing(undefined)}
+        title={`Log in as ${viewing?.name ?? viewing?.email ?? 'this user'}?`}
+        description="Their dashboard opens in a new tab, exactly as they see it. You can look but not change anything, for up to an hour. This is recorded in the audit log."
+        confirmLabel="Open their dashboard"
+        pending={impersonate.isPending}
+        error={impersonate.error?.message}
+        onConfirm={() => {
+          // The tab opens now, while the click still counts, so no popup blocker stops it.
+          if (viewing) impersonate.mutate({ user: viewing, tab: window.open('', '_blank') });
+        }}
+      />
+    </>
   );
 }

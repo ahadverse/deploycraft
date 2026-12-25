@@ -1,7 +1,9 @@
 import { ErrorView } from '@deploycraft/ui';
-import { createBrowserRouter, isRouteErrorResponse, Navigate, useRouteError } from 'react-router';
+import { createBrowserRouter, isRouteErrorResponse, useRouteError } from 'react-router';
 import { AdminShell } from '@/components/admin-shell';
 import { AuditPage } from '@/features/audit';
+import { DashboardPage } from '@/features/dashboard';
+import { DeploymentsPage } from '@/features/deployments';
 import { PlansPage } from '@/features/plans';
 import { ProjectsPage } from '@/features/projects';
 import { ReportsPage } from '@/features/reports';
@@ -30,9 +32,10 @@ export const router = createBrowserRouter(
       ErrorBoundary: RouteError,
       Component: AdminShell,
       children: [
-        { index: true, element: <Navigate to="/users" replace /> },
+        { index: true, Component: DashboardPage },
         { path: 'users', Component: UsersPage },
         { path: 'projects', Component: ProjectsPage },
+        { path: 'deployments', Component: DeploymentsPage },
         { path: 'sub-admins', Component: SubAdminsPage },
         { path: 'plans', Component: PlansPage },
         { path: 'system', Component: SystemPage },
@@ -42,5 +45,4 @@ export const router = createBrowserRouter(
       ],
     },
   ],
-  { basename: '/admin' },
 );

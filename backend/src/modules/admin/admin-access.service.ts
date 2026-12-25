@@ -1,3 +1,5 @@
+import type { adminPlanListQuerySchema, adminSubAdminListQuerySchema } from '@deploycraft/shared';
+import type { z } from 'zod';
 import { prisma } from '@/core/db';
 import { conflict, notFound } from '@/core/errors/app-error';
 import { Prisma } from '@/generated/prisma/client';
@@ -22,13 +24,45 @@ const toSubAdmin = ({ adminPermission, adminCredential, ...user }: SubAdminRow) 
   permissions: adminPermission?.areas ?? [],
 });
 
-const listSubAdmins = async () => {
-  const users = await prisma.user.findMany({
-    where: { platformRole: 'SUB_ADMIN', adminCredential: { isNot: null } },
-    orderBy: { id: 'asc' },
-    select: subAdminSelect,
-  });
-  return users.map(toSubAdmin);
+const contains = (search: string) => ({ contains: search, mode: 'insensitive' as const });
+
+const subAdminOrder = (
+  { sort, order }: z.infer<typeof adminSubAdminListQuerySchema>,
+): Prisma.UserOrderByWithRelationInput => {
+  switch (sort) {
+    case 'name':
+      return { name: { sort: order, nulls: 'last' } };
+    case 'email':
+      return { adminCredential: { email: order } };
+    case 'lastLoginAt':
+      return { adminCredential: { lastLoginAt: { sort: order, nulls: 'last' } } };
+    default:
+      return { createdAt: order };
+  }
+};
+
+const listSubAdmins = async (query: z.infer<typeof adminSubAdminListQuerySchema>) => {
+  const { page, limit, search, area } = query;
+  const term = search?.trim();
+  const where: Prisma.UserWhereInput = {
+    platformRole: 'SUB_ADMIN',
+    adminCredential: { isNot: null },
+    ...(term
+      ? { OR: [{ name: contains(term) }, { adminCredential: { is: { email: contains(term) } } }] }
+      : {}),
+    ...(area ? { adminPermission: { is: { areas: { has: area } } } } : {}),
+  };
+  const [users, total] = await Promise.all([
+    prisma.user.findMany({
+      where,
+      orderBy: [subAdminOrder(query), { id: query.order }],
+      skip: (page - 1) * limit,
+      take: limit,
+      select: subAdminSelect,
+    }),
+    prisma.user.count({ where }),
+  ]);
+  return { items: users.map(toSubAdmin), total };
 };
 
 const getSubAdmin = async (userId: number) =>
@@ -122,8 +156,28 @@ interface PlanInput {
 const nameTaken = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 
-const listPlans = async () =>
-  (await prisma.plan.findMany({ orderBy: { id: 'asc' }, select: planSelect })).map(toPlan);
+const planOrder = ({
+  sort,
+  order,
+}: z.infer<typeof adminPlanListQuerySchema>): Prisma.PlanOrderByWithRelationInput =>
+  sort === 'users' ? { users: { _count: order } } : { [sort]: order };
+
+const listPlans = async (query: z.infer<typeof adminPlanListQuerySchema>) => {
+  const { page, limit, search } = query;
+  const term = search?.trim();
+  const where: Prisma.PlanWhereInput = term ? { name: contains(term) } : {};
+  const [plans, total] = await Promise.all([
+    prisma.plan.findMany({
+      where,
+      orderBy: [planOrder(query), { id: query.order }],
+      skip: (page - 1) * limit,
+      take: limit,
+      select: planSelect,
+    }),
+    prisma.plan.count({ where }),
+  ]);
+  return { items: plans.map(toPlan), total };
+};
 
 const createPlan = async (data: Required<PlanInput>) => {
   try {

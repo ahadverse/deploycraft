@@ -1,6 +1,5 @@
 import type { AdminSubAdminRow } from '@deploycraft/shared';
 import {
-  Badge,
   Button,
   ConfirmDialog,
   Dialog,
@@ -8,19 +7,25 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  EmptyState,
   Input,
   Label,
-  Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
 } from '@deploycraft/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Icon } from '@/components/icons';
+import { Spinner } from '@/components/loading';
+import {
+  DataTable,
+  FilterSelect,
+  ListToolbar,
+  Pagination,
+  useListParams,
+  useListQuery,
+  type Column,
+} from '@/components/list';
+import { IconAction, RowActions } from '@/components/icon-action';
+import { PageHeader } from '@/components/page-header';
+import { Initials, StatusBadge } from '@/components/status-badge';
 import { AREAS, createSubAdmin, listSubAdmins, removeSubAdmin, updateSubAdmin } from './api';
 
 const KEY = ['admin', 'sub-admins'];
@@ -54,7 +59,8 @@ function AreaPicker({ value, onChange }: { value: string[]; onChange: (areas: st
 export function AdminSubAdminsPage() {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: KEY });
-  const subAdmins = useQuery({ queryKey: KEY, queryFn: listSubAdmins });
+  const list = useListParams({ sort: 'createdAt', filters: ['area'] as const });
+  const subAdmins = useListQuery([...KEY], list.apiQuery, listSubAdmins);
 
   // Add
   const [adding, setAdding] = useState(false);
@@ -107,75 +113,117 @@ export function AdminSubAdminsPage() {
   };
   const addReady = name.trim() && email.trim() && password.length >= MIN_PASSWORD;
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Sub-admins</h1>
-        <Button
-          onClick={() => {
-            add.reset();
-            setAdding(true);
-          }}
-        >
-          Add sub-admin
-        </Button>
-      </div>
-
-      {subAdmins.isPending ? (
-        <Skeleton className="h-48 w-full" />
-      ) : subAdmins.isError ? (
-        <EmptyState title="Could not load sub-admins" description={subAdmins.error.message} />
-      ) : subAdmins.data.length === 0 ? (
-        <EmptyState
-          title="No sub-admins"
-          description="A sub-admin gets its own sign-in and only the areas you allow."
-        />
-      ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Can open</TableHead>
-                <TableHead>Last sign-in</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {subAdmins.data.map((s) => (
-                <TableRow key={s.id}>
-                  <TableCell className="font-medium">{s.name ?? '—'}</TableCell>
-                  <TableCell>{s.email ?? '—'}</TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {s.permissions.length === 0 ? (
-                        <span className="text-muted-foreground">Audit log only</span>
-                      ) : (
-                        s.permissions.map((p) => (
-                          <Badge key={p} variant="secondary">
-                            {AREAS.find((a) => a.value === p)?.label ?? p}
-                          </Badge>
-                        ))
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {s.lastLoginAt ? new Date(s.lastLoginAt).toLocaleString() : 'Never'}
-                  </TableCell>
-                  <TableCell className="space-x-2 text-right">
-                    <Button size="sm" variant="outline" onClick={() => openEdit(s)}>
-                      Edit
-                    </Button>
-                    <Button size="sm" variant="destructive" onClick={() => setRemoving(s)}>
-                      Remove
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+  const columns: Column<AdminSubAdminRow>[] = [
+    {
+      key: 'name',
+      header: 'Sub-admin',
+      sortKey: 'name',
+      cell: (s) => (
+        <div className="flex items-center gap-3">
+          <Initials text={s.name ?? s.email ?? '?'} />
+          <p className="truncate font-medium">{s.name ?? '—'}</p>
         </div>
+      ),
+    },
+    { key: 'email', header: 'Email', sortKey: 'email', cell: (s) => s.email ?? '—' },
+    {
+      key: 'areas',
+      header: 'Can open',
+      cell: (s) => (
+        <div className="flex flex-wrap gap-1">
+          {s.permissions.length === 0 ? (
+            <span className="text-muted-foreground">Audit log only</span>
+          ) : (
+            s.permissions.map((p) => (
+              <StatusBadge key={p} tone="info">
+                {AREAS.find((a) => a.value === p)?.label ?? p}
+              </StatusBadge>
+            ))
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'lastLoginAt',
+      header: 'Last sign-in',
+      sortKey: 'lastLoginAt',
+      firstOrder: 'desc',
+      cell: (s) => (
+        <span className="text-muted-foreground">
+          {s.lastLoginAt ? new Date(s.lastLoginAt).toLocaleString() : 'Never'}
+        </span>
+      ),
+    },
+    {
+      key: 'createdAt',
+      header: 'Added',
+      sortKey: 'createdAt',
+      firstOrder: 'desc',
+      cell: (s) => <span className="text-muted-foreground">{new Date(s.createdAt).toLocaleDateString()}</span>,
+    },
+    {
+      key: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      align: 'right',
+      cell: (s) => (
+        <RowActions>
+          <IconAction icon="pencil" label="Edit access" onClick={() => openEdit(s)} />
+          <IconAction icon="userMinus" label="Remove sub-admin" tone="danger" onClick={() => setRemoving(s)} />
+        </RowActions>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        icon="shield"
+        title="Sub-admins"
+        description="Separate admin accounts that can open only the areas you allow."
+        actions={
+          <Button
+            onClick={() => {
+              add.reset();
+              setAdding(true);
+            }}
+          >
+            <Icon name="plus" /> Add sub-admin
+          </Button>
+        }
+      />
+      <ListToolbar
+        search={list.search}
+        onSearch={list.setSearch}
+        placeholder="Search name or email"
+        active={list.activeFilters + (list.search ? 1 : 0)}
+        onClear={list.clearFilters}
+      >
+        <FilterSelect
+          label="Area"
+          allLabel="Any area"
+          value={list.filters.area}
+          onChange={(v) => list.setFilter('area', v)}
+          options={AREAS}
+        />
+      </ListToolbar>
+      <DataTable
+        columns={columns}
+        rows={subAdmins.data?.data}
+        rowKey={(s) => s.id}
+        sort={list.sort}
+        order={list.order}
+        onSort={list.toggleSort}
+        loading={subAdmins.isPending}
+        fetching={subAdmins.isFetching}
+        error={subAdmins.isError ? subAdmins.error.message : undefined}
+        empty={{
+          icon: 'shield',
+          title: list.search || list.activeFilters ? 'No sub-admins found' : 'No sub-admins yet',
+          description: 'A sub-admin gets its own sign-in and only the areas you allow.',
+        }}
+      />
+      {subAdmins.data && (
+        <Pagination meta={subAdmins.data.meta} onPage={list.setPage} onLimit={list.setLimit} noun="sub-admins" />
       )}
 
       <Dialog open={adding} onOpenChange={setAdding}>
@@ -218,7 +266,7 @@ export function AdminSubAdminsPage() {
                 Cancel
               </Button>
               <Button type="submit" disabled={!addReady || add.isPending}>
-                {add.isPending ? 'Adding…' : 'Add'}
+                {add.isPending && <Spinner />} Add
               </Button>
             </DialogFooter>
           </form>
@@ -260,7 +308,7 @@ export function AdminSubAdminsPage() {
                 type="submit"
                 disabled={edit.isPending || (newPassword.length > 0 && newPassword.length < MIN_PASSWORD)}
               >
-                {edit.isPending ? 'Saving…' : 'Save'}
+                {edit.isPending && <Spinner />} Save
               </Button>
             </DialogFooter>
           </form>
@@ -278,6 +326,6 @@ export function AdminSubAdminsPage() {
         error={remove.error?.message}
         onConfirm={() => removing && remove.mutate(removing.id)}
       />
-    </div>
+    </>
   );
 }

@@ -22,6 +22,8 @@ export type AuthUser = {
     cpu: number;
   };
   createdAt: Date;
+  /** The admin viewing the app as this user, when one is. */
+  impersonatedBy?: { id: number; name: string | null };
 };
 
 export type IRequestUser = JwtPayload;

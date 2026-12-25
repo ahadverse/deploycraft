@@ -7,7 +7,6 @@ export default defineConfig(({ mode }) => {
   const { API_URL = 'http://localhost:4000' } = loadEnv(mode, process.cwd(), '');
 
   return {
-    base: '/admin/',
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
