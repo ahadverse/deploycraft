@@ -496,8 +496,10 @@ const listGithubRepos = async (reqUser: IRequestUser) => {
   return listInstallationRepos(installationId);
 };
 
+const githubInstallUrl = () => getAppInstallUrl();
+
 export const ProjectService = {
-  getAppInstallUrl,
+  githubInstallUrl,
   listProjects,
   getProjectById,
   updateProject,

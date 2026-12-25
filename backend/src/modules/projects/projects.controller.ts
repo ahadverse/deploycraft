@@ -144,7 +144,7 @@ const saveEnvironmentVariables = catchAsync(async (req: Request, res: Response) 
 });
 
 const githubInstallUrl = catchAsync(async (_req: Request, res: Response) => {
-  sendSuccess(res, { url: await ProjectService.getAppInstallUrl() });
+  sendSuccess(res, { url: await ProjectService.githubInstallUrl() });
 });
 
 const listGithubRepos = catchAsync(async (req: Request, res: Response) => {
