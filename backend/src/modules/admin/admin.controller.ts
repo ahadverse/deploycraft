@@ -5,6 +5,8 @@ import {
   createPlanSchema,
   createSubAdminSchema,
   idSchema,
+  reportListQuerySchema,
+  reportNoteSchema,
   suspendSchema,
   updatePlanSchema,
   updateSubAdminSchema,
@@ -15,6 +17,7 @@ import { sendCreated, sendNoContent, sendPaginated, sendSuccess } from '@/core/h
 import { catchAsync } from '@/core/http/catch-async';
 import { AdminAccessService } from './admin-access.service';
 import { AdminAuthService } from './admin-auth.service';
+import { AdminOpsService } from './admin-ops.service';
 import { ADMIN_COOKIE, adminCookieOptions, clearAdminCookie } from '@/modules/auth';
 import { AdminService } from './admin.service';
 
@@ -136,7 +139,33 @@ const deletePlan = catchAsync(async (req: Request, res: Response) => {
   sendNoContent(res);
 });
 
+// T57
+const systemHealth = catchAsync(async (_req: Request, res: Response) => {
+  sendSuccess(res, await AdminOpsService.systemHealth());
+});
+
+const listReports = catchAsync(async (req: Request, res: Response) => {
+  const query = reportListQuerySchema.safeParse(req.query);
+  if (!query.success) throw badRequest('Invalid query', query.error.issues);
+  const { items, total } = await AdminOpsService.listReports(query.data);
+  sendPaginated(res, items, query.data, total);
+});
+
+const decide = (status: 'RESOLVED' | 'DISMISSED') =>
+  catchAsync(async (req: Request, res: Response) => {
+    const { admin, id } = adminContext(req);
+    const body = reportNoteSchema.safeParse(req.body ?? {});
+    if (!body.success) throw badRequest('Validation failed', body.error.issues);
+    const { note } = body.data;
+    const report = await AdminOpsService.decideReport(requireId(id), admin, status, note);
+    sendSuccess(res, report, status === 'RESOLVED' ? 'Report resolved' : 'Report dismissed');
+  });
+
 export const AdminController = {
+  systemHealth,
+  listReports,
+  resolveReport: decide('RESOLVED'),
+  dismissReport: decide('DISMISSED'),
   login,
   logout,
   changePassword,

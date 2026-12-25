@@ -195,6 +195,11 @@ export const createAnnouncementSchema = z.object({
   startsAt: dateTimeSchema,
   endsAt: dateTimeSchema.optional(),
 });
+/** T57: resolve or dismiss an abuse report, with an optional note. */
+export const reportNoteSchema = z.object({ note: setting(2000) });
+export const reportListQuerySchema = paginationQuerySchema.extend({
+  status: abuseReportStatusSchema.optional(),
+});
 export const reportDecisionSchema = z.object({
   status: abuseReportStatusSchema.exclude(['PENDING']),
   note: setting(2000),

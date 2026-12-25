@@ -99,6 +99,53 @@ export async function stopBuild(deploymentId: number): Promise<void> {
   );
 }
 
+export interface QueueCounts {
+  name: string;
+  waiting: number;
+  active: number;
+  failed: number;
+  delayed: number;
+}
+
+/** T57: Redis reachability and the job counts of each queue, for the admin System page. */
+export async function queueHealth(): Promise<{
+  redis: { up: boolean; latencyMs: number | null; error?: string };
+  queues: QueueCounts[];
+}> {
+  const { connection, githubEvents, builds } = queues();
+  try {
+    return await withTimeout(
+      (async () => {
+        // A new connection refuses commands until it is ready (no offline queue).
+        if (connection.status !== 'ready') {
+          await new Promise<void>((resolve, reject) => {
+            connection.once('ready', resolve);
+            connection.once('error', reject);
+          });
+        }
+        const started = performance.now();
+        await connection.ping();
+        const latencyMs = Math.round(performance.now() - started);
+        const counts = await Promise.all(
+          [builds, githubEvents].map(async (queue) => {
+            const c = await queue.getJobCounts('waiting', 'active', 'failed', 'delayed');
+            return {
+              name: queue.name,
+              waiting: c.waiting ?? 0,
+              active: c.active ?? 0,
+              failed: c.failed ?? 0,
+              delayed: c.delayed ?? 0,
+            };
+          }),
+        );
+        return { redis: { up: true, latencyMs }, queues: counts };
+      })(),
+    );
+  } catch (error) {
+    return { redis: { up: false, latencyMs: null, error: (error as Error).message }, queues: [] };
+  }
+}
+
 export async function closeQueues(): Promise<void> {
   if (!producer) return;
   const { connection, githubEvents, builds } = producer;

@@ -1,5 +1,7 @@
+import { AdminPlansPage } from './plans-page';
+
 export type * from './types';
 
 export function PlansPage() {
-  return <h1 className="text-2xl font-semibold">Plans</h1>;
+  return <AdminPlansPage />;
 }

@@ -76,4 +76,11 @@ router.patch(
 );
 router.delete('/admin/plans/:id', requireAdmin('plans'), AdminController.deletePlan);
 
+// T57: system health and abuse reports.
+router.get('/admin/system/health', requireAdmin('system'), AdminController.systemHealth);
+router.get('/admin/reports', requireAdmin('reports'), AdminController.listReports);
+// The note is optional, so the body may be empty: the controller reads it.
+router.post('/admin/reports/:id/resolve', requireAdmin('reports'), AdminController.resolveReport);
+router.post('/admin/reports/:id/dismiss', requireAdmin('reports'), AdminController.dismissReport);
+
 export const AdminRoutes = router;
