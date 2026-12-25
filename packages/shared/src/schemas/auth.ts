@@ -15,6 +15,8 @@ export const planSchema = z.object({
 export const authUserSchema = z.object({
   id: idSchema,
   githubId: z.string().nullable(),
+  /** True when a Google account is linked. */
+  googleConnected: z.boolean(),
   name: z.string().nullable(),
   email: z.string().nullable(),
   avatar: z.string().nullable(),

@@ -5,16 +5,14 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
-import { createRequire } from 'module';
 
-const require = createRequire(import.meta.url);
 // A module may import only the modules listed for it, and only through their index.
 const moduleDependencies = {
   auth: [],
   projects: ['auth'],
   deployments: ['auth', 'projects'],
   releases: ['auth', 'projects', 'deployments'],
-  incidents: ['auth', 'projects', 'deployments', 'releases'],
+  incidents: ['auth', 'projects', 'deployments', 'releases', 'notifications'],
   domains: ['auth', 'projects'],
   crons: ['auth', 'projects'],
   webhooks: ['auth', 'projects', 'deployments'],
@@ -22,7 +20,7 @@ const moduleDependencies = {
   audit: ['auth'],
 };
 // Top modules may read from everything; nothing may import them.
-const topModules = ['admin', 'analytics'];
+const topModules = ['admin', 'analytics', 'overview'];
 const allModules = [...Object.keys(moduleDependencies), ...topModules];
 
 const restrict = (patterns) => ({
@@ -95,6 +93,11 @@ export default defineConfig([
     ]),
   },
   ...moduleBoundaries,
+  {
+    // Vitest matchers (expect.objectContaining …) are typed any.
+    files: ['backend/tests/**/*.ts'],
+    rules: { '@typescript-eslint/no-unsafe-assignment': 'off' },
+  },
   { files: ['**/*.{js,mjs,cjs}'], ...tseslint.configs.disableTypeChecked },
   prettier,
 ]);

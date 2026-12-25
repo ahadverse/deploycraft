@@ -20,7 +20,8 @@ import { ProjectService } from './projects.service';
 const parseId = (raw: string | string[] | undefined): number => {
   const value = Array.isArray(raw) ? raw[0] : raw;
   const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) {
+  // Ids are INT columns: a bigger number would reach the database and fail there.
+  if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647) {
     throw badRequest('Invalid project id');
   }
   return id;

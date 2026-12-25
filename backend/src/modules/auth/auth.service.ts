@@ -88,6 +88,7 @@ const fetchGithubUser = async (accessToken: string) => {
 const toAuthUser = (user: {
   id: number;
   githubId: bigint | null;
+  googleId: string | null;
   name: string | null;
   email: string | null;
   avatar: string | null;
@@ -106,6 +107,7 @@ const toAuthUser = (user: {
 }): AuthUser => ({
   id: user.id,
   githubId: user.githubId?.toString() ?? null,
+  googleConnected: Boolean(user.googleId),
   name: user.name,
   email: user.email,
   avatar: user.avatar,

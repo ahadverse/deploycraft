@@ -27,7 +27,7 @@ export function createBuildLogPipeline(
   mask: (line: string) => string,
 ): BuildLogPipeline {
   let sequence = firstSequence;
-  let pending: Array<{ deploymentId: number; seq: number; line: string }> = [];
+  const pending: Array<{ deploymentId: number; seq: number; line: string }> = [];
   let chain = Promise.resolve();
   let failure: unknown;
 
@@ -69,7 +69,7 @@ export function createBuildLogPipeline(
       clearInterval(timer);
       await chain;
       await flushBatch();
-      if (failure) throw failure;
+      if (failure) throw failure instanceof Error ? failure : new Error('Saving the build log failed');
     },
   };
 }

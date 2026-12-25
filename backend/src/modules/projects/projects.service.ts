@@ -1,11 +1,10 @@
 import type { PaginationQuery } from '@deploycraft/shared';
 import { prisma } from '@/core/db';
 import { badRequest, forbidden, notFound, unauthorized } from '@/core/errors/app-error';
-import { getInstallationToken, getRepoInstallationId } from '@/core/github/app';
+import { getRepository, getUserInstallationId, listInstallationRepos } from '@/core/github/app';
 import { decryptSecret, encryptSecret } from '@/core/secrets';
 import { enqueueBuild } from '@/core/queue';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
-import { getUserInstallationId, listInstallationRepos } from '@/core/github/app';
 const projectSelect = {
   id: true,
   userId: true,
@@ -127,19 +126,14 @@ const createProject = async (
     throw forbidden(`Project limit reached (${user.plan.name}: max ${user.plan.maxProjects})`);
   }
 
-  // Fetch GitHub repo info through GitHub App
-  const installationId = await getRepoInstallationId(payload.repoFullName);
-  const token = await getInstallationToken(installationId);
-  const ghRes = await fetch(`https://api.github.com/repos/${payload.repoFullName}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-    },
-  });
-  if (!ghRes.ok) {
-    throw badRequest(`Cannot access GitHub repo "${payload.repoFullName}"`);
+  // The App is installed by many accounts, so being able to read a repository is not enough:
+  // it has to be this user's own. One message for both, so nobody can probe for private repos.
+  const repo = await getRepository(payload.repoFullName);
+  if (!repo || user.githubId === null || BigInt(repo.ownerId) !== user.githubId) {
+    throw badRequest(
+      `Cannot access GitHub repo "${payload.repoFullName}". Give the GitHub App on your account access to it.`,
+    );
   }
-  const repo = (await ghRes.json()) as { id: number; private: boolean };
 
   const slug = await uniqueSlug(payload.name);
 
@@ -148,11 +142,13 @@ const createProject = async (
       throw badRequest(`Secret environment variable "${variable.key}" requires a value`);
     }
   }
-  const envVarsCreate = payload.envVars.map((v) => ({
-    key: v.key,
-    valueEncrypted: encryptSecret(v.value ?? ''),
-    isSecret: v.isSecret,
-  }));
+  // The first variables go to every environment, so the first deploy of any of them has them.
+  const envVars = () =>
+    payload.envVars.map((v) => ({
+      key: v.key,
+      valueEncrypted: encryptSecret(v.value ?? ''),
+      isSecret: v.isSecret,
+    }));
 
   return prisma.project.create({
     data: {
@@ -169,12 +165,13 @@ const createProject = async (
       outputDirectory: payload.outputDirectory ?? null,
       rootDirectory: payload.rootDirectory ?? null,
       nodeVersion: payload.nodeVersion ?? null,
+      // M2.2: development, staging and production, each deploying its own branch.
       environments: {
-        create: {
-          name: 'production',
-          branch: payload.defaultBranch,
-          ...(envVarsCreate.length > 0 ? { envVars: { create: envVarsCreate } } : {}),
-        },
+        create: [
+          { name: 'development', branch: 'develop' },
+          { name: 'staging', branch: 'staging' },
+          { name: 'production', branch: payload.defaultBranch },
+        ].map((environment) => ({ ...environment, envVars: { create: envVars() } })),
       },
     },
     select: projectSelect,

@@ -1,46 +1,18 @@
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
 import { Redis } from 'ioredis';
 import { config } from '@/core/config';
 import { prisma } from '@/core/db';
 import { logger } from '@/core/logger';
+import { assertPublicUrl } from '@/core/public-url';
+import { notifyUser } from '@/modules/notifications/notifications.sender';
 import { cronMatches } from './schedule';
+
+export { isPrivateAddress } from '@/core/public-url';
 
 // T42: runs enabled cron jobs. A job's target is a path of the environment's live site
 // ("/api/cron") or a public http(s) URL; it is called with GET.
 
 const TIMEOUT_MS = 30_000;
 const MAX_OUTPUT = 2_000;
-
-/** Addresses a job may not call: the server itself and the private networks behind it. */
-export function isPrivateAddress(address: string): boolean {
-  const ip = address.toLowerCase().replace(/^::ffff:/, '');
-  if (isIP(ip) === 4) {
-    const [a = 0, b = 0] = ip.split('.').map(Number);
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      a >= 224
-    );
-  }
-  return ip === '::' || ip === '::1' || /^f[cd]/.test(ip) || /^fe[89ab]/.test(ip);
-}
-
-async function assertPublicUrl(url: URL) {
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error('The target must be an http(s) URL');
-  }
-  const host = url.hostname.replace(/^\[|\]$/g, '');
-  const addresses = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
-  if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
-    throw new Error('The target points to a private address');
-  }
-}
 
 interface DueJob {
   id: number;
@@ -90,6 +62,29 @@ export async function runCronJob(job: DueJob, startedAt = new Date()): Promise<v
     where: { id: job.id },
     data: { lastRunAt: startedAt, lastStatus: status },
   });
+  if (status === 'FAILED') void notifyCronFailed(job.id, output);
+}
+
+/** M8.5: tells the project owner that a cron job failed. Never throws. */
+async function notifyCronFailed(cronId: number, output: string) {
+  try {
+    const cron = await prisma.cronJob.findUnique({
+      where: { id: cronId },
+      select: {
+        target: true,
+        environment: { select: { name: true, project: { select: { userId: true, name: true } } } },
+      },
+    });
+    if (!cron) return;
+    const { project } = cron.environment;
+    await notifyUser(project.userId, 'CRON_FAILED', {
+      title: `Cron job failed: ${project.name} (${cron.environment.name})`,
+      text: `${cron.target}\n${output.slice(0, 500)}`,
+      url: `${config.FRONTEND_URL}/crons`,
+    });
+  } catch (error) {
+    logger.warn(`Cron ${cronId} failure not notified: ${(error as Error).message}`);
+  }
 }
 
 /** Runs every enabled job whose schedule fires at `now` (to the minute). */

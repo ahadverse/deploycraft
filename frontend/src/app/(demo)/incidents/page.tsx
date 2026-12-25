@@ -1,11 +1,11 @@
-// import { DemoIncidentsPage } from '../_components/demo-pages';
+import { Suspense } from 'react';
+import { IncidentsPage } from '@/features/incidents';
 
-// export default function Page() {
-//   return <DemoIncidentsPage />;
-// }
-
-import { IncidentsPage } from '@/features/incidents/incidents-page';
-
+// The page reads its filters from the URL (useSearchParams), so it renders on the client.
 export default function Page() {
-  return <IncidentsPage />;
+  return (
+    <Suspense>
+      <IncidentsPage />
+    </Suspense>
+  );
 }

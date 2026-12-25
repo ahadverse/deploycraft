@@ -1,6 +1,18 @@
+import { Suspense } from 'react';
 import { ProjectDetail } from '@/features/projects';
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+type Params = { params: Promise<{ id: string }> };
+
+// The id is request data: it is read inside Suspense so the rest of the page can prerender.
+async function Content({ params }: Params) {
   const { id } = await params;
   return <ProjectDetail id={Number(id)} />;
+}
+
+export default function Page({ params }: Params) {
+  return (
+    <Suspense>
+      <Content params={params} />
+    </Suspense>
+  );
 }

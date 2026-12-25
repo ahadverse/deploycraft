@@ -1,5 +1,5 @@
-import { IncidentDetailPage } from '@/features/incidents/incident-detail-page';
+import { IncidentDetailPage } from '@/features/incidents';
 
 export default function Page() {
-    return <IncidentDetailPage />;
+  return <IncidentDetailPage />;
 }

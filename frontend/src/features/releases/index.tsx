@@ -1,5 +1,3 @@
 export type * from './types';
-
-export function ReleasesPage() {
-  return <h1 className="text-2xl font-semibold">Releases</h1>;
-}
+export { ReleasesPage } from './releases-page';
+export { ReleaseDetailPage } from './release-detail-page';

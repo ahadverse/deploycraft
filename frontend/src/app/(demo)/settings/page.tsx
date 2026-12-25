@@ -1,5 +1,5 @@
-import { DemoSettingsPage } from '../_components/demo-pages';
+import { SettingsPage } from '@/features/settings';
 
 export default function Page() {
-  return <DemoSettingsPage />;
+  return <SettingsPage />;
 }

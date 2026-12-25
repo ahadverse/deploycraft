@@ -1,5 +1,5 @@
-import { ReleaseDetailPage } from '@/features/releases/release-detail-page';
+import { ReleaseDetailPage } from '@/features/releases';
 
 export default function Page() {
-    return <ReleaseDetailPage />;
+  return <ReleaseDetailPage />;
 }

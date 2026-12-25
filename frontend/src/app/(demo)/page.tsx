@@ -1,5 +1,5 @@
-import { DemoOverviewPage } from './_components/demo-pages';
+import { OverviewPage } from '@/features/overview';
 
 export default function Page() {
-  return <DemoOverviewPage />;
+  return <OverviewPage />;
 }

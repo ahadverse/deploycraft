@@ -6,6 +6,7 @@ import { config } from '@/core/config';
 import { prisma } from '@/core/db';
 import { logger } from '@/core/logger';
 import { createSecretMasker } from '@/core/secret-mask';
+import { notifyUser } from '@/modules/notifications/notifications.sender';
 import {
   createReporter,
   prepareBuildEnv,
@@ -206,6 +207,14 @@ export async function buildDeployment(
     // Nothing changed: it was cancelled from outside while the build went on.
     if (count === 0) reporter.status('CANCELLED');
     else reporter.status(status, null, message);
+    // M8.5: the project owner hears about a failed build.
+    if (count > 0 && status === 'FAILED') {
+      void notifyUser(deployment.project.userId, 'DEPLOY_FAILED', {
+        title: `Deployment failed: ${deployment.project.name} (${deployment.environment.name})`,
+        text: `${deployment.branch} @ ${deployment.commitSha.slice(0, 7)}\n${message.split('\n')[0]}`,
+        url: `${config.FRONTEND_URL}/deployments/${deployment.id}`,
+      });
+    }
   } finally {
     await reporter.drain();
     await rm(dir, { recursive: true, force: true }).catch((error: Error) =>

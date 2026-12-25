@@ -87,7 +87,6 @@ function startCollector(
   });
   const pending: RuntimeLog[] = [];
   let flushing = false;
-  let collector: Collector;
 
   const flush = async () => {
     if (flushing || pending.length === 0) return;
@@ -108,7 +107,7 @@ function startCollector(
     }
   };
 
-  collector = {
+  const collector: Collector = {
     child,
     pending,
     flush,

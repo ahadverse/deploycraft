@@ -16,6 +16,8 @@ import { CronsRoutes } from './modules/crons';
 import { DeploymentRoutes } from './modules/deployments';
 import { CaddyAskRoutes, DomainRoutes } from './modules/domains';
 import { IncidentRoutes } from './modules/incidents';
+import { NotificationRoutes } from './modules/notifications';
+import { OverviewRoutes } from './modules/overview';
 import { ProjectRoutes } from './modules/projects';
 import { ReleaseRoutes } from './modules/releases';
 import { WebhooksRoutes } from './modules/webhooks';
@@ -56,6 +58,8 @@ export function createApp() {
   api.use(AdminAuditRoutes);
   api.use(AdminRoutes);
   api.use(DomainRoutes);
+  api.use(NotificationRoutes);
+  api.use(OverviewRoutes);
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

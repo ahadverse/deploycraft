@@ -1,9 +1,11 @@
 import type { PaginationQuery } from '@deploycraft/shared';
 import type { IncidentSeverity, IncidentStatus } from '@/generated/prisma/enums';
 import { IncidentEventType } from '@/generated/prisma/enums';
+import { config } from '@/core/config';
 import { prisma } from '@/core/db';
 import { badRequest, notFound } from '@/core/errors/app-error';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
+import { notifyUser } from '@/modules/notifications';
 
 const incidentSelect = {
   id: true,
@@ -23,7 +25,7 @@ const incidentSelect = {
 async function loadProjectForUser(projectId: number, reqUser: IRequestUser) {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, name: true },
   });
   if (!project) throw notFound('Project not found');
   assertOwnership(reqUser, project.userId);
@@ -127,7 +129,7 @@ const createIncident = async (
     releaseId?: number;
   },
 ) => {
-  await loadProjectForUser(projectId, reqUser);
+  const project = await loadProjectForUser(projectId, reqUser);
 
   const links = await resolveLinks(projectId, payload.environmentId, payload.deploymentId);
   if (payload.releaseId) {
@@ -161,6 +163,13 @@ const createIncident = async (
       type: IncidentEventType.CREATED,
       message: 'Incident created',
     },
+  });
+
+  // M8.5: the project owner hears about a new incident.
+  void notifyUser(project.userId, 'INCIDENT', {
+    title: `${payload.severity} incident: ${payload.title}`,
+    text: `Project ${project.name}`,
+    url: `${config.FRONTEND_URL}/incidents/${incident.id}`,
   });
 
   return incident;

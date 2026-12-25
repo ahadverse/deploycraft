@@ -73,7 +73,7 @@ describe('custom domain routes (T40)', () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockImplementation((url) =>
-        String(url).includes('ok.') ? Promise.resolve(new Response(null, { status: 404 })) : Promise.reject(new Error('tls')),
+        (url instanceof Request ? url.url : url.toString()).includes('ok.') ? Promise.resolve(new Response(null, { status: 404 })) : Promise.reject(new Error('tls')),
       );
 
     await checkCertificates(now);

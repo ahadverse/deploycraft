@@ -6,6 +6,7 @@ export type { JwtPayload };
 export type AuthUser = {
   id: number;
   githubId: string | null;
+  googleConnected: boolean;
   name: string | null;
   email: string | null;
   avatar: string | null;

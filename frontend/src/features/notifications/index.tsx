@@ -1,5 +1,2 @@
 export type * from './types';
-
-export function NotificationsPage() {
-  return <h1 className="text-2xl font-semibold">Notifications</h1>;
-}
+export { NotificationsPage } from './notifications-page';

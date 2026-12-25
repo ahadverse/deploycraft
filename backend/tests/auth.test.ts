@@ -102,6 +102,7 @@ describe('Google login', () => {
       user: {
         id: 7,
         githubId: null,
+        googleConnected: true,
         name: 'Google User',
         email: 'google@example.com',
         avatar: null,

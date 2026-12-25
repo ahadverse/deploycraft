@@ -3,6 +3,7 @@ import { DeploymentHistory } from './deployment-history';
 export type * from './types';
 export { DeploymentHistory } from './deployment-history';
 export { DeploymentDetail } from './deployment-detail';
+export { statusVariant } from './format';
 
 export function DeploymentsPage() {
   return (

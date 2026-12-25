@@ -1,5 +1,5 @@
-import { DemoNotificationsPage } from '../_components/demo-pages';
+import { NotificationsPage } from '@/features/notifications';
 
 export default function Page() {
-  return <DemoNotificationsPage />;
+  return <NotificationsPage />;
 }

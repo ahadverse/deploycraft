@@ -164,7 +164,8 @@ const exportAuditLogs = async (reqUser: IRequestUser, filters: ListAuditFilters)
     orderBy: { ts: 'desc' },
     select: auditLogSelect,
   });
-  const escape = (value: unknown) => `"${String(value ?? '').replaceAll('"', '""')}"`;
+  const escape = (value: string | number | boolean | null) =>
+    `"${String(value ?? '').replaceAll('"', '""')}"`;
   const header =
     'id,ts,actorId,ownerId,projectId,isAdmin,action,resourceType,resourceId,ip,before,after';
   const lines = items.map((item) =>

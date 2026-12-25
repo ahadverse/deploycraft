@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import { CommandMenu } from './command-menu';
 import { SessionControls } from './session-controls';
 import { ThemeToggle } from './theme-toggle';
@@ -35,8 +35,34 @@ const navItems = [
   { label: 'Settings', href: '/settings', icon: Settings },
 ];
 
+function NavLinks({ pathname, onNavigate }: { pathname: string | null; onNavigate: () => void }) {
+  return navItems.map((item) => {
+    const active =
+      pathname !== null && (item.href === '/' ? pathname === '/' : pathname.startsWith(item.href));
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        onClick={onNavigate}
+        className={cn(
+          'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+          active
+            ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+            : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+        )}
+      >
+        <item.icon className="size-4" />
+        {item.label}
+      </Link>
+    );
+  });
+}
+
+function ActiveNavLinks({ onNavigate }: { onNavigate: () => void }) {
+  return <NavLinks pathname={usePathname()} onNavigate={onNavigate} />;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const sidebar = (
@@ -49,25 +75,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       <Separator />
       <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-        {navItems.map((item) => {
-          const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              className={cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                active
-                  ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                  : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-              )}
-            >
-              <item.icon className="size-4" />
-              {item.label}
-            </Link>
-          );
-        })}
+        {/* The current path is request data: the links render first, then the highlight. */}
+        <Suspense fallback={<NavLinks pathname={null} onNavigate={() => setMobileOpen(false)} />}>
+          <ActiveNavLinks onNavigate={() => setMobileOpen(false)} />
+        </Suspense>
       </nav>
     </div>
   );
@@ -102,7 +113,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
           <CommandMenu />
           <div className="ml-auto flex items-center gap-2">
-            {pathname !== '/login' ? <SessionControls /> : null}
+            <SessionControls />
             <ThemeToggle />
           </div>
         </header>

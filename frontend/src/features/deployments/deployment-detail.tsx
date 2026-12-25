@@ -24,20 +24,23 @@ function useNow(active: boolean) {
 /** T30: the saved log, then live lines, steps and status until the deployment finishes. */
 function useDeploymentStream(id: number) {
   const queryClient = useQueryClient();
-  const [lines, setLines] = useState<LogLine[]>([]);
+  // Kept with the id they belong to, so another deployment starts with an empty log.
+  const [log, setLog] = useState<{ id: number; lines: LogLine[] }>({ id, lines: [] });
   const buffer = useRef<LogLine[]>([]);
 
   useEffect(() => {
-    setLines([]);
+    buffer.current = [];
     let frame = 0;
     const flush = () => {
       frame = 0;
       const incoming = buffer.current;
       buffer.current = [];
-      setLines((prev) => {
-        const last = prev.at(-1)?.seq ?? 0;
+      setLog((prev) => {
+        const lines = prev.id === id ? prev.lines : [];
+        const last = lines.at(-1)?.seq ?? 0;
         const fresh = incoming.filter((l) => l.seq > last);
-        return fresh.length ? [...prev, ...fresh] : prev;
+        if (prev.id === id && fresh.length === 0) return prev;
+        return { id, lines: [...lines, ...fresh] };
       });
     };
     const refresh = () => void queryClient.invalidateQueries({ queryKey: ['deployment', id] });
@@ -60,7 +63,7 @@ function useDeploymentStream(id: number) {
     };
   }, [id, queryClient]);
 
-  return lines;
+  return log.id === id ? log.lines : [];
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {

@@ -61,7 +61,15 @@ export const updateProjectSchema = z.object({
 });
 export const createEnvironmentSchema = z.object({ name: text(100), branch: branchName });
 export const updateEnvironmentSchema = z.object({ branch: branchName });
-export const saveEnvSchema = z.object({ variables: z.array(envVarInputSchema).max(100) });
+export const saveEnvSchema = z.object({
+  variables: z
+    .array(envVarInputSchema)
+    .max(100)
+    .refine(
+      (variables) => new Set(variables.map((v) => v.key)).size === variables.length,
+      'Each variable key may appear only once',
+    ),
+});
 
 export const createDeploymentSchema = z.object({
   environmentId: idSchema,
