@@ -65,6 +65,25 @@ export function listProjectEnvironments(projectId: number) {
   return apiFetch<Environment[]>(`/projects/${projectId}/environments`);
 }
 
+export function createEnvironment(projectId: number, body: { name: string; branch: string }) {
+  return apiFetch<Environment>(`/projects/${projectId}/environments`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Only the branch can change: the name is part of the site's address. */
+export function updateEnvironment(id: number, body: { branch: string }) {
+  return apiFetch<Environment>(`/environments/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteEnvironment(id: number) {
+  return apiFetch<void>(`/environments/${id}`, { method: 'DELETE' });
+}
+
 // --- T48: Environment comparison ---
 
 export interface EnvCompareOnlyItem {

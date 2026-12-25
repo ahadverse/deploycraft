@@ -84,8 +84,15 @@ export function ProjectDetail({ id }: { id: number }) {
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-3">
           <CardTitle>Environments</CardTitle>
+          <Button
+            variant="outline"
+            size="sm"
+            render={<Link href={`/projects/${p.id}/settings?tab=environments`} />}
+          >
+            Manage
+          </Button>
         </CardHeader>
         <CardContent>
           {environments.isPending ? (

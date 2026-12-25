@@ -1,6 +1,6 @@
 import type { PaginationQuery } from '@deploycraft/shared';
 import { prisma } from '@/core/db';
-import { badRequest, forbidden, notFound, unauthorized } from '@/core/errors/app-error';
+import { badRequest, conflict, forbidden, notFound, unauthorized } from '@/core/errors/app-error';
 import { getRepository, getUserInstallationId, listInstallationRepos } from '@/core/github/app';
 import { decryptSecret, encryptSecret } from '@/core/secrets';
 import { enqueueBuild } from '@/core/queue';
@@ -253,6 +253,12 @@ const createEnvironment = async (
   if (!project) throw notFound('Project not found');
   assertOwnership(reqUser, project.userId);
 
+  const taken = await prisma.environment.findUnique({
+    where: { projectId_name: { projectId, name: payload.name } },
+    select: { id: true },
+  });
+  if (taken) throw conflict(`This project already has an environment named "${payload.name}"`);
+
   return prisma.environment.create({
     data: { projectId, name: payload.name, branch: payload.branch },
     select: environmentSelect,
@@ -274,6 +280,11 @@ const updateEnvironment = async (
 
 const deleteEnvironment = async (id: number, reqUser: IRequestUser) => {
   await loadEnvironmentForUser(id, reqUser);
+  // A build in flight would lose its environment halfway through.
+  const running = await prisma.deployment.count({
+    where: { environmentId: id, status: { in: ['PENDING', 'BUILDING'] } },
+  });
+  if (running) throw conflict('A deployment is running in this environment. Cancel it or wait, then delete.');
   await prisma.environment.delete({ where: { id } });
 };
 

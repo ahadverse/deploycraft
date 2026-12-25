@@ -61,7 +61,8 @@ export const updateProjectSchema = z.object({
   defaultBranch: branchName.optional(),
   ...buildSettings,
 });
-export const createEnvironmentSchema = z.object({ name: text(100), branch: branchName });
+// The name column is VARCHAR(50); the name also becomes part of the site's host name.
+export const createEnvironmentSchema = z.object({ name: text(50), branch: branchName });
 export const updateEnvironmentSchema = z.object({ branch: branchName });
 export const saveEnvSchema = z.object({
   variables: z
