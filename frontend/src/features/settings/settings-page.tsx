@@ -17,8 +17,9 @@ import {
   Skeleton,
 } from '@deploycraft/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LogOut } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { Link2, LogOut } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 import { toast } from 'sonner';
 
 async function getMe(): Promise<AuthUser> {
@@ -48,6 +49,27 @@ function Connected({ on }: { on: boolean }) {
   return on ? <Badge>Connected</Badge> : <Badge variant="outline">Not connected</Badge>;
 }
 
+/** What came back from "Connect GitHub" (?github=connected or ?github_error=...). */
+function GithubNotice() {
+  const params = useSearchParams();
+  const error = params.get('github_error');
+  if (error) {
+    return (
+      <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        {error}
+      </p>
+    );
+  }
+  if (params.get('github') === 'connected') {
+    return (
+      <p role="status" className="rounded-md border px-3 py-2 text-sm">
+        GitHub is connected. You can import repositories now.
+      </p>
+    );
+  }
+  return null;
+}
+
 /** /settings: the signed-in user's profile, linked accounts and sign out. */
 export function SettingsPage() {
   const router = useRouter();
@@ -70,6 +92,10 @@ export function SettingsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">Your profile and connected accounts.</p>
       </div>
+
+      <Suspense>
+        <GithubNotice />
+      </Suspense>
 
       {me.isPending ? (
         <div className="grid gap-6 md:grid-cols-2">
@@ -116,8 +142,24 @@ export function SettingsPage() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
               <Row label="GitHub">
-                <Connected on={me.data.githubId !== null} />
+                {me.data.githubId === null && !me.data.impersonatedBy ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    render={<a href="/api/v1/auth/github?connect=1&next=%2Fsettings" />}
+                  >
+                    <Link2 />
+                    Connect
+                  </Button>
+                ) : (
+                  <Connected on={me.data.githubId !== null} />
+                )}
               </Row>
+              {me.data.githubId === null && (
+                <p className="text-xs text-muted-foreground">
+                  Importing a repository needs a connected GitHub account.
+                </p>
+              )}
               <Row label="Google">
                 <Connected on={me.data.googleConnected} />
               </Row>

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { config } from '@/core/config';
-import { badRequest, unauthorized } from '@/core/errors/app-error';
+import { jwtUtils } from '@/core/jwt';
+import { AppError, badRequest, unauthorized } from '@/core/errors/app-error';
 import { catchAsync } from '@/core/http/catch-async';
 import { sendNoContent, sendSuccess } from '@/core/http/api-response';
 import { AuthService, IMPERSONATION_SESSION_MS } from './auth.service';
@@ -25,7 +26,46 @@ const sessionCookie = {
   path: '/',
 };
 
-const initiateGithub = catchAsync(async (_req: Request, res: Response) => {
+// "Connect GitHub" sends the user back here afterwards. Nothing else, so it is no open redirect.
+const CONNECT_RETURN = new Set(['/projects/new', '/settings']);
+
+const frontend = (path: string, params?: Record<string, string>) =>
+  `${config.FRONTEND_URL}${path}${params ? `?${new URLSearchParams(params).toString()}` : ''}`;
+
+/** Our own errors are safe to show; anything else is logged and replaced by the fallback. */
+const errorMessage = (req: Request, error: unknown, fallback: string) => {
+  if (error instanceof AppError) return error.message;
+  req.log.error({ err: error }, fallback);
+  return fallback;
+};
+
+/** The user's own (not read-only) session, if the request has one. */
+async function ownSession(req: Request) {
+  const token = req.cookies?.token as string | undefined;
+  if (!token) return null;
+  try {
+    const session = await jwtUtils.verify(token);
+    return session.impersonatorId === undefined ? session : null;
+  } catch {
+    return null;
+  }
+}
+
+// ?connect=1 links GitHub to the signed-in account instead of signing in with it.
+const initiateGithub = catchAsync(async (req: Request, res: Response) => {
+  if (req.query.connect === '1') {
+    const back = typeof req.query.next === 'string' && CONNECT_RETURN.has(req.query.next)
+      ? req.query.next
+      : '/settings';
+    if (!(await ownSession(req))) {
+      res.redirect(frontend('/login', { error: 'Sign in with your own account to connect GitHub' }));
+      return;
+    }
+    res.cookie('oauth_connect', back, oauthStateCookie);
+  } else if (req.cookies?.oauth_connect) {
+    // A connect that was started and left: this is a plain sign-in.
+    res.clearCookie('oauth_connect', { path: '/' });
+  }
   const { url, state } = AuthService.buildGithubAuthUrl();
   res.cookie('oauth_state', state, oauthStateCookie);
   res.redirect(url);
@@ -53,10 +93,31 @@ const handleGithubCallback = catchAsync(async (req: Request, res: Response) => {
 
   res.clearCookie('oauth_state', { path: '/' });
 
-  const { token } = await AuthService.loginWithGithub(code);
+  const connectTo = req.cookies?.oauth_connect as string | undefined;
+  if (connectTo !== undefined) {
+    res.clearCookie('oauth_connect', { path: '/' });
+    const back = CONNECT_RETURN.has(connectTo) ? connectTo : '/settings';
+    const session = await ownSession(req);
+    if (!session) {
+      res.redirect(frontend('/login', { error: 'Sign in with your own account to connect GitHub' }));
+      return;
+    }
+    try {
+      await AuthService.connectGithub(session.userId, code);
+      res.redirect(frontend(back, { github: 'connected' }));
+    } catch (error) {
+      res.redirect(frontend('/settings', { github_error: errorMessage(req, error, 'Could not connect GitHub') }));
+    }
+    return;
+  }
 
-  res.cookie('token', token, sessionCookie);
-  res.redirect(config.FRONTEND_URL);
+  try {
+    const { token } = await AuthService.loginWithGithub(code);
+    res.cookie('token', token, sessionCookie);
+    res.redirect(config.FRONTEND_URL);
+  } catch (error) {
+    res.redirect(frontend('/login', { error: errorMessage(req, error, 'GitHub sign-in failed') }));
+  }
 });
 
 const handleGoogleCallback = catchAsync(async (req: Request, res: Response) => {

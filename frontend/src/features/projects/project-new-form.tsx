@@ -12,8 +12,11 @@ import {
   Label,
   Skeleton,
 } from '@deploycraft/ui';
+import { Link2 } from 'lucide-react';
 import {
   createProject,
+  getMe,
+  githubConnectHref,
   listGithubRepos,
   type CreateProjectInput,
   type GithubRepo,
@@ -22,10 +25,16 @@ import {
 export function ProjectNewForm() {
   const router = useRouter();
 
+  // Importing needs a linked GitHub account: someone who signed in with Google connects it first.
+  const me = useQuery({ queryKey: ['me'], queryFn: getMe });
+  const githubLinked = me.data ? me.data.githubId !== null : undefined;
+  const readOnly = Boolean(me.data?.impersonatedBy);
+
   // Repo list
   const reposQuery = useQuery({
     queryKey: ['github-repos'],
     queryFn: listGithubRepos,
+    enabled: githubLinked === true,
   });
 
   const [search, setSearch] = useState('');
@@ -110,7 +119,31 @@ export function ProjectNewForm() {
 
   // Repo list section states
   let repoListSection: React.ReactNode;
-  if (reposQuery.isLoading) {
+  if (me.isPending) {
+    repoListSection = <Skeleton className="h-24 w-full" />;
+  } else if (me.isError) {
+    repoListSection = <p className="text-sm text-destructive">{me.error.message}</p>;
+  } else if (githubLinked === false) {
+    repoListSection = (
+      <div className="flex flex-col items-start gap-3 rounded-md border border-dashed p-4 text-sm">
+        <div className="space-y-1">
+          <p className="font-medium">Connect GitHub to import a repository</p>
+          <p className="text-muted-foreground">
+            You signed in without GitHub. Link your GitHub account once; you keep signing in the way
+            you do now.
+          </p>
+        </div>
+        {readOnly ? (
+          <p className="text-muted-foreground">Not available while viewing as this user.</p>
+        ) : (
+          <Button render={<a href={githubConnectHref('/projects/new')} />}>
+            <Link2 />
+            Connect GitHub
+          </Button>
+        )}
+      </div>
+    );
+  } else if (reposQuery.isLoading) {
     repoListSection = (
       <div className="space-y-2">
         <Skeleton className="h-12 w-full" />
@@ -176,11 +209,13 @@ export function ProjectNewForm() {
       <Card>
         <CardContent className="space-y-3 p-6">
           <h2 className="text-lg font-semibold">1. Repository</h2>
-          <Input
-            placeholder="Search repositories..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          {githubLinked && (
+            <Input
+              placeholder="Search repositories..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          )}
           {repoListSection}
           {selectedRepo && (
             <p className="text-sm text-muted-foreground">

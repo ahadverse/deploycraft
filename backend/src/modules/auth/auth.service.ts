@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { config } from '@/core/config';
 import { prisma } from '@/core/db';
-import { AppError, badRequest, unauthorized } from '@/core/errors/app-error';
+import { AppError, badRequest, conflict, unauthorized } from '@/core/errors/app-error';
 import { jwtUtils } from '@/core/jwt';
 import { loadAdmin } from './admin-session';
 import type { AuthUser } from './auth.types';
@@ -126,7 +126,8 @@ const toAuthUser = (user: {
   createdAt: user.createdAt,
 });
 
-const loginWithGithub = async (code: string): Promise<{ token: string; user: AuthUser }> => {
+/** The GitHub account behind an OAuth code. */
+const githubIdentity = async (code: string) => {
   const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -142,7 +143,11 @@ const loginWithGithub = async (code: string): Promise<{ token: string; user: Aut
     throw badRequest(`GitHub OAuth failed: ${tokenData.error ?? 'unknown'}`);
   }
 
-  const ghUser = await fetchGithubUser(tokenData.access_token);
+  return fetchGithubUser(tokenData.access_token);
+};
+
+const loginWithGithub = async (code: string): Promise<{ token: string; user: AuthUser }> => {
+  const ghUser = await githubIdentity(code);
 
   const freePlan = await prisma.plan.findUnique({ where: { name: 'Free' } });
   if (!freePlan) throw new Error('Free plan not found — run `pnpm run db:seed` first');
@@ -226,6 +231,41 @@ const loginWithGoogle = async (
   return { token, user: toAuthUser(user) };
 };
 
+/**
+ * Links a GitHub account to the signed-in user (e.g. one who signed up with Google), so they can
+ * import repositories. A GitHub account belongs to one DeployCraft account only.
+ */
+const connectGithub = async (userId: number, code: string): Promise<void> => {
+  const ghUser = await githubIdentity(code);
+  const githubId = BigInt(ghUser.id);
+
+  const [user, owner] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { githubId: true, name: true, email: true, avatar: true },
+    }),
+    prisma.user.findUnique({ where: { githubId }, select: { id: true } }),
+  ]);
+  if (!user) throw unauthorized('User not found');
+  if (owner && owner.id !== userId) {
+    throw conflict('This GitHub account is already linked to another DeployCraft account');
+  }
+  if (user.githubId !== null && user.githubId !== githubId) {
+    throw conflict('Your account is already linked to a different GitHub account');
+  }
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      githubId,
+      // Keep what the user already has; fill only the gaps.
+      name: user.name ?? ghUser.name,
+      email: user.email ?? ghUser.email,
+      avatar: user.avatar ?? ghUser.avatar_url,
+    },
+  });
+};
+
 const getMe = async (userId: number, impersonatorId?: number): Promise<AuthUser> => {
   const user = await prisma.user.findUnique({ where: { id: userId }, include: { plan: true } });
   if (!user) throw unauthorized('User not found');
@@ -278,6 +318,7 @@ export const AuthService = {
   buildGithubAuthUrl,
   buildGoogleAuthUrl,
   loginWithGithub,
+  connectGithub,
   loginWithGoogle,
   getMe,
   startImpersonation,

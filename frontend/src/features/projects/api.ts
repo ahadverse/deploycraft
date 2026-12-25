@@ -1,5 +1,5 @@
 import { apiFetch, apiFetchPage } from '@deploycraft/api-client';
-import type { Environment, Project } from '@deploycraft/shared';
+import { authUserSchema, type AuthUser, type Environment, type Project } from '@deploycraft/shared';
 import type { createProjectSchema, updateProjectSchema } from '@deploycraft/shared';
 import type { z } from 'zod';
 
@@ -23,6 +23,17 @@ export function getProject(id: number) {
 export function listGithubRepos() {
   return apiFetch<GithubRepo[]>('/github/repos');
 }
+
+/** The signed-in user; githubId is null until a GitHub account is linked. */
+export async function getMe(): Promise<AuthUser> {
+  const parsed = authUserSchema.safeParse(await apiFetch<unknown>('/me'));
+  if (!parsed.success) throw new Error('The server returned an invalid user profile');
+  return parsed.data;
+}
+
+/** Links GitHub to this account (a full-page visit), then comes back to `next`. */
+export const githubConnectHref = (next: '/projects/new' | '/settings') =>
+  `/api/v1/auth/github?connect=1&next=${encodeURIComponent(next)}`;
 
 export function createProject(payload: CreateProjectInput) {
   return apiFetch<Project>('/projects', {
