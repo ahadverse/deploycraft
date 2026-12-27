@@ -1,9 +1,9 @@
 'use client';
 
 import {
-  Badge,
-  Button,
+  Card,
   EmptyState,
+  Select,
   Skeleton,
   Table,
   TableBody,
@@ -13,10 +13,14 @@ import {
   TableRow,
 } from '@deploycraft/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { GitPullRequest } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { PageHeader } from '@/components/page-header';
+import { Pager } from '@/components/pager';
+import { StatusBadge } from '@/components/status-badge';
+import { dateTime } from '@/lib/format';
 import { listDeployments, listProjects } from './api';
-import { statusVariant } from './format';
 
 /** T59: every pull-request deployment of one project. The project and page live in the URL. */
 export function PreviewDeploymentsPage() {
@@ -44,42 +48,39 @@ export function PreviewDeploymentsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Link href="/deployments" className="text-sm text-muted-foreground">
-            ← Deployments
-          </Link>
-          <h1 className="text-2xl font-semibold">Preview deployments</h1>
-          <p className="text-sm text-muted-foreground">
-            Each pull request gets its own deployment and preview URL.
-          </p>
-        </div>
-        {projects.data && projects.data.data.length > 0 && (
-          <select
-            aria-label="Project"
-            className="h-9 rounded-md border bg-background px-3 text-sm"
-            value={projectId}
-            onChange={(e) => go({ project: Number(e.target.value) })}
-          >
-            {projects.data.data.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
+      <PageHeader
+        icon={GitPullRequest}
+        back={{ href: '/deployments', label: 'Deployments' }}
+        title="Preview deployments"
+        description="Each pull request gets its own deployment and preview URL."
+        actions={
+          projects.data &&
+          projects.data.data.length > 0 && (
+            <Select
+              aria-label="Project"
+              value={projectId}
+              onChange={(e) => go({ project: Number(e.target.value) })}
+            >
+              {projects.data.data.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+          )
+        }
+      />
 
       {projects.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : projects.isError ? (
-        <EmptyState title="Could not load projects" description={projects.error.message} />
+        <EmptyState tone="error" title="Could not load projects" description={projects.error.message} />
       ) : !projects.data.data.length ? (
         <EmptyState title="No projects yet" description="Create a project first." />
       ) : previews.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : previews.isError ? (
-        <EmptyState title="Could not load preview deployments" description={previews.error.message} />
+        <EmptyState tone="error" title="Could not load preview deployments" description={previews.error.message} />
       ) : !previews.data.data.length ? (
         <EmptyState
           title="No preview deployments"
@@ -87,7 +88,7 @@ export function PreviewDeploymentsPage() {
         />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-lg border">
+          <Card className="py-0">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -106,8 +107,16 @@ export function PreviewDeploymentsPage() {
                     className="cursor-pointer"
                     onClick={() => router.push(`/deployments/${d.id}`)}
                   >
-                    <TableCell className="font-medium">{d.prNumber ? `#${d.prNumber}` : '—'}</TableCell>
-                    <TableCell>{d.branch}</TableCell>
+                    <TableCell className="font-medium">
+                      <Link
+                        href={`/deployments/${d.id}`}
+                        className="hover:text-brand"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {d.prNumber ? `#${d.prNumber}` : '—'}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">{d.branch}</TableCell>
                     <TableCell>
                       <div className="font-mono text-xs">{d.commitSha.slice(0, 7)}</div>
                       <div className="max-w-xs truncate text-xs text-muted-foreground">
@@ -115,12 +124,12 @@ export function PreviewDeploymentsPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={statusVariant(d.status)}>{d.status}</Badge>
+                      <StatusBadge status={d.status} />
                     </TableCell>
                     <TableCell>
                       {d.url ? (
                         <a
-                          className="underline"
+                          className="font-medium text-brand hover:underline"
                           href={d.url}
                           target="_blank"
                           rel="noreferrer"
@@ -132,27 +141,18 @@ export function PreviewDeploymentsPage() {
                         '—'
                       )}
                     </TableCell>
-                    <TableCell>{new Date(d.createdAt).toLocaleString()}</TableCell>
+                    <TableCell className="text-muted-foreground">{dateTime(d.createdAt)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-          </div>
-          <div className="flex items-center justify-between text-sm">
-            <span>{previews.data.meta.total} preview deployments</span>
-            <div className="flex gap-2">
-              <Button variant="outline" disabled={page <= 1} onClick={() => go({ page: page - 1 })}>
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                disabled={page >= previews.data.meta.totalPages}
-                onClick={() => go({ page: page + 1 })}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
+          </Card>
+          <Pager
+            page={page}
+            hasNext={page < previews.data.meta.totalPages}
+            onPage={(next) => go({ page: next })}
+            summary={`${previews.data.meta.total} preview deployments`}
+          />
         </>
       )}
     </div>

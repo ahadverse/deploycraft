@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Badge,
   Button,
   Card,
   CardContent,
@@ -16,6 +15,7 @@ import {
   EmptyState,
   Input,
   Label,
+  Select,
   Skeleton,
   Table,
   TableBody,
@@ -28,17 +28,18 @@ import { apiFetch } from '@deploycraft/api-client';
 import type { Environment } from '@deploycraft/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { StatusBadge } from '@/components/status-badge';
+import { AddressCard } from './address-card';
 import { addDomain, deleteDomain, listDomains, updateDomain, verifyDomain, type DomainRow, type DomainStatus } from './api';
 import { DnsRecords } from './dns-records';
 
-const STATUS: Record<DomainStatus, { label: string; variant: 'default' | 'secondary' | 'outline' | 'destructive' }> = {
-  PENDING: { label: 'Pending DNS', variant: 'outline' },
-  VERIFIED: { label: 'Verified', variant: 'secondary' },
-  ACTIVE: { label: 'SSL active', variant: 'default' },
-  FAILED: { label: 'Error', variant: 'destructive' },
+const STATUS: Record<DomainStatus, string> = {
+  PENDING: 'Pending DNS',
+  VERIFIED: 'Verified',
+  ACTIVE: 'SSL active',
+  FAILED: 'Error',
 };
 
-const selectClass = 'h-8 w-full rounded-md border bg-background px-2 text-sm';
 
 /** T50: the custom domains of a project. */
 export function DomainsPanel({ projectId }: { projectId: number }) {
@@ -49,7 +50,7 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
   const domains = useQuery({ queryKey: key, queryFn: () => listDomains(projectId) });
   const environments = useQuery({
     queryKey: ['project-envs', projectId],
-    queryFn: () => apiFetch<Environment[]>(`/projects/${projectId}/environments`),
+    queryFn: () => apiFetch<(Environment & { url: string })[]>(`/projects/${projectId}/environments`),
   });
 
   // Add
@@ -112,9 +113,16 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4">
+      {firstEnv && (
+        <AddressCard
+          projectId={projectId}
+          url={firstEnv.url}
+          live={Boolean(firstEnv.currentDeploymentId)}
+        />
+      )}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Domains</CardTitle>
+          <CardTitle>Your own domains</CardTitle>
           <Button
             onClick={() => {
               add.reset();
@@ -133,7 +141,7 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
           ) : domains.data.length === 0 ? (
             <EmptyState title="No custom domains" description="Add a domain you own to serve this project on it." />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-hidden rounded-xl border">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -149,7 +157,7 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
                     <TableRow key={d.id}>
                       <TableCell className="font-medium">
                         {d.status === 'ACTIVE' ? (
-                          <a className="underline" href={`https://${d.hostname}`} target="_blank" rel="noreferrer">
+                          <a className="text-brand hover:underline" href={`https://${d.hostname}`} target="_blank" rel="noreferrer">
                             {d.hostname}
                           </a>
                         ) : (
@@ -158,7 +166,7 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
                       </TableCell>
                       <TableCell>{d.environment?.name ?? '—'}</TableCell>
                       <TableCell>
-                        <Badge variant={STATUS[d.status].variant}>{STATUS[d.status].label}</Badge>
+                        <StatusBadge status={d.status}>{STATUS[d.status]}</StatusBadge>
                       </TableCell>
                       <TableCell>{d.redirectTo ? `→ ${d.redirectTo}` : '—'}</TableCell>
                       <TableCell>
@@ -243,9 +251,9 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
             </div>
             <div className="space-y-1">
               <Label htmlFor="domain-env">Environment</Label>
-              <select
+              <Select
                 id="domain-env"
-                className={selectClass}
+                className="w-full"
                 value={envId || String(firstEnv?.id ?? '')}
                 onChange={(e) => setEnvId(e.target.value)}
               >
@@ -254,7 +262,7 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
                     {env.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             {add.isError && <p className="text-sm text-destructive">{add.error.message}</p>}
             <DialogFooter>
@@ -277,19 +285,19 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
           <div className="space-y-3">
             <div className="space-y-1">
               <Label htmlFor="edit-env">Environment</Label>
-              <select id="edit-env" className={selectClass} value={editEnv} onChange={(e) => setEditEnv(e.target.value)}>
+              <Select id="edit-env" className="w-full" value={editEnv} onChange={(e) => setEditEnv(e.target.value)}>
                 {envOptions.map((env) => (
                   <option key={env.id} value={env.id}>
                     {env.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="space-y-1">
               <Label htmlFor="edit-redirect">Redirect to</Label>
-              <select
+              <Select
                 id="edit-redirect"
-                className={selectClass}
+                className="w-full"
                 value={editRedirect}
                 onChange={(e) => setEditRedirect(e.target.value)}
               >
@@ -301,7 +309,7 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
                       {d.hostname}
                     </option>
                   ))}
-              </select>
+              </Select>
               <p className="text-xs text-muted-foreground">
                 For example, send www.example.com to example.com.
               </p>

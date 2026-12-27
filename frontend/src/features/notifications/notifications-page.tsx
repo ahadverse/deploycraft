@@ -17,11 +17,14 @@ import {
   EmptyState,
   Input,
   Label,
+  Select,
   Skeleton,
 } from '@deploycraft/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bell, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { PageHeader } from '@/components/page-header';
 import {
   CHANNELS,
   EVENTS,
@@ -36,7 +39,6 @@ import {
 } from './api';
 
 const ALL_EVENTS = Object.keys(EVENTS) as NotificationEvent[];
-const selectClass = 'h-8 w-full rounded-md border bg-background px-2 text-sm';
 
 function EventPicker({
   value,
@@ -122,22 +124,22 @@ export function NotificationsPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Notifications</h1>
-          <p className="text-sm text-muted-foreground">
-            Get told when a deployment fails, an incident opens or a cron job fails.
-          </p>
-        </div>
-        <Button
-          onClick={() => {
-            add.reset();
-            setAdding(true);
-          }}
-        >
-          Add channel
-        </Button>
-      </div>
+      <PageHeader
+        icon={Bell}
+        title="Notifications"
+        description="Get told when a deployment fails, an incident opens or a cron job fails."
+        actions={
+          <Button
+            onClick={() => {
+              add.reset();
+              setAdding(true);
+            }}
+          >
+            <Plus />
+            Add channel
+          </Button>
+        }
+      />
 
       <Card>
         <CardHeader>
@@ -157,13 +159,13 @@ export function NotificationsPage() {
           ) : (
             <div className="divide-y">
               {channels.data.map((row) => (
-                <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div className="min-w-0 space-y-1">
+                <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0">
+                  <div className="min-w-0 space-y-2">
                     <div className="flex items-center gap-2">
                       <Badge variant="secondary">{CHANNELS[row.channel].label}</Badge>
                       <span className="truncate font-mono text-xs">{row.target}</span>
                     </div>
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-1.5">
                       {row.events.map((event) => (
                         <Badge key={event} variant="outline">
                           {EVENTS[event]}
@@ -208,9 +210,9 @@ export function NotificationsPage() {
           >
             <div className="space-y-1">
               <Label htmlFor="channel-type">Channel</Label>
-              <select
+              <Select
                 id="channel-type"
-                className={selectClass}
+                className="w-full"
                 value={type}
                 onChange={(e) => setType(e.target.value as ChannelType)}
               >
@@ -219,7 +221,7 @@ export function NotificationsPage() {
                     {CHANNELS[c].label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="space-y-1">
               <Label htmlFor="channel-target">{type === 'EMAIL' ? 'Email address' : 'URL'}</Label>

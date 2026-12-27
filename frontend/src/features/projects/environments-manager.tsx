@@ -2,7 +2,6 @@
 
 import type { Environment } from '@deploycraft/shared';
 import {
-  Badge,
   Button,
   Card,
   CardContent,
@@ -25,15 +24,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
+import { StatusBadge } from '@/components/status-badge';
 import {
   createEnvironment,
   deleteEnvironment,
   listProjectEnvironments,
   updateEnvironment,
 } from './api';
-
-const statusVariant = (status: string) =>
-  status === 'HEALTHY' ? ('default' as const) : status === 'DOWN' ? ('destructive' as const) : ('outline' as const);
 
 function AddEnvironment({ projectId, onDone }: { projectId: number; onDone: () => void }) {
   const queryClient = useQueryClient();
@@ -208,11 +205,11 @@ export function EnvironmentsManager({ projectId }: { projectId: number }) {
         {environments.isPending ? (
           <Skeleton className="h-40 w-full" />
         ) : environments.isError ? (
-          <EmptyState title="Could not load environments" description={environments.error.message} />
+          <EmptyState tone="error" title="Could not load environments" description={environments.error.message} />
         ) : environments.data.length === 0 ? (
           <EmptyState title="No environments" description="Add one to start deploying." />
         ) : (
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-hidden rounded-xl border">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -231,11 +228,11 @@ export function EnvironmentsManager({ projectId }: { projectId: number }) {
                     <TableCell className="font-medium">{env.name}</TableCell>
                     <TableCell className="font-mono text-xs">{env.branch}</TableCell>
                     <TableCell>
-                      <Badge variant={statusVariant(env.status)}>{env.status}</Badge>
+                      <StatusBadge status={env.status} />
                     </TableCell>
                     <TableCell>
                       {env.currentDeploymentId ? (
-                        <Link className="underline" href={`/deployments/${env.currentDeploymentId}`}>
+                        <Link className="text-brand hover:underline" href={`/deployments/${env.currentDeploymentId}`}>
                           #{env.currentDeploymentId}
                         </Link>
                       ) : (

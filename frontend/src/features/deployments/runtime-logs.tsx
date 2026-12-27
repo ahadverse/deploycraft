@@ -2,10 +2,11 @@
 
 import { apiFetch } from '@deploycraft/api-client';
 import type { RuntimeLogLine } from '@deploycraft/shared';
-import { Button, EmptyState, Input, Skeleton } from '@deploycraft/ui';
+import { Button, EmptyState, Input, Select, Skeleton } from '@deploycraft/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { dateTime } from '@/lib/format';
 
 const RANGES = [
   { id: '15m', label: 'Last 15 minutes', ms: 15 * 60_000 },
@@ -52,9 +53,8 @@ export function RuntimeLogs({ deploymentId }: { deploymentId: number }) {
   return (
     <div className="space-y-3">
       <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
-        <select
+        <Select
           aria-label="Time range"
-          className="h-9 rounded-md border bg-background px-3 text-sm"
           value={range}
           onChange={(e) => setRange(e.target.value as Range)}
         >
@@ -63,7 +63,7 @@ export function RuntimeLogs({ deploymentId }: { deploymentId: number }) {
               {r.label}
             </option>
           ))}
-        </select>
+        </Select>
         <Input
           className="w-56"
           placeholder="Search the lines"
@@ -71,7 +71,7 @@ export function RuntimeLogs({ deploymentId }: { deploymentId: number }) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <Button type="submit" variant="outline" size="sm">
+        <Button type="submit" variant="outline">
           Search
         </Button>
         {search && (
@@ -108,7 +108,7 @@ export function RuntimeLogs({ deploymentId }: { deploymentId: number }) {
       {logs.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : logs.isError ? (
-        <EmptyState title="Could not load runtime logs" description={logs.error.message} />
+        <EmptyState tone="error" title="Could not load runtime logs" description={logs.error.message} />
       ) : logs.data.length === 0 ? (
         <EmptyState
           title="No log lines"
@@ -124,7 +124,7 @@ export function RuntimeLogs({ deploymentId }: { deploymentId: number }) {
             {logs.data.map((l, i) => (
               <div key={`${l.ts}-${i}`} className="flex gap-3 py-0.5">
                 <time className="shrink-0 text-muted-foreground" dateTime={l.ts}>
-                  {new Date(l.ts).toLocaleString()}
+                  {dateTime(l.ts)}
                 </time>
                 <span className="whitespace-pre-wrap break-all">{l.line}</span>
               </div>

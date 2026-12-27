@@ -36,6 +36,14 @@ export function getDeployment(id: number) {
   return apiFetch<DeploymentDetail>(`/deployments/${id}`);
 }
 
+/** Deploys the newest commit of the environment's branch. */
+export function createDeployment(projectId: number, environmentId: number) {
+  return apiFetch<Deployment>(`/projects/${projectId}/deployments`, {
+    method: 'POST',
+    body: JSON.stringify({ environmentId }),
+  });
+}
+
 // T32
 export type DeploymentAction = 'cancel' | 'retry' | 'redeploy' | 'rollback';
 

@@ -1,27 +1,43 @@
 'use client';
 
-import { Button, Card, CardContent, cn, Input, Label } from '@deploycraft/ui';
-import { useMutation } from '@tanstack/react-query';
-import { Check } from 'lucide-react';
+import { Button, Card, CardContent, cn } from '@deploycraft/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, FolderGit2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { createProject, type GithubRepo } from './api';
+import { toast } from 'sonner';
+import { PageHeader } from '@/components/page-header';
+import { createDeployment } from '@/features/deployments';
+import {
+  createProject,
+  detectGithubBuild,
+  listGithubBranches,
+  type CreateProjectInput,
+  type GithubRepo,
+} from './api';
+import { BranchField, DetectedSettings, Field } from './project-step';
 import { RepositoryStep } from './repository-step';
+import {
+  filledVariables,
+  newVariable,
+  VariablesStep,
+  variablesError,
+  type Variable,
+} from './variables-step';
 
 const STEPS = [
   { label: 'Repository', hint: 'Pick the GitHub repository to deploy.' },
-  { label: 'Project', hint: 'Name the project and choose the branch that goes to production.' },
+  { label: 'Project', hint: 'Choose the branch. How to build it is found by itself.' },
   {
-    label: 'Build settings',
-    hint: 'All optional: leave a field blank to use its default. The site is served as static files from the output directory.',
+    label: 'Environment variables',
+    hint: 'What your .env file has, e.g. DATABASE_URL. They are stored encrypted. No .env? Just deploy.',
   },
 ] as const;
 
 const EMPTY = {
   name: '',
   defaultBranch: 'main',
-  framework: '',
   installCommand: '',
   buildCommand: '',
   outputDirectory: '',
@@ -29,6 +45,9 @@ const EMPTY = {
   nodeVersion: '',
 };
 type Values = typeof EMPTY;
+
+/** Variables that end up in the browser anyway; every other one is kept secret. */
+const isPublic = (key: string) => /^(NEXT_PUBLIC|NUXT_PUBLIC|PUBLIC|VITE|REACT_APP|GATSBY)_/.test(key);
 
 export function ProjectNewForm() {
   // Next.js keeps a page and its state after you leave it. A half-filled form is worth keeping;
@@ -56,9 +75,13 @@ export function ProjectNewForm() {
 
 function ProjectWizard({ onFinish }: { onFinish: () => void }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [step, setStep] = useState(0);
   const [repo, setRepo] = useState<GithubRepo | null>(null);
   const [values, setValues] = useState<Values>(EMPTY);
+  const [variables, setVariables] = useState<Variable[]>(() => [newVariable()]);
+  // The root directory once it is typed, so not every letter asks GitHub.
+  const [root, setRoot] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
 
   const leave = (path: string) => {
@@ -66,12 +89,45 @@ function ProjectWizard({ onFinish }: { onFinish: () => void }) {
     router.push(path);
   };
 
+  // Where the first deployment, or what stops it, can be followed.
   const create = useMutation({
-    mutationFn: createProject,
-    onSuccess: (project) => leave(`/projects/${project.id}`),
+    mutationFn: async (input: CreateProjectInput) => {
+      const project = await createProject(input);
+      try {
+        const deployment = await createDeployment(project.id, project.environmentId);
+        return `/deployments/${deployment.id}`;
+      } catch (error) {
+        toast.error(`The project is saved, but it did not deploy: ${(error as Error).message}`);
+        return `/projects/${project.id}`;
+      }
+    },
+    onSuccess: (path) => {
+      void queryClient.invalidateQueries({ queryKey: ['projects'] });
+      leave(path);
+    },
   });
   // Also after it is created, until the project's page opens.
   const busy = create.isPending || create.isSuccess;
+
+  const repoName = repo?.fullName ?? '';
+  const branch = values.defaultBranch.trim();
+  const branches = useQuery({
+    queryKey: ['github-branches', repoName],
+    queryFn: () => listGithubBranches(repoName),
+    enabled: repo !== null,
+    retry: false,
+    meta: { inlineError: true },
+  });
+  const build = useQuery({
+    queryKey: ['github-build', repoName, branch, root],
+    queryFn: () => detectGithubBuild({ repo: repoName, branch, root }),
+    enabled: repo !== null && branch !== '',
+    retry: false,
+    // Read again on the next visit: a push may have changed it.
+    staleTime: 0,
+    meta: { inlineError: true },
+  });
+  const infected = Boolean(build.data?.malware.length);
 
   const goTo = (next: number) => {
     create.reset();
@@ -84,8 +140,10 @@ function ProjectWizard({ onFinish }: { onFinish: () => void }) {
     // Picking the same one again keeps what was typed in step 2.
     if (next.id === repo?.id) return;
     setRepo(next);
+    setRoot('');
     setValues((old) => ({
       ...old,
+      rootDirectory: '',
       name: next.fullName.split('/')[1] ?? next.fullName,
       defaultBranch: next.defaultBranch || 'main',
     }));
@@ -102,14 +160,18 @@ function ProjectWizard({ onFinish }: { onFinish: () => void }) {
     create.mutate({
       name: values.name.trim(),
       repoFullName: repo.fullName,
-      defaultBranch: values.defaultBranch.trim(),
-      framework: optional(values.framework),
+      defaultBranch: branch,
+      framework: build.data?.framework ?? null,
       installCommand: optional(values.installCommand),
       buildCommand: optional(values.buildCommand),
       outputDirectory: optional(values.outputDirectory),
       rootDirectory: optional(values.rootDirectory),
       nodeVersion: optional(values.nodeVersion),
-      envVars: [],
+      envVars: filledVariables(variables).map(({ key, value }) => ({
+        key,
+        value,
+        isSecret: value !== '' && !isPublic(key),
+      })),
     });
   };
 
@@ -120,8 +182,13 @@ function ProjectWizard({ onFinish }: { onFinish: () => void }) {
 
   const current = STEPS[step] ?? STEPS[0];
   const isLast = step === STEPS.length - 1;
+  const problem = isLast ? variablesError(variables) : null;
   const canContinue =
-    step === 0 ? repo !== null : Boolean(values.name.trim() && values.defaultBranch.trim());
+    step === 0
+      ? repo !== null
+      : step === 1
+        ? Boolean(values.name.trim() && branch) && !infected
+        : !problem && !infected;
 
   const actions = (
     <div className="flex flex-wrap items-center gap-2 border-t pt-4">
@@ -139,7 +206,7 @@ function ProjectWizard({ onFinish }: { onFinish: () => void }) {
         </Button>
       ) : (
         <Button className="ml-auto" type="submit" disabled={!canContinue || busy}>
-          {!isLast ? 'Next' : busy ? 'Creating…' : 'Create project'}
+          {!isLast ? 'Next' : busy ? 'Deploying…' : 'Deploy'}
         </Button>
       )}
     </div>
@@ -147,11 +214,16 @@ function ProjectWizard({ onFinish }: { onFinish: () => void }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-semibold">New project</h1>
+      <PageHeader
+        icon={FolderGit2}
+        back={{ href: '/projects', label: 'Projects' }}
+        title="New project"
+        description="Pick a repository and a branch, add its variables, and deploy."
+      />
       <Stepper current={step} disabled={busy} onSelect={goTo} />
 
       <Card>
-        <CardContent className="space-y-4 p-6">
+        <CardContent className="space-y-5">
           <div className="space-y-1">
             <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
               <span className="sr-only">
@@ -174,64 +246,62 @@ function ProjectWizard({ onFinish }: { onFinish: () => void }) {
                 {isLast && (
                   <span className="text-muted-foreground">
                     {' '}
-                    · {values.defaultBranch.trim()} → {values.name.trim()}
+                    · {branch} → {values.name.trim()}
                   </span>
                 )}
               </p>
 
               {isLast ? (
-                <div className="grid gap-4 md:grid-cols-2">
-                  <Field
-                    label="Framework"
-                    placeholder="vite, astro…"
-                    maxLength={50}
-                    {...field('framework')}
-                  />
-                  <Field
-                    label="Node version"
-                    placeholder="24"
-                    maxLength={20}
-                    {...field('nodeVersion')}
-                  />
-                  <Field
-                    label="Install command"
-                    placeholder="npm ci"
-                    maxLength={255}
-                    {...field('installCommand')}
-                  />
-                  <Field
-                    label="Build command"
-                    placeholder="npm run build"
-                    maxLength={255}
-                    {...field('buildCommand')}
-                  />
-                  <Field
-                    label="Output directory"
-                    placeholder="dist"
-                    maxLength={255}
-                    hint="Vite and Astro write to dist. Create React App writes to build: enter that here."
-                    {...field('outputDirectory')}
-                  />
-                  <Field
-                    label="Root directory"
-                    placeholder="apps/web"
-                    maxLength={255}
-                    hint="Only when the site is in a subfolder of the repository."
-                    {...field('rootDirectory')}
-                  />
-                </div>
+                <VariablesStep rows={variables} onChange={setVariables} />
               ) : (
                 <>
-                  <Field label="Name" maxLength={100} required {...field('name')} />
-                  <Field
-                    label="Default branch"
-                    maxLength={100}
-                    required
-                    {...field('defaultBranch')}
-                  />
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <Field label="Name" maxLength={100} required {...field('name')} />
+                    <BranchField branches={branches.data} {...field('defaultBranch')} />
+                  </div>
+                  <DetectedSettings build={build}>
+                    <Field
+                      label="Install command"
+                      placeholder={build.data?.installCommand ?? 'npm ci'}
+                      maxLength={255}
+                      {...field('installCommand')}
+                    />
+                    <Field
+                      label="Build command"
+                      placeholder={build.data?.buildCommand ?? 'npm run build'}
+                      maxLength={255}
+                      {...field('buildCommand')}
+                    />
+                    <Field
+                      label="Output directory"
+                      placeholder={build.data?.outputDirectory ?? 'Not used by a server'}
+                      maxLength={255}
+                      hint="Set it to serve only the files of this folder."
+                      {...field('outputDirectory')}
+                    />
+                    <Field
+                      label="Node version"
+                      placeholder={build.data?.nodeVersion ?? '24'}
+                      maxLength={20}
+                      {...field('nodeVersion')}
+                    />
+                    <Field
+                      label="Root directory"
+                      placeholder="apps/web"
+                      maxLength={255}
+                      hint="Only when the site is in a subfolder of the repository."
+                      {...field('rootDirectory')}
+                      onBlur={() => setRoot(values.rootDirectory.trim())}
+                    />
+                  </DetectedSettings>
                 </>
               )}
 
+              {problem && (
+                <p role="alert" className="text-sm text-destructive">
+                  {problem}
+                </p>
+              )}
               {create.isError && (
                 <p role="alert" className="text-sm text-destructive">
                   {create.error.message}
@@ -295,36 +365,5 @@ function Stepper({ current, disabled, onSelect }: StepperProps) {
         );
       })}
     </ol>
-  );
-}
-
-interface FieldProps {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  maxLength: number;
-  hint?: string;
-  placeholder?: string;
-  required?: boolean;
-}
-
-function Field({ label, value, onChange, hint, ...input }: FieldProps) {
-  const id = useId();
-  return (
-    <div className="grid content-start gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        {...input}
-      />
-      {hint && (
-        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-          {hint}
-        </p>
-      )}
-    </div>
   );
 }

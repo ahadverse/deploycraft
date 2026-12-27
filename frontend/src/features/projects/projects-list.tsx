@@ -1,13 +1,11 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { FolderGit2, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
-  Badge,
   Button,
   Card,
-  CardContent,
   EmptyState,
   Skeleton,
   Table,
@@ -17,11 +15,12 @@ import {
   TableHeader,
   TableRow,
 } from '@deploycraft/ui';
+import { PageHeader } from '@/components/page-header';
+import { StatusBadge } from '@/components/status-badge';
+import { dateTime } from '@/lib/format';
 import { listProjects } from './api';
 
 export function ProjectsList() {
-  const router = useRouter();
-
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['projects'],
     queryFn: () => listProjects(1, 100),
@@ -45,49 +44,45 @@ export function ProjectsList() {
 
   if (isError) {
     return (
-      <Card>
-        <CardContent className="space-y-4 p-6">
-          <p className="text-destructive">
-            Could not load projects: {error instanceof Error ? error.message : 'Unknown error'}
-          </p>
-          <Button onClick={() =>void refetch()}>Retry</Button>
-        </CardContent>
-      </Card>
+      <EmptyState
+        tone="error"
+        title="Could not load projects"
+        description={error instanceof Error ? error.message : 'Unknown error'}
+        action={<Button onClick={() => void refetch()}>Retry</Button>}
+      />
     );
   }
 
   const projects = data?.data ?? [];
-
-  if (projects.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-6">
-          <EmptyState
-            title="No projects yet"
-            description="Create your first project to start deploying."
-            action={
-              <Button onClick={() => router.push('/projects/new')}>New project</Button>
-            }
-          />
-        </CardContent>
-      </Card>
-    );
-  }
+  const total = data?.meta?.total ?? projects.length;
+  const newProject = (
+    <Button render={<Link href="/projects/new" />}>
+      <Plus />
+      New project
+    </Button>
+  );
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Projects</h1>
-          <p className="text-sm text-muted-foreground">
-            {data?.meta?.total ?? projects.length} project{projects.length === 1 ? '' : 's'}
-          </p>
-        </div>
-        <Button onClick={() => router.push('/projects/new')}>New project</Button>
-      </div>
+      <PageHeader
+        icon={FolderGit2}
+        title="Projects"
+        description={
+          total === 0
+            ? 'Each project is one GitHub repository.'
+            : `${total} project${total === 1 ? '' : 's'}, each from one GitHub repository.`
+        }
+        actions={projects.length > 0 && newProject}
+      />
 
-      <Card>
-        <CardContent className="p-0">
+      {projects.length === 0 ? (
+        <EmptyState
+          title="No projects yet"
+          description="Create your first project to start deploying."
+          action={newProject}
+        />
+      ) : (
+        <Card className="py-0">
           <Table>
             <TableHeader>
               <TableRow>
@@ -103,26 +98,29 @@ export function ProjectsList() {
               {projects.map((project) => (
                 <TableRow key={project.id}>
                   <TableCell>
-                    <Link href={`/projects/${project.id}`} className="font-medium hover:underline">
+                    <Link
+                      href={`/projects/${project.id}`}
+                      className="block font-medium hover:text-brand"
+                    >
                       {project.name}
                     </Link>
-                    <div className="text-xs text-muted-foreground">{project.slug}</div>
+                    <span className="text-xs text-muted-foreground">{project.slug}</span>
                   </TableCell>
                   <TableCell>{project.repoFullName}</TableCell>
-                  <TableCell>{project.defaultBranch}</TableCell>
+                  <TableCell className="font-mono text-xs">{project.defaultBranch}</TableCell>
                   <TableCell>{project.framework ?? '—'}</TableCell>
                   <TableCell>
-                    <Badge variant={project.status === 'ACTIVE' ? 'default' : 'secondary'}>
-                      {project.status}
-                    </Badge>
+                    <StatusBadge status={project.status} />
                   </TableCell>
-                  <TableCell>{new Date(project.updatedAt).toLocaleString()}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {dateTime(project.updatedAt)}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-        </CardContent>
-      </Card>
+        </Card>
+      )}
     </div>
   );
 }

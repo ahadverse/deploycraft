@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Badge,
   Button,
+  Card,
   EmptyState,
   Input,
   Skeleton,
@@ -15,6 +16,10 @@ import {
   TableHeader,
   TableRow,
 } from '@deploycraft/ui';
+import { Download, ScrollText } from 'lucide-react';
+import { PageHeader } from '@/components/page-header';
+import { Pager } from '@/components/pager';
+import { dateTime } from '@/lib/format';
 import { auditExportUrl, listAuditLogs, type AuditLog } from './api';
 
 export function AuditLogPage() {
@@ -32,21 +37,21 @@ export function AuditLogPage() {
   const resetPage = () => setPage(1);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Audit log</h1>
-          <p className="text-sm text-muted-foreground">Every change, who did it, and when.</p>
-        </div>
-        <a
-  href={auditExportUrl(filters)}
-  className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
->
-  Export CSV
-</a>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        icon={ScrollText}
+        title="Audit log"
+        description="Every change, who did it, and when."
+        actions={
+          <Button variant="outline" render={<a href={auditExportUrl(filters)} />}>
+            <Download />
+            Export CSV
+          </Button>
+        }
+      />
       <div className="flex flex-wrap gap-2">
         <Input
+          aria-label="Action"
           placeholder="Action"
           value={action}
           onChange={(event) => {
@@ -56,6 +61,7 @@ export function AuditLogPage() {
           className="w-44"
         />
         <Input
+          aria-label="Project ID"
           placeholder="Project ID"
           value={project}
           onChange={(event) => {
@@ -66,6 +72,7 @@ export function AuditLogPage() {
         />
         <Input
           type="date"
+          aria-label="From"
           value={from}
           onChange={(event) => {
             setFrom(event.target.value);
@@ -75,6 +82,7 @@ export function AuditLogPage() {
         />
         <Input
           type="date"
+          aria-label="To"
           value={to}
           onChange={(event) => {
             setTo(event.target.value);
@@ -86,10 +94,11 @@ export function AuditLogPage() {
       {query.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : query.isError ? (
-        <EmptyState title="Could not load audit logs" description="Sign in and try again." />
+        <EmptyState tone="error" title="Could not load audit logs" description="Sign in and try again." />
       ) : query.data.data.length === 0 ? (
         <EmptyState title="No audit entries" description="Nothing matches these filters." />
       ) : (
+        <Card className="py-0">
         <Table>
           <TableHeader>
             <TableRow>
@@ -104,7 +113,7 @@ export function AuditLogPage() {
           <TableBody>
             {query.data.data.map((item) => (
               <TableRow key={item.id} onClick={() => setSelected(item)} className="cursor-pointer">
-                <TableCell>{new Date(item.ts).toLocaleString()}</TableCell>
+                <TableCell className="text-muted-foreground">{dateTime(item.ts)}</TableCell>
                 <TableCell>{item.actorId ?? '—'}</TableCell>
                 <TableCell>
                   <Badge variant="outline">{item.action}</Badge>
@@ -113,44 +122,37 @@ export function AuditLogPage() {
                   {item.resourceType} {item.resourceId ?? ''}
                 </TableCell>
                 <TableCell>{item.projectId ?? '—'}</TableCell>
-                <TableCell>{item.ip ?? '—'}</TableCell>
+                <TableCell className="font-mono text-xs">{item.ip ?? '—'}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
+        </Card>
       )}
       {selected ? (
         <div className="grid gap-3 md:grid-cols-2">
           <div>
             <h2 className="mb-2 text-sm font-semibold">Before</h2>
-            <pre className="max-h-80 overflow-auto rounded-md border p-3 text-xs">
+            <pre className="max-h-80 overflow-auto rounded-xl border bg-card p-4 font-mono text-xs">
               {JSON.stringify(selected.before ?? null, null, 2)}
             </pre>
           </div>
           <div>
             <h2 className="mb-2 text-sm font-semibold">After</h2>
-            <pre className="max-h-80 overflow-auto rounded-md border p-3 text-xs">
+            <pre className="max-h-80 overflow-auto rounded-xl border bg-card p-4 font-mono text-xs">
               {JSON.stringify(selected.after ?? null, null, 2)}
             </pre>
           </div>
-          <Button variant="ghost" onClick={() => setSelected(null)}>
+          <Button variant="outline" className="w-fit" onClick={() => setSelected(null)}>
             Close detail
           </Button>
         </div>
       ) : null}
-      <div className="flex items-center gap-2">
-        <Button variant="outline" disabled={page <= 1} onClick={() => setPage((v) => v - 1)}>
-          Previous
-        </Button>
-        <span className="text-sm">Page {page}</span>
-        <Button
-          variant="outline"
-          disabled={!query.data || page >= query.data.meta.totalPages}
-          onClick={() => setPage((v) => v + 1)}
-        >
-          Next
-        </Button>
-      </div>
+      <Pager
+        page={page}
+        hasNext={Boolean(query.data && page < query.data.meta.totalPages)}
+        onPage={setPage}
+      />
     </div>
   );
 }

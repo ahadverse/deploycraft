@@ -4,6 +4,7 @@ import { Button, Card, CardContent, CardHeader, CardTitle, Skeleton, Textarea } 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightLeft, CheckCircle2, Link2, MessageSquare, Pencil, PlusCircle } from 'lucide-react';
 import { useState } from 'react';
+import { dateTime } from '@/lib/format';
 import { addIncidentComment, listIncidentEvents } from './api';
 
 const ICONS: Record<string, typeof MessageSquare> = {
@@ -41,18 +42,18 @@ export function IncidentTimeline({ incidentId }: { incidentId: number }) {
                 ) : events.data.length === 0 ? (
                     <p className="text-muted-foreground text-sm">No events yet.</p>
                 ) : (
-                    <ol className="space-y-3 border-l pl-4">
+                    <ol className="ml-3 space-y-5 border-l pl-6">
                         {events.data.map((e) => {
                             const Icon = ICONS[e.type] ?? MessageSquare;
                             return (
                                 <li key={e.id} className="relative">
-                                    <span className="bg-background absolute top-0.5 -left-[1.6rem] rounded-full p-0.5">
-                                        <Icon className="text-muted-foreground size-4" />
+                                    <span className="absolute top-0 -left-[2.3rem] grid size-6 place-items-center rounded-full bg-muted ring-4 ring-card">
+                                        <Icon className="text-muted-foreground size-3.5" />
                                     </span>
                                     <p className="text-sm whitespace-pre-wrap">{e.message}</p>
-                                    <p className="text-muted-foreground text-xs">
+                                    <p className="text-muted-foreground mt-0.5 text-xs">
                                         {e.type.replace('_', ' ').toLowerCase()} · {e.createdBy.name ?? 'Unknown'} ·{' '}
-                                        {new Date(e.createdAt).toLocaleString()}
+                                        {dateTime(e.createdAt)}
                                     </p>
                                 </li>
                             );

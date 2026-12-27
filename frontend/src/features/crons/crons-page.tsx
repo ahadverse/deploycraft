@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Label, Skeleton } from '@deploycraft/ui';
+import { EmptyState, Label, Select, Skeleton } from '@deploycraft/ui';
+import { Clock } from 'lucide-react';
+import { PageHeader } from '@/components/page-header';
 import {
   createCron,
   deleteCron,
@@ -15,8 +17,6 @@ import {
 import { CronForm } from './cron-form';
 import { CronList } from './cron-list';
 import { CronRuns } from './cron-runs';
-
-const selectClassName = 'h-9 rounded-md border bg-background px-3 text-sm';
 
 export function CronsPageContent() {
   const queryClient = useQueryClient();
@@ -75,18 +75,18 @@ export function CronsPageContent() {
   });
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Cron jobs</h1>
-        <p className="text-sm text-muted-foreground">Scheduled tasks for your environments.</p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        icon={Clock}
+        title="Cron jobs"
+        description="URLs that DeployCraft calls for you on a schedule."
+      />
 
       <div className="flex flex-wrap gap-3">
-        <div className="min-w-0 max-w-full space-y-1">
+        <div className="min-w-0 max-w-full space-y-1.5">
           <Label htmlFor="cron-project">Project</Label>
-          <select
+          <Select
             id="cron-project"
-            className={selectClassName}
             value={selectedProjectId || ''}
             onChange={(event) => {
               setProjectId(Number(event.target.value));
@@ -98,13 +98,12 @@ export function CronsPageContent() {
                 {project.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
-        <div className="min-w-0 max-w-full space-y-1">
+        <div className="min-w-0 max-w-full space-y-1.5">
           <Label htmlFor="cron-environment">Environment</Label>
-          <select
+          <Select
             id="cron-environment"
-            className={selectClassName}
             value={selectedEnvironmentId || ''}
             onChange={(event) => setEnvironmentId(Number(event.target.value))}
           >
@@ -113,13 +112,13 @@ export function CronsPageContent() {
                 {environment.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 
       {projectsQuery.isLoading ? <Skeleton className="h-32 w-full" /> : null}
       {!projectsQuery.isLoading && projects.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No projects yet.</p>
+        <EmptyState title="No projects yet" description="Create a project first." />
       ) : null}
       {selectedProjectId > 0 && !environmentsQuery.isLoading && environments.length === 0 ? (
         <p className="text-sm text-muted-foreground">This project has no environment yet.</p>

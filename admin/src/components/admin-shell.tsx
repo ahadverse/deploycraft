@@ -9,6 +9,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  LogoMark,
 } from '@deploycraft/ui';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
@@ -49,9 +50,7 @@ const ROLE_LABEL = { SUPER_ADMIN: 'Super admin', SUB_ADMIN: 'Sub-admin' } as con
 function Brand() {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-        <Icon name="layers" className="size-4" />
-      </span>
+      <LogoMark className="size-8 shrink-0" />
       <div className="leading-tight">
         <p className="text-sm font-semibold tracking-tight">DeployCraft</p>
         <p className="text-xs text-muted-foreground">Admin console</p>

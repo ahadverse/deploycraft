@@ -1,7 +1,9 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, Skeleton } from '@deploycraft/ui';
+import { Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@deploycraft/ui';
+import { StatusBadge } from '@/components/status-badge';
+import { dateTime } from '@/lib/format';
 import { listCronRuns, type CronJobItem } from './api';
 
 type CronRunsProps = {
@@ -17,11 +19,16 @@ export function CronRuns({ cron, onClose }: CronRunsProps) {
   const runs = query.data?.data ?? [];
 
   return (
-    <div className="space-y-3 rounded-md border p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Run history · {cron.schedule}</h2>
-        <Button onClick={onClose}>Close</Button>
-      </div>
+    <Card>
+      <CardHeader className="flex items-center justify-between gap-3">
+        <CardTitle>
+          Run history · <span className="font-mono">{cron.schedule}</span>
+        </CardTitle>
+        <Button size="sm" variant="outline" onClick={onClose}>
+          Close
+        </Button>
+      </CardHeader>
+      <CardContent className="space-y-3">
       {query.isLoading ? <Skeleton className="h-32 w-full" /> : null}
       {query.isError ? (
         <p className="text-sm text-destructive">Could not load run history.</p>
@@ -30,17 +37,18 @@ export function CronRuns({ cron, onClose }: CronRunsProps) {
         <p className="text-sm text-muted-foreground">This cron job has not run yet.</p>
       ) : null}
       {runs.map((run) => (
-        <div key={run.id} className="space-y-1 rounded-md bg-muted p-3">
+        <div key={run.id} className="space-y-1 rounded-lg border bg-muted/40 p-3">
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Badge>{run.status}</Badge>
-            <span>Started {new Date(run.startedAt).toLocaleString()}</span>
+            <StatusBadge status={run.status} />
+            <span>Started {dateTime(run.startedAt)}</span>
             {run.finishedAt ? (
-              <span>Finished {new Date(run.finishedAt).toLocaleString()}</span>
+              <span>Finished {dateTime(run.finishedAt)}</span>
             ) : null}
           </div>
           {run.output ? <pre className="overflow-auto text-xs">{run.output}</pre> : null}
         </div>
       ))}
-    </div>
+      </CardContent>
+    </Card>
   );
 }

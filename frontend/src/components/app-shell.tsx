@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Separator, cn } from '@deploycraft/ui';
+import { Button, cn } from '@deploycraft/ui';
 import {
   BarChart3,
   Bell,
@@ -18,44 +18,70 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Suspense, useState, type ReactNode } from 'react';
+import { Brand } from './brand';
 import { CommandMenu } from './command-menu';
 import { SessionControls } from './session-controls';
 import { ThemeToggle } from './theme-toggle';
 
-const navItems = [
-  { label: 'Overview', href: '/', icon: Home },
-  { label: 'Projects', href: '/projects', icon: FolderGit2 },
-  { label: 'Deployments', href: '/deployments', icon: Rocket },
-  { label: 'Releases', href: '/releases', icon: Tags },
-  { label: 'Incidents', href: '/incidents', icon: Siren },
-  { label: 'Analytics', href: '/analytics', icon: BarChart3 },
-  { label: 'Crons', href: '/crons', icon: Clock },
-  { label: 'Audit log', href: '/audit', icon: ScrollText },
-  { label: 'Notifications', href: '/notifications', icon: Bell },
-  { label: 'Settings', href: '/settings', icon: Settings },
+const navGroups = [
+  {
+    label: 'Build',
+    items: [
+      { label: 'Overview', href: '/', icon: Home },
+      { label: 'Projects', href: '/projects', icon: FolderGit2 },
+      { label: 'Deployments', href: '/deployments', icon: Rocket },
+      { label: 'Releases', href: '/releases', icon: Tags },
+    ],
+  },
+  {
+    label: 'Operate',
+    items: [
+      { label: 'Incidents', href: '/incidents', icon: Siren },
+      { label: 'Analytics', href: '/analytics', icon: BarChart3 },
+      { label: 'Crons', href: '/crons', icon: Clock },
+      { label: 'Audit log', href: '/audit', icon: ScrollText },
+    ],
+  },
+  {
+    label: 'Account',
+    items: [
+      { label: 'Notifications', href: '/notifications', icon: Bell },
+      { label: 'Settings', href: '/settings', icon: Settings },
+    ],
+  },
 ];
 
 function NavLinks({ pathname, onNavigate }: { pathname: string | null; onNavigate: () => void }) {
-  return navItems.map((item) => {
-    const active =
-      pathname !== null && (item.href === '/' ? pathname === '/' : pathname.startsWith(item.href));
-    return (
-      <Link
-        key={item.href}
-        href={item.href}
-        onClick={onNavigate}
-        className={cn(
-          'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-          active
-            ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-            : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-        )}
-      >
-        <item.icon className="size-4" />
-        {item.label}
-      </Link>
-    );
-  });
+  return navGroups.map((group) => (
+    <div key={group.label} className="space-y-1">
+      <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">{group.label}</p>
+      {group.items.map((item) => {
+        const active =
+          pathname !== null &&
+          (item.href === '/' ? pathname === '/' : pathname.startsWith(item.href));
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+              active
+                ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                : 'text-sidebar-foreground hover:bg-muted hover:text-foreground',
+            )}
+          >
+            <item.icon
+              className={cn('size-4', active ? 'text-brand' : 'text-muted-foreground')}
+              aria-hidden
+            />
+            {item.label}
+          </Link>
+        );
+      })}
+    </div>
+  ));
 }
 
 function ActiveNavLinks({ onNavigate }: { onNavigate: () => void }) {
@@ -67,14 +93,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <div className="flex h-14 items-center gap-2 px-4">
-        <div className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-lg">
-          <Rocket className="size-4" />
-        </div>
-        <span className="font-semibold">DeployCraft</span>
-      </div>
-      <Separator />
-      <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+      <Link href="/" onClick={() => setMobileOpen(false)} className="flex h-16 items-center border-b px-5">
+        <Brand />
+      </Link>
+      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
         {/* The current path is request data: the links render first, then the highlight. */}
         <Suspense fallback={<NavLinks pathname={null} onNavigate={() => setMobileOpen(false)} />}>
           <ActiveNavLinks onNavigate={() => setMobileOpen(false)} />
@@ -101,7 +123,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="bg-background/80 sticky top-0 z-40 flex h-14 items-center gap-3 border-b px-4 backdrop-blur">
+        <header className="bg-background/85 sticky top-0 z-40 flex h-16 items-center gap-3 border-b px-4 backdrop-blur md:px-8">
           <Button
             variant="ghost"
             size="icon"
@@ -113,11 +135,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
           <CommandMenu />
           <div className="ml-auto flex items-center gap-2">
-            <SessionControls />
             <ThemeToggle />
+            <SessionControls />
           </div>
         </header>
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        <main className="flex-1 px-4 py-6 md:px-8 md:py-8">
+          <div className="mx-auto w-full max-w-7xl">{children}</div>
+        </main>
       </div>
     </div>
   );

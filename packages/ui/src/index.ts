@@ -10,6 +10,8 @@ export * from './components/dropdown-menu';
 export * from './components/input';
 export * from './components/input-group';
 export * from './components/label';
+export * from './components/logo-mark';
+export * from './components/select';
 export * from './components/separator';
 export * from './components/skeleton';
 export * from './components/table';

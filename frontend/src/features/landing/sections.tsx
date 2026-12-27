@@ -27,7 +27,7 @@ export function Hero() {
             Push to GitHub. Your site is live.
           </h1>
           <p className="max-w-xl text-lg text-muted-foreground">
-            DeployCraft builds your static site, puts it on its own HTTPS address, and keeps track
+            DeployCraft builds your site or Node app, puts it on its own HTTPS address, and keeps track
             of every release and incident that follows.
           </p>
           <div className="flex flex-wrap gap-3">

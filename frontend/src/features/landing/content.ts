@@ -179,13 +179,13 @@ export const questions = [
   {
     question: 'What can I deploy?',
     answer:
-      'Static sites: plain HTML, or anything a Node build turns into static files, such as a Vite or Astro site. Node servers and Dockerfile apps are not supported yet.',
+'Next.js, Nuxt, NestJS and Express apps, which keep running as a server, and static sites: plain HTML, Vite, Astro or Create React App. The framework is detected for you.',
   },
   { question: 'Which Git hosts work?', answer: 'GitHub.' },
   {
     question: 'What address does my site get?',
     answer:
-      'Your project name as a subdomain of this platform. You can also connect a domain of your own.',
+      'Your project name and four digits as a subdomain of this platform, with HTTPS. You can also connect a domain of your own.',
   },
   {
     question: 'How do I go back to an older version?',

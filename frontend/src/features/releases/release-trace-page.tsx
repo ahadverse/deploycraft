@@ -7,16 +7,10 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Suspense } from 'react';
-
-type Variant = 'default' | 'secondary' | 'destructive' | 'outline';
-
-const deploymentVariant = (status: string): Variant =>
-  status === 'SUCCESS' ? 'default' : status === 'FAILED' ? 'destructive' : status === 'BUILDING' ? 'secondary' : 'outline';
-
-const incidentVariant = (status: string): Variant =>
-  status === 'RESOLVED' || status === 'CLOSED' ? 'outline' : 'destructive';
-
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '—');
+import { GitBranch } from 'lucide-react';
+import { PageHeader } from '@/components/page-header';
+import { StatusBadge } from '@/components/status-badge';
+import { dateTime, statusLabel } from '@/lib/format';
 
 function DeploymentNode({ d }: { d: ReleaseTraceDeployment }) {
   return (
@@ -25,29 +19,29 @@ function DeploymentNode({ d }: { d: ReleaseTraceDeployment }) {
       <span
         aria-hidden="true"
         className={`absolute left-[7px] top-5 size-3 rounded-full ring-4 ring-background ${
-          d.incidents.length ? 'bg-destructive' : 'bg-primary'
+          d.incidents.length ? 'bg-destructive' : 'bg-brand'
         }`}
       />
       <Card>
-        <CardContent className="space-y-3 p-4">
+        <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Link href={`/deployments/${d.id}`} className="font-medium underline-offset-4 hover:underline">
+            <Link href={`/deployments/${d.id}`} className="font-medium hover:text-brand">
               Deployment #{d.id}
             </Link>
-            <Badge variant={deploymentVariant(d.status)}>{d.status}</Badge>
+            <StatusBadge status={d.status} />
             <Badge variant="outline">{d.environmentName}</Badge>
-            <span className="text-xs text-muted-foreground">{d.trigger}</span>
+            <span className="text-xs text-muted-foreground">{statusLabel(d.trigger)}</span>
           </div>
           <p className="text-sm">
             <span className="font-mono">{d.commitSha.slice(0, 7)}</span> · {d.branch}
             {d.commitMessage && <span className="text-muted-foreground"> · {d.commitMessage}</span>}
           </p>
           <p className="text-xs text-muted-foreground">
-            Created {when(d.createdAt)} · Finished {when(d.finishedAt)}
+            Created {dateTime(d.createdAt)} · Finished {dateTime(d.finishedAt)}
             {d.url && (
               <>
                 {' · '}
-                <a className="underline" href={d.url} target="_blank" rel="noreferrer">
+                <a className="text-brand hover:underline" href={d.url} target="_blank" rel="noreferrer">
                   Open
                 </a>
               </>
@@ -60,14 +54,14 @@ function DeploymentNode({ d }: { d: ReleaseTraceDeployment }) {
             <ul className="space-y-2 border-l-2 border-destructive/40 pl-4">
               {d.incidents.map((i) => (
                 <li key={i.id} className="flex flex-wrap items-center gap-2 text-sm">
-                  <Badge variant="secondary">{i.severity}</Badge>
-                  <Link href={`/incidents/${i.id}`} className="font-medium underline-offset-4 hover:underline">
+                  <StatusBadge status={i.severity} />
+                  <Link href={`/incidents/${i.id}`} className="font-medium hover:text-brand">
                     {i.title}
                   </Link>
-                  <Badge variant={incidentVariant(i.status)}>{i.status}</Badge>
+                  <StatusBadge status={i.status} />
                   <span className="text-xs text-muted-foreground">
-                    Started {when(i.startedAt)}
-                    {i.resolvedAt && ` · Resolved ${when(i.resolvedAt)}`}
+                    Started {dateTime(i.startedAt)}
+                    {i.resolvedAt && ` · Resolved ${dateTime(i.resolvedAt)}`}
                   </span>
                 </li>
               ))}
@@ -89,7 +83,7 @@ function TraceContent() {
 
   if (trace.isPending) return <Skeleton className="h-64 w-full" />;
   if (trace.isError) {
-    return <EmptyState title="Could not load the trace" description={trace.error.message} />;
+    return <EmptyState tone="error" title="Could not load the trace" description={trace.error.message} />;
   }
 
   const r = trace.data;
@@ -97,24 +91,24 @@ function TraceContent() {
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
-      <Link href={`/releases/${r.id}`} className="text-sm text-muted-foreground">
-        ← Release {r.version}
-      </Link>
-
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold">
+      <PageHeader
+        icon={GitBranch}
+        back={{ href: `/releases/${r.id}`, label: `Release ${r.version}` }}
+        title={
+          <>
             Trace: <span className="font-mono">{r.version}</span>
-          </h1>
-          <Badge>{r.status}</Badge>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {r.projectName}
-          {r.title && ` · ${r.title}`} · Published {when(r.publishedAt)} · {r.deployments.length}{' '}
-          {r.deployments.length === 1 ? 'deployment' : 'deployments'}, {incidents}{' '}
-          {incidents === 1 ? 'incident' : 'incidents'}
-        </p>
-      </div>
+          </>
+        }
+        badge={<StatusBadge status={r.status} />}
+        description={
+          <>
+            {r.projectName}
+            {r.title && ` · ${r.title}`} · Published {dateTime(r.publishedAt)} ·{' '}
+            {r.deployments.length} {r.deployments.length === 1 ? 'deployment' : 'deployments'},{' '}
+            {incidents} {incidents === 1 ? 'incident' : 'incidents'}
+          </>
+        }
+      />
 
       {r.deployments.length === 0 ? (
         <EmptyState

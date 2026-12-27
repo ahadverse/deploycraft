@@ -40,8 +40,30 @@ export async function getMe(): Promise<AuthUser> {
 export const githubConnectHref = (next: '/projects/new' | '/settings') =>
   `/api/v1/auth/github?connect=1&next=${encodeURIComponent(next)}`;
 
+export function listGithubBranches(repo: string) {
+  return apiFetch<string[]>(`/github/branches?${new URLSearchParams({ repo })}`);
+}
+
+/** What a branch is built with, and how, when the settings are left blank. */
+export interface DetectedBuild {
+  framework: string | null;
+  kind: 'server' | 'static';
+  nodeVersion: string;
+  installCommand: string | null;
+  buildCommand: string | null;
+  startCommand: string | null;
+  outputDirectory: string | null;
+  /** Files that carry injected code: such a repository is not deployed. */
+  malware: string[];
+}
+
+export function detectGithubBuild(query: { repo: string; branch: string; root: string }) {
+  return apiFetch<DetectedBuild>(`/github/build?${new URLSearchParams(query)}`);
+}
+
+/** `environmentId` is the one the first deployment goes to. */
 export function createProject(payload: CreateProjectInput) {
-  return apiFetch<Project>('/projects', {
+  return apiFetch<Project & { environmentId: number }>('/projects', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -77,8 +99,11 @@ export function saveEnvironmentVariables(
   });
 }
 
+/** `url` is the address the environment's site gets, before its first deployment too. */
+export type ProjectEnvironment = Environment & { url: string };
+
 export function listProjectEnvironments(projectId: number) {
-  return apiFetch<Environment[]>(`/projects/${projectId}/environments`);
+  return apiFetch<ProjectEnvironment[]>(`/projects/${projectId}/environments`);
 }
 
 export function createEnvironment(projectId: number, body: { name: string; branch: string }) {

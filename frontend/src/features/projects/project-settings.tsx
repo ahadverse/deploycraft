@@ -1,8 +1,10 @@
 'use client';
 
-import { Button, EmptyState, Skeleton } from '@deploycraft/ui';
-import Link from 'next/link';
+import { EmptyState, Skeleton } from '@deploycraft/ui';
+import { Settings } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
+import { PageHeader } from '@/components/page-header';
+import { TabBar } from '@/components/tab-bar';
 import { DomainsPanel } from '@/features/domains';
 import { useState } from 'react';
 import { CompareEnvironments } from './compare-environments';
@@ -30,27 +32,23 @@ export function ProjectSettings({ id }: { id: number }) {
   const [tab, setTab] = useState<Tab>(() => TABS.find((t) => t.id === asked)?.id ?? 'general');
 
   if (!Number.isInteger(id) || id <= 0) {
-    return <EmptyState title="Project not found" description="The link is not valid." />;
+    return <EmptyState tone="error" title="Project not found" description="The link is not valid." />;
   }
   if (project.isPending) return <Skeleton className="h-64 w-full" />;
   if (project.isError) {
-    return <EmptyState title="Could not load the project" description={project.error.message} />;
+    return <EmptyState tone="error" title="Could not load the project" description={project.error.message} />;
   }
 
   const p = project.data;
   return (
     <div className="space-y-6">
-      <Link href={`/projects/${p.id}`} className="text-sm text-muted-foreground">
-        ← {p.name}
-      </Link>
-      <h1 className="text-2xl font-semibold">Settings</h1>
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <Button key={t.id} variant={tab === t.id ? 'default' : 'outline'} onClick={() => setTab(t.id)}>
-            {t.label}
-          </Button>
-        ))}
-      </div>
+      <PageHeader
+        icon={Settings}
+        back={{ href: `/projects/${p.id}`, label: p.name }}
+        title="Project settings"
+        description="Build commands, environments, variables and domains."
+      />
+      <TabBar label="Project settings" tabs={TABS} value={tab} onChange={setTab} />
       {tab === 'general' && <ProjectGeneralForm key={p.updatedAt} project={p} />}
       {tab === 'environments' && <EnvironmentsManager projectId={p.id} />}
       {tab === 'env' && <EnvVariablesEditor projectId={p.id} />}

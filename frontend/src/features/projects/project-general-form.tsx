@@ -10,7 +10,7 @@ import { updateProject } from './api';
 
 const FIELDS = [
   { key: 'name', label: 'Name', required: true },
-  { key: 'defaultBranch', label: 'Default branch', required: true },
+  { key: 'defaultBranch', label: 'Branch to deploy', required: true },
   { key: 'framework', label: 'Framework' },
   { key: 'installCommand', label: 'Install command' },
   { key: 'buildCommand', label: 'Build command' },
@@ -99,7 +99,7 @@ export function ProjectGeneralForm({ project }: { project: Project }) {
             <Button type="submit" disabled={save.isPending}>
               {save.isPending ? 'Saving…' : 'Save'}
             </Button>
-            {saved && <span className="text-sm text-emerald-600">Saved</span>}
+            {saved && <span className="text-sm text-emerald-600 dark:text-emerald-400">Saved</span>}
             {save.isError && <span className="text-sm text-destructive">{save.error.message}</span>}
           </div>
         </form>

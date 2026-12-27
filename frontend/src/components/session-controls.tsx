@@ -2,13 +2,23 @@
 
 import { ApiRequestError, apiFetch } from '@deploycraft/api-client';
 import { authUserSchema, type AuthUser } from '@deploycraft/shared';
-import { Button } from '@deploycraft/ui';
-import { Eye, LogOut } from 'lucide-react';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@deploycraft/ui';
+import { ChevronDown, Eye, LogOut, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
+import { UserAvatar } from './user-avatar';
 
 export function SessionControls() {
   const router = useRouter();
@@ -86,21 +96,41 @@ export function SessionControls() {
     );
   }
 
+  const name = user.name ?? user.email ?? 'Account';
   return (
-    <div className="flex items-center gap-2">
-      <span className="hidden max-w-40 truncate text-sm text-muted-foreground sm:inline">
-        {user.name ?? user.email ?? 'Account'}
-      </span>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={loggingOut}
-        onClick={() => void logout()}
-        aria-label="Log out"
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Account menu"
+        className="flex items-center gap-2 rounded-full p-0.5 transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:pr-2.5"
       >
-        <LogOut />
-        {loggingOut ? 'Signing out…' : 'Log out'}
-      </Button>
-    </div>
+        <UserAvatar user={user} />
+        <span className="hidden max-w-40 truncate text-sm font-medium sm:inline">{name}</span>
+        <ChevronDown className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-2rem)]">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="px-2 py-1.5">
+            <span className="block truncate text-sm font-medium text-foreground">{name}</span>
+            {user.name && user.email && (
+              <span className="block truncate font-normal">{user.email}</span>
+            )}
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="px-2 py-1.5" render={<Link href="/settings" />}>
+          <Settings />
+          Settings
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="px-2 py-1.5"
+          variant="destructive"
+          disabled={loggingOut}
+          onClick={() => void logout()}
+        >
+          <LogOut />
+          Log out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

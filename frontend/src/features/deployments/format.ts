@@ -1,12 +1,5 @@
 export const RUNNING_STATUSES = ['PENDING', 'BUILDING'];
 
-export function statusVariant(status: string) {
-  if (status === 'SUCCESS') return 'default' as const;
-  if (status === 'FAILED') return 'destructive' as const;
-  if (status === 'BUILDING' || status === 'RUNNING') return 'secondary' as const;
-  return 'outline' as const;
-}
-
 /** "1m 05s" from two times; the end defaults to now. */
 export function duration(start: string | null, end: string | null, now = Date.now()) {
   if (!start) return '—';

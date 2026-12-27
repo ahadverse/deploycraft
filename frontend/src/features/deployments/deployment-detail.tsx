@@ -1,16 +1,23 @@
 'use client';
 
 import { subscribeToEvents } from '@deploycraft/api-client';
-import { Badge, Card, CardContent, CardHeader, CardTitle, EmptyState, Skeleton } from '@deploycraft/ui';
+import { MALWARE_FOUND } from '@deploycraft/shared';
+import { Card, CardContent, CardHeader, CardTitle, EmptyState, Skeleton } from '@deploycraft/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
+import { Rocket } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Detail, Details } from '@/components/details';
+import { MalwareNotice } from '@/components/malware-notice';
+import { PageHeader } from '@/components/page-header';
+import { StatusBadge } from '@/components/status-badge';
+import { TabBar } from '@/components/tab-bar';
+import { dateTime, statusLabel } from '@/lib/format';
 import { getDeployment } from './api';
 import { BuildLog, type LogLine } from './build-log';
 import { DeploymentActions } from './deployment-actions';
 import { DeploymentStepper } from './deployment-stepper';
 import { RuntimeLogs } from './runtime-logs';
-import { duration, RUNNING_STATUSES, statusVariant } from './format';
+import { duration, RUNNING_STATUSES } from './format';
 
 function useNow(active: boolean) {
   const [now, setNow] = useState(() => Date.now());
@@ -67,14 +74,10 @@ function useDeploymentStream(id: number) {
   return log.id === id ? log.lines : [];
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <p className="text-xs uppercase text-muted-foreground">{label}</p>
-      <div className="font-medium break-words">{children}</div>
-    </div>
-  );
-}
+const LOG_TABS = [
+  { id: 'build', label: 'Build log' },
+  { id: 'runtime', label: 'Runtime logs' },
+] as const;
 
 /** T29: one deployment with its steps, live build log and actions. */
 export function DeploymentDetail({ id }: { id: number }) {
@@ -89,70 +92,79 @@ export function DeploymentDetail({ id }: { id: number }) {
   const lines = useDeploymentStream(id);
   const [logTab, setLogTab] = useState<'build' | 'runtime'>('build');
 
-  if (!valid) return <EmptyState title="Deployment not found" description="The link is not valid." />;
+  if (!valid) return <EmptyState tone="error" title="Deployment not found" description="The link is not valid." />;
   if (deployment.isPending) return <Skeleton className="h-96 w-full" />;
   if (deployment.isError) {
-    return <EmptyState title="Could not load the deployment" description={deployment.error.message} />;
+    return <EmptyState tone="error" title="Could not load the deployment" description={deployment.error.message} />;
   }
 
   const d = deployment.data;
   const live = d.environment.currentDeploymentId === d.id;
+  // The first line of the reason names the files.
+  const malware = d.errorMessage?.startsWith(MALWARE_FOUND)
+    ? d.errorMessage.split('\n')[0]!.slice(MALWARE_FOUND.length + 2).split(', ')
+    : null;
 
   return (
     <div className="space-y-6">
-      <Link href="/deployments" className="text-sm text-muted-foreground">
-        ← Deployments
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="min-w-0 text-2xl font-semibold break-words">{d.commitMessage ?? 'No commit message'}</h1>
-            <Badge variant={statusVariant(d.status)}>{d.status}</Badge>
-            {live && <Badge variant="outline">Live</Badge>}
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {d.projectName} · {d.environment.name} · #{d.id}
-          </p>
-        </div>
-        <DeploymentActions deployment={d} />
-      </div>
+      <PageHeader
+        icon={Rocket}
+        back={{ href: '/deployments', label: 'Deployments' }}
+        title={d.commitMessage ?? 'No commit message'}
+        badge={
+          <>
+            <StatusBadge status={d.status} />
+            {live && <StatusBadge status="ACTIVE">Live</StatusBadge>}
+          </>
+        }
+        description={`${d.projectName} · ${d.environment.name} · #${d.id}`}
+        actions={<DeploymentActions deployment={d} />}
+      />
 
       <Card>
-        <CardContent className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Commit">
+        <CardContent>
+          <Details>
+          <Detail label="Commit">
             <span className="font-mono">{d.commitSha.slice(0, 7)}</span>
-          </Field>
-          <Field label="Author">{d.commitAuthor ?? '—'}</Field>
-          <Field label="Branch">
+          </Detail>
+          <Detail label="Author">{d.commitAuthor ?? '—'}</Detail>
+          <Detail label="Branch">
             {d.branch}
             {d.prNumber ? ` (PR #${d.prNumber})` : ''}
-          </Field>
-          <Field label="Trigger">{d.trigger}</Field>
-          <Field label="Started">{d.startedAt ? new Date(d.startedAt).toLocaleString() : '—'}</Field>
-          <Field label="Duration">{duration(d.startedAt, d.finishedAt, now)}</Field>
-          <Field label="Live URL">
+          </Detail>
+          <Detail label="Trigger">{statusLabel(d.trigger)}</Detail>
+          <Detail label="Started">{dateTime(d.startedAt)}</Detail>
+          <Detail label="Duration">{duration(d.startedAt, d.finishedAt, now)}</Detail>
+          <Detail label="Live URL">
             {d.url ? (
-              <a className="underline" href={d.url} target="_blank" rel="noreferrer">
+              <a className="text-brand hover:underline" href={d.url} target="_blank" rel="noreferrer">
                 {d.url}
               </a>
             ) : (
               '—'
             )}
-          </Field>
-          {d.rollbackReason && <Field label="Rollback reason">{d.rollbackReason}</Field>}
+          </Detail>
+          {d.rollbackReason && <Detail label="Rollback reason">{d.rollbackReason}</Detail>}
+          </Details>
         </CardContent>
       </Card>
 
-      {d.status === 'FAILED' && d.errorMessage && (
-        <Card className="border-destructive">
-          <CardHeader>
-            <CardTitle className="text-destructive">Deployment failed</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <pre className="whitespace-pre-wrap break-all font-mono text-xs">{d.errorMessage}</pre>
-          </CardContent>
-        </Card>
+      {malware ? (
+        <MalwareNotice files={malware} />
+      ) : (
+        d.status === 'FAILED' &&
+        d.errorMessage && (
+          <Card className="ring-destructive/40">
+            <CardHeader>
+              <CardTitle className="text-destructive">Deployment failed</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <pre className="rounded-lg bg-destructive/5 p-3 font-mono text-xs break-all whitespace-pre-wrap">
+                {d.errorMessage}
+              </pre>
+            </CardContent>
+          </Card>
+        )
       )}
 
       <Card>
@@ -165,31 +177,11 @@ export function DeploymentDetail({ id }: { id: number }) {
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardHeader>
           <CardTitle>Logs</CardTitle>
-          <div role="tablist" aria-label="Logs" className="flex gap-1 rounded-md border p-1">
-            {(
-              [
-                ['build', 'Build log'],
-                ['runtime', 'Runtime logs'],
-              ] as const
-            ).map(([tab, label]) => (
-              <button
-                key={tab}
-                type="button"
-                role="tab"
-                aria-selected={logTab === tab}
-                onClick={() => setLogTab(tab)}
-                className={`rounded px-3 py-1 text-sm transition-colors ${
-                  logTab === tab ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <TabBar label="Logs" tabs={LOG_TABS} value={logTab} onChange={setLogTab} />
           {logTab === 'build' ? (
             <BuildLog lines={lines} waiting={d.status === 'PENDING'} />
           ) : (

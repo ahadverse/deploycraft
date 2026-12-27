@@ -22,10 +22,10 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className={cn('scroll-mt-14 border-t py-16 sm:py-24', muted && 'bg-muted/40')}>
+    <section id={id} className={cn('scroll-mt-16 border-t py-16 sm:py-24', muted && 'bg-muted/40')}>
       <Container>
         <div className="max-w-2xl space-y-3">
-          <p className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
+          <p className="text-sm font-semibold text-brand">
             {eyebrow}
           </p>
           <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
@@ -42,7 +42,7 @@ export function FeatureGrid({ items, className }: { items: Feature[]; className?
     <ul className={cn('grid gap-6 sm:grid-cols-2', className)}>
       {items.map((item) => (
         <li key={item.title} className="flex gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-background">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
             <item.icon className="size-4" aria-hidden />
           </div>
           <div className="space-y-1">

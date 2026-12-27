@@ -28,9 +28,9 @@ const LABELS: Record<(typeof STEPS)[number], string> = {
 };
 
 function StepIcon({ status }: { status: string }) {
-  if (status === 'SUCCESS') return <Check className="size-4 text-emerald-600" />;
+  if (status === 'SUCCESS') return <Check className="size-4 text-emerald-600 dark:text-emerald-400" />;
   if (status === 'FAILED') return <X className="size-4 text-destructive" />;
-  if (status === 'RUNNING') return <Loader2 className="size-4 animate-spin text-primary" />;
+  if (status === 'RUNNING') return <Loader2 className="size-4 animate-spin text-brand" />;
   if (status === 'SKIPPED') return <MinusCircle className="size-4 text-muted-foreground" />;
   return <Circle className="size-4 text-muted-foreground" />;
 }
@@ -47,9 +47,9 @@ export function DeploymentStepper({ steps, now }: { steps: DeploymentStep[]; now
           <li
             key={name}
             className={cn(
-              'flex items-center gap-3 rounded-lg border p-3 text-sm',
-              status === 'RUNNING' && 'border-primary bg-primary/5',
-              status === 'FAILED' && 'border-destructive bg-destructive/5',
+              'flex items-center gap-3 rounded-lg border bg-muted/30 p-3 text-sm',
+              status === 'RUNNING' && 'border-brand/50 bg-brand/5',
+              status === 'FAILED' && 'border-destructive/50 bg-destructive/5',
             )}
           >
             <StepIcon status={status} />

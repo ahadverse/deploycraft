@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, apiFetchPage } from '@deploycraft/api-client';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@deploycraft/ui';
+import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Select, Skeleton } from '@deploycraft/ui';
+import { GitBranch, Tags } from 'lucide-react';
+import { Detail, Details } from '@/components/details';
+import { PageHeader } from '@/components/page-header';
+import { StatusBadge } from '@/components/status-badge';
+import { dateTime, statusLabel } from '@/lib/format';
 import type { DeploymentItem, ReleaseDetail } from './api';
 import { ReleaseFormDialog } from './release-form-dialog';
 import { ReleaseChecklist } from './release-checklist';
@@ -50,7 +55,9 @@ function DetailContent() {
     });
 
     if (release.isPending) return <Skeleton className="h-40 w-full" />;
-    if (release.isError) return <p>{release.error.message}</p>;
+    if (release.isError) {
+        return <EmptyState tone="error" title="Could not load the release" description={release.error.message} />;
+    }
 
     const r = release.data;
     const available = (options.data?.data ?? []).filter(
@@ -60,40 +67,42 @@ function DetailContent() {
 
     return (
         <div className="mx-auto w-full max-w-5xl space-y-6">
-            <Link href={`/releases?project=${r.projectId}`} className="text-muted-foreground text-sm">
-                ← Releases
-            </Link>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                    <h1 className="font-mono text-2xl font-semibold">{r.version}</h1>
-                    <Badge>{r.status}</Badge>
-                </div>
-                <div className="flex gap-2">
-                    <Button size="sm" variant="outline" render={<Link href={`/releases/${r.id}/trace`} />}>
-                        Trace
-                    </Button>
-                    <ReleaseFormDialog projectId={r.projectId} release={r} />
-                    {r.status !== 'RELEASED' && (
-                        <Button size="sm" disabled={publish.isPending}
-                            onClick={() => window.confirm('Publish this release?') && publish.mutate()}>
-                            Publish
+            <PageHeader
+                icon={Tags}
+                back={{ href: `/releases?project=${r.projectId}`, label: 'Releases' }}
+                title={<span className="font-mono">{r.version}</span>}
+                badge={<StatusBadge status={r.status} />}
+                description={r.title}
+                actions={
+                    <>
+                        <Button size="sm" variant="outline" render={<Link href={`/releases/${r.id}/trace`} />}>
+                            <GitBranch />
+                            Trace
                         </Button>
-                    )}
-                </div>
-            </div>
+                        <ReleaseFormDialog projectId={r.projectId} release={r} />
+                        {r.status !== 'RELEASED' && (
+                            <Button size="sm" disabled={publish.isPending}
+                                onClick={() => window.confirm('Publish this release?') && publish.mutate()}>
+                                Publish
+                            </Button>
+                        )}
+                    </>
+                }
+            />
 
             {error && <p className="text-destructive text-sm">{error.message}</p>}
 
             <Card>
                 <CardHeader><CardTitle>Details</CardTitle></CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                    <p>Title: {r.title ?? '-'}</p>
-                    <p>Tag: {r.tag ?? '-'}</p>
-                    <p>Notes: {r.notes ?? '-'}</p>
-                    <p>Changelog: {r.changelog ?? '-'}</p>
-                    <p>Published: {r.publishedAt ? new Date(r.publishedAt).toLocaleString() : '-'}</p>
-                    <p>Created: {new Date(r.createdAt).toLocaleString()}</p>
+                <CardContent className="space-y-5">
+                    <Details className="lg:grid-cols-3">
+                        <Detail label="Tag">{r.tag ?? '—'}</Detail>
+                        <Detail label="Published">{dateTime(r.publishedAt)}</Detail>
+                        <Detail label="Created">{dateTime(r.createdAt)}</Detail>
+                        <Detail label="Notes" className="sm:col-span-2 lg:col-span-3">
+                            <span className="font-normal whitespace-pre-wrap">{r.notes ?? '—'}</span>
+                        </Detail>
+                    </Details>
                 </CardContent>
             </Card>
 
@@ -101,28 +110,30 @@ function DetailContent() {
                 <CardHeader><CardTitle>Linked deployments</CardTitle></CardHeader>
                 <CardContent className="space-y-3 text-sm">
                     <div className="flex gap-2">
-                        <select aria-label="Deployment" value={selected}
+                        <Select aria-label="Deployment" value={selected}
                             onChange={(e) => setSelected(e.target.value)}
-                            className="bg-background min-w-0 flex-1 rounded-md border p-2">
+                            className="flex-1">
                             <option value="">Select a deployment</option>
                             {available.map((o) => (
                                 <option key={o.id} value={o.id}>
-                                    #{o.id} · {o.commitSha.slice(0, 7)} · {o.status}
+                                    #{o.id} · {o.commitSha.slice(0, 7)} · {statusLabel(o.status)}
                                 </option>
                             ))}
-                        </select>
-                        <Button size="sm" disabled={!selected || link.isPending}
+                        </Select>
+                        <Button disabled={!selected || link.isPending}
                             onClick={() => link.mutate(Number(selected))}>
                             Link
                         </Button>
                     </div>
 
-                    {r.deployments.length === 0 && <p>No deployments linked.</p>}
+                    {r.deployments.length === 0 && <p className="text-muted-foreground">No deployments linked.</p>}
                     {r.deployments.map((d) => (
-                        <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 border-b pb-2">
-                            <span className="font-mono">{d.commitSha.slice(0, 7)}</span>
-                            <span>{d.environment.name}</span>
-                            <Badge variant="secondary">{d.status}</Badge>
+                        <div key={d.id} className="flex flex-wrap items-center gap-3 border-t pt-3">
+                            <Link href={`/deployments/${d.id}`} className="font-mono text-brand hover:underline">
+                                {d.commitSha.slice(0, 7)}
+                            </Link>
+                            <span className="flex-1">{d.environment.name}</span>
+                            <StatusBadge status={d.status} />
                             <Button size="sm" variant="outline" disabled={unlink.isPending}
                                 onClick={() => unlink.mutate(d.id)}>
                                 Unlink

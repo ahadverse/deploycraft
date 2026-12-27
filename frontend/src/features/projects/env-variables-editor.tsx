@@ -9,9 +9,11 @@ import {
   CardContent,
   Input,
   Label,
+  Select,
   Skeleton,
   Textarea,
 } from '@deploycraft/ui';
+import { statusLabel } from '@/lib/format';
 import {
   listEnvironmentVariables,
   listProjectEnvironments,
@@ -19,6 +21,7 @@ import {
   type EnvVarRow,
   type SaveEnvVarInput,
 } from './api';
+import { KEY_RE, parseDotEnv } from './dotenv';
 
 interface Row {
   rowId: string;
@@ -28,30 +31,8 @@ interface Row {
   hadStoredSecret: boolean;
 }
 
-const KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
 function newRowId() {
   return Math.random().toString(36).slice(2);
-}
-
-function parseDotEnv(text: string): Array<{ key: string; value: string }> {
-  const out: Array<{ key: string; value: string }> = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line || line.startsWith('#')) continue;
-    const eq = line.indexOf('=');
-    if (eq <= 0) continue;
-    const key = line.slice(0, eq).trim();
-    let value = line.slice(eq + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    out.push({ key, value });
-  }
-  return out;
 }
 
 function rowsFromServer(vars: EnvVarRow[]): Row[] {
@@ -186,12 +167,12 @@ function EnvVarsForm({ envId, initialVariables, currentEnv }: EnvVarsFormProps) 
   return (
     <div className="space-y-6">
       <Card>
-        <CardContent className="space-y-4 p-6">
+        <CardContent className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-1">
               <p className="text-sm font-medium">Variables for {currentEnv.name}</p>
               <p className="text-xs text-muted-foreground">
-                Branch: {currentEnv.branch} · Status: {currentEnv.status}
+                Branch: {currentEnv.branch} · {statusLabel(currentEnv.status)}
               </p>
             </div>
             <div className="flex gap-2">
@@ -270,12 +251,12 @@ function EnvVarsForm({ envId, initialVariables, currentEnv }: EnvVarsFormProps) 
           )}
 
           {errorMsg && <p className="text-sm text-destructive">{errorMsg}</p>}
-          {saveOk && <p className="text-sm text-green-600">{saveOk}</p>}
+          {saveOk && <p className="text-sm text-emerald-600 dark:text-emerald-400">{saveOk}</p>}
         </CardContent>
       </Card>
 
       <Card>
-        <CardContent className="space-y-3 p-6">
+        <CardContent className="space-y-3">
           <h2 className="text-lg font-semibold">Paste .env</h2>
           <p className="text-xs text-muted-foreground">
             KEY=VALUE lines; empty lines and # comments are skipped; surrounding quotes are removed.
@@ -350,7 +331,7 @@ export function EnvVariablesEditor({ projectId }: { projectId: number }) {
   if (envsQuery.isError) {
     return (
       <Card>
-        <CardContent className="space-y-3 p-6">
+        <CardContent className="space-y-3">
           <p className="text-destructive">
             Could not load environments:{' '}
             {envsQuery.error instanceof Error ? envsQuery.error.message : 'Unknown error'}
@@ -364,7 +345,7 @@ export function EnvVariablesEditor({ projectId }: { projectId: number }) {
   if (envs.length === 0) {
     return (
       <Card>
-        <CardContent className="p-6 text-sm text-muted-foreground">
+        <CardContent className="text-sm text-muted-foreground">
           No environments found for this project.
         </CardContent>
       </Card>
@@ -374,22 +355,22 @@ export function EnvVariablesEditor({ projectId }: { projectId: number }) {
   return (
     <div className="space-y-6">
       <Card>
-        <CardContent className="space-y-2 p-6">
+        <CardContent className="space-y-2">
           <Label htmlFor="env-select">Environment</Label>
-          <select
+          <Select
             id="env-select"
             value={effectiveEnvId ?? ''}
             onChange={(e) => {
               setSelectedEnvId(Number(e.target.value));
             }}
-            className="h-10 w-full max-w-sm rounded-md border border-input bg-background px-3 text-sm"
+            className="w-full max-w-sm"
           >
             {envs.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name} ({e.branch})
               </option>
             ))}
-          </select>
+          </Select>
         </CardContent>
       </Card>
 
@@ -397,7 +378,7 @@ export function EnvVariablesEditor({ projectId }: { projectId: number }) {
 
       {varsQuery.isError && (
         <Card>
-          <CardContent className="space-y-2 p-6 text-sm">
+          <CardContent className="space-y-2 text-sm">
             <p className="text-destructive">
               Could not load variables:{' '}
               {varsQuery.error instanceof Error ? varsQuery.error.message : 'Unknown error'}

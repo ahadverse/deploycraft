@@ -1,6 +1,6 @@
 import { Button } from '@deploycraft/ui';
-import { Rocket } from 'lucide-react';
 import Link from 'next/link';
+import { Brand } from '@/components/brand';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { navLinks } from './content';
 import { Container } from './parts';
@@ -20,20 +20,9 @@ import {
   Releases,
 } from './sections';
 
-function Brand() {
-  return (
-    <span className="flex items-center gap-2 font-semibold">
-      <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <Rocket className="size-4" aria-hidden />
-      </span>
-      DeployCraft
-    </span>
-  );
-}
-
 function NavLinks() {
   return navLinks.map((link) => (
-    <a key={link.href} href={link.href} className="text-muted-foreground hover:text-foreground">
+    <a key={link.href} href={link.href} className="text-muted-foreground transition-colors hover:text-foreground">
       {link.label}
     </a>
   ));
@@ -44,7 +33,7 @@ export function LandingPage() {
   return (
     <>
       <header className="sticky top-0 z-10 border-b bg-background/90 backdrop-blur">
-        <Container className="flex h-14 items-center justify-between gap-4">
+        <Container className="flex h-16 items-center justify-between gap-4">
           <Brand />
           <nav className="hidden items-center gap-6 text-sm md:flex">
             <NavLinks />
@@ -79,7 +68,7 @@ export function LandingPage() {
           <Brand />
           <nav className="flex flex-wrap items-center gap-6">
             <NavLinks />
-            <Link href="/login" className="text-muted-foreground hover:text-foreground">
+            <Link href="/login" className="text-muted-foreground transition-colors hover:text-foreground">
               Sign in
             </Link>
           </nav>

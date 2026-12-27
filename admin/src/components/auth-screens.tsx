@@ -9,6 +9,7 @@ import {
   CardTitle,
   Input,
   Label,
+  LogoMark,
 } from '@deploycraft/ui';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useSignIn } from '@/app/session';
@@ -16,18 +17,7 @@ import { useSignIn } from '@/app/session';
 function BrandMark() {
   return (
     <div className="flex items-center justify-center gap-2.5">
-      <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-        <svg
-          viewBox="0 0 24 24"
-          className="size-5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-        >
-          <path d="M12 3 3 7.5l9 4.5 9-4.5L12 3Z" strokeLinejoin="round" />
-          <path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5" strokeLinejoin="round" />
-        </svg>
-      </span>
+      <LogoMark className="size-9" />
       <span className="text-lg font-semibold tracking-tight">DeployCraft</span>
       <Badge variant="secondary">Admin</Badge>
     </div>
@@ -37,10 +27,14 @@ function BrandMark() {
 /** Centered card layout shared by the sign-in, loading and error screens. */
 function AuthLayout({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-muted/40 px-4 py-12">
+    <main className="relative isolate flex min-h-screen flex-col items-center justify-center gap-8 overflow-hidden bg-muted/40 px-4 py-12">
+      <div
+        aria-hidden
+        className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] mask-[radial-gradient(ellipse_at_center,black,transparent_70%)] bg-size-[3rem_3rem]"
+      />
       <BrandMark />
-      <div className="w-full max-w-sm">{children}</div>
-      {footer && <p className="max-w-sm text-center text-xs text-muted-foreground">{footer}</p>}
+      <div className="w-full max-w-md *:shadow-lg">{children}</div>
+      {footer && <p className="max-w-md text-center text-xs text-muted-foreground">{footer}</p>}
     </main>
   );
 }

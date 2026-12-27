@@ -5,8 +5,13 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
-    Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton,
+    Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, Select, Skeleton,
 } from '@deploycraft/ui';
+import { ArrowRight, Tags } from 'lucide-react';
+import { PageHeader } from '@/components/page-header';
+import { Pager } from '@/components/pager';
+import { StatusBadge } from '@/components/status-badge';
+import { dateOnly } from '@/lib/format';
 import { listProjects, listReleases } from './api';
 import { ReleaseFormDialog } from './release-form-dialog';
 
@@ -23,66 +28,70 @@ function ReleasesContent() {
     });
 
     if (projects.isPending) return <Skeleton className="h-40 w-full" />;
-    if (projects.isError) return <p>{projects.error.message}</p>;
-    if (projects.data.data.length === 0) return <p>No projects yet.</p>;
+    if (projects.isError) {
+        return <EmptyState tone="error" title="Could not load projects" description={projects.error.message} />;
+    }
+    if (projects.data.data.length === 0) {
+        return <EmptyState title="No projects yet" description="Create a project first, then its releases show here." />;
+    }
 
     const projectName = projects.data.data.find((p) => p.id === projectId)?.name;
 
     return (
-        <div className="mx-auto w-full max-w-7xl space-y-6">
-            <div>
-                <h1 className="text-2xl font-semibold">Releases</h1>
-                <p className="text-muted-foreground text-sm">Versioned releases across your projects.</p>
-            </div>
+        <div className="space-y-6">
+            <PageHeader
+                icon={Tags}
+                title="Releases"
+                description="Versioned releases, with the deployments that belong to them."
+                actions={projectId > 0 && <ReleaseFormDialog key={projectId} projectId={projectId} />}
+            />
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <select
-                    aria-label="Project"
-                    className="bg-background rounded-md border p-2 text-sm"
-                    value={projectId || ''}
-                    onChange={(e) => {
-                        setPage(1);
-                        router.replace(`/releases?project=${e.target.value}`);
-                    }}
-                >
-                    <option value="" disabled>Select a project</option>
-                    {projects.data.data.map((p) => (
-                        <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                </select>
-                {projectId > 0 && <ReleaseFormDialog key={projectId} projectId={projectId} />}
-            </div>
+            <Select
+                aria-label="Project"
+                value={projectId || ''}
+                onChange={(e) => {
+                    setPage(1);
+                    router.replace(`/releases?project=${e.target.value}`);
+                }}
+            >
+                <option value="" disabled>Select a project</option>
+                {projects.data.data.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+            </Select>
 
             {projectId === 0 ? (
-                <p>Select a project to see its releases.</p>
+                <EmptyState title="Select a project" description="Its releases show here." />
             ) : releases.isPending ? (
                 <Skeleton className="h-40 w-full" />
             ) : releases.isError ? (
-                <p>{releases.error.message}</p>
+                <EmptyState tone="error" title="Could not load releases" description={releases.error.message} />
             ) : releases.data.data.length === 0 ? (
-                <p>No releases yet.</p>
+                <EmptyState title="No releases yet" description="Create the first one to group deployments under a version." />
             ) : (
                 <>
                     <div className="grid gap-4 lg:grid-cols-2">
                         {releases.data.data.map((r) => (
-                            <Card key={r.id} className="hover:bg-muted/40">
+                            <Card key={r.id} className="pb-0 transition-shadow hover:shadow-md">
                                 <Link href={`/releases/${r.id}`} className="block">
-                                    <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
-                                        <div className="space-y-1">
+                                    <CardHeader className="flex items-start justify-between gap-4">
+                                        <div className="min-w-0 space-y-1">
                                             <CardTitle className="font-mono">{r.version}</CardTitle>
-                                            <CardDescription>
+                                            <CardDescription className="break-words">
                                                 {r.title ?? projectName} ·{' '}
-                                                {r.publishedAt
-                                                    ? new Date(r.publishedAt).toLocaleDateString()
-                                                    : 'Not published'}
+                                                {r.publishedAt ? dateOnly(r.publishedAt) : 'Not published'}
                                             </CardDescription>
                                         </div>
-                                        <Badge>{r.status}</Badge>
+                                        <StatusBadge status={r.status} />
                                     </CardHeader>
                                 </Link>
-                                <CardContent className="flex items-center justify-between border-t pt-4 text-sm">
-                                    <Link href={`/releases/${r.id}`} className="text-muted-foreground flex-1">
-                                        {r._count.deployments} linked deployments · View details →
+                                <CardContent className="flex items-center justify-between gap-3 border-t bg-muted/40 py-3">
+                                    <Link
+                                        href={`/releases/${r.id}`}
+                                        className="flex flex-1 items-center gap-1.5 text-muted-foreground hover:text-foreground"
+                                    >
+                                        {r._count.deployments} linked deployment{r._count.deployments === 1 ? '' : 's'}
+                                        <ArrowRight className="size-4" aria-hidden />
                                     </Link>
                                     <ReleaseFormDialog projectId={projectId} release={r} />
                                 </CardContent>
@@ -90,16 +99,7 @@ function ReleasesContent() {
                         ))}
                     </div>
 
-                    <div className="flex gap-2">
-                        <Button size="sm" variant="outline" disabled={page === 1}
-                            onClick={() => setPage(page - 1)}>
-                            Previous
-                        </Button>
-                        <Button size="sm" variant="outline" disabled={releases.data.data.length < 20}
-                            onClick={() => setPage(page + 1)}>
-                            Next
-                        </Button>
-                    </div>
+                    <Pager page={page} hasNext={releases.data.data.length === 20} onPage={setPage} />
                 </>
             )}
         </div>

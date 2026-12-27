@@ -1,6 +1,8 @@
 'use client';
 
-import { Skeleton } from '@deploycraft/ui';
+import { EmptyState, Skeleton } from '@deploycraft/ui';
+import { BarChart3 } from 'lucide-react';
+import { PageHeader } from '@/components/page-header';
 import { AnalyticsFilters } from './analytics-filters';
 import { MetricCards } from './metric-cards';
 import { UsageCharts } from './usage-charts';
@@ -10,11 +12,12 @@ export function AnalyticsPageContent() {
   const analytics = useAnalytics();
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Analytics</h1>
-        <p className="text-sm text-muted-foreground">DORA metrics and usage for your project.</p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        icon={BarChart3}
+        title="Analytics"
+        description="How often you deploy, how fast, and how often it breaks."
+      />
 
       <AnalyticsFilters
         projects={analytics.projects}
@@ -29,10 +32,10 @@ export function AnalyticsPageContent() {
 
       {analytics.projectsQuery.isLoading ? <Skeleton className="h-32 w-full" /> : null}
       {analytics.projectsQuery.isError ? (
-        <p className="text-sm text-destructive">Could not load projects.</p>
+        <EmptyState tone="error" title="Could not load projects" />
       ) : null}
       {!analytics.projectsQuery.isLoading && analytics.projects.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No projects yet.</p>
+        <EmptyState title="No projects yet" description="Create a project first." />
       ) : null}
       {analytics.projectId > 0 &&
       !analytics.environmentsQuery.isLoading &&

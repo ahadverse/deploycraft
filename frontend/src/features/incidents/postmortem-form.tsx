@@ -4,6 +4,7 @@ import { apiFetch } from '@deploycraft/api-client';
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Label, Skeleton, Textarea } from '@deploycraft/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { dateTime } from '@/lib/format';
 
 type Postmortem = {
   id: number;
@@ -63,13 +64,13 @@ function PostmortemEditor({ incidentId, saved }: { incidentId: number; saved: Po
       <div className="space-y-4">
         {FIELDS.map((f) => (
           <div key={f.key}>
-            <p className="text-xs uppercase text-muted-foreground">{f.label}</p>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">{f.label}</p>
             <p className="whitespace-pre-wrap text-sm">{saved[f.key] ?? '—'}</p>
           </div>
         ))}
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
-            Written by {saved.createdBy.name} · Last saved {new Date(saved.updatedAt).toLocaleString()}
+            Written by {saved.createdBy.name} · Last saved {dateTime(saved.updatedAt)}
           </p>
           <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
             Edit

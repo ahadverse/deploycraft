@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Input, Label } from '@deploycraft/ui';
+import { Button, Card, CardContent, Input, Label } from '@deploycraft/ui';
 import type { CronJobItem } from './api';
 
 type CronFormProps = {
@@ -26,8 +26,9 @@ export function CronForm({ editing, isSaving, onCreate, onUpdate, onCancelEdit }
   };
 
   return (
-    <div className="flex flex-wrap items-end gap-3 rounded-md border p-4">
-      <div className="space-y-1">
+    <Card>
+      <CardContent className="flex flex-wrap items-end gap-3">
+      <div className="min-w-0 space-y-1.5">
         <Label htmlFor="cron-schedule">Schedule</Label>
         <Input
           id="cron-schedule"
@@ -37,7 +38,7 @@ export function CronForm({ editing, isSaving, onCreate, onUpdate, onCancelEdit }
           className="w-44"
         />
       </div>
-      <div className="space-y-1">
+      <div className="min-w-0 space-y-1.5">
         <Label htmlFor="cron-target">Target URL</Label>
         <Input
           id="cron-target"
@@ -51,10 +52,11 @@ export function CronForm({ editing, isSaving, onCreate, onUpdate, onCancelEdit }
       <Button onClick={submit} disabled={isSaving || !schedule || (!editing && !target)}>
         {editing ? 'Save schedule' : 'Add cron job'}
       </Button>
-      {editing ? <Button onClick={onCancelEdit}>Cancel</Button> : null}
+      {editing ? <Button variant="outline" onClick={onCancelEdit}>Cancel</Button> : null}
       <p className="w-full text-xs text-muted-foreground">
         Five fields: minute hour day month weekday. Example: 0 9 * * MON runs Mondays at 9:00.
       </p>
-    </div>
+      </CardContent>
+    </Card>
   );
 }

@@ -1,8 +1,9 @@
 'use client';
 
-import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@deploycraft/ui';
+import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@deploycraft/ui';
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
+import { StatusBadge } from '@/components/status-badge';
 import type { DnsRecord } from './api';
 
 function CopyButton({ value }: { value: string }) {
@@ -35,7 +36,7 @@ export function DnsRecords({ records }: { records: DnsRecord[] }) {
   const checked = records.some((r) => r.state);
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="overflow-hidden rounded-xl border">
         <Table>
           <TableHeader>
             <TableRow>
@@ -58,9 +59,9 @@ export function DnsRecords({ records }: { records: DnsRecord[] }) {
                 {checked && (
                   <TableCell>
                     {r.state && (
-                      <Badge variant={r.state === 'ok' ? 'default' : r.state === 'wrong' ? 'destructive' : 'outline'}>
+                      <StatusBadge status={r.state === 'ok' ? 'SUCCESS' : r.state === 'wrong' ? 'FAILED' : 'PENDING'}>
                         {STATE_TEXT[r.state]}
-                      </Badge>
+                      </StatusBadge>
                     )}
                     {r.state === 'wrong' && r.found?.length ? (
                       <p className="mt-1 text-xs text-muted-foreground">Found: {r.found.join(', ')}</p>

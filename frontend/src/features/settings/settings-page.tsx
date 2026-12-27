@@ -3,9 +3,6 @@
 import { apiFetch } from '@deploycraft/api-client';
 import { authUserSchema, type AuthUser } from '@deploycraft/shared';
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
   Badge,
   Button,
   Card,
@@ -17,24 +14,20 @@ import {
   Skeleton,
 } from '@deploycraft/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link2, LogOut } from 'lucide-react';
+import { Link2, LogOut, Settings } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { toast } from 'sonner';
+import { PageHeader } from '@/components/page-header';
+import { StatusBadge } from '@/components/status-badge';
+import { UserAvatar } from '@/components/user-avatar';
+import { dateOnly } from '@/lib/format';
 
 async function getMe(): Promise<AuthUser> {
   const parsed = authUserSchema.safeParse(await apiFetch<unknown>('/me'));
   if (!parsed.success) throw new Error('The server returned an invalid user profile');
   return parsed.data;
 }
-
-const initials = (user: AuthUser) =>
-  (user.name ?? user.email ?? '?')
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -46,7 +39,11 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 function Connected({ on }: { on: boolean }) {
-  return on ? <Badge>Connected</Badge> : <Badge variant="outline">Not connected</Badge>;
+  return on ? (
+    <StatusBadge status="ACTIVE">Connected</StatusBadge>
+  ) : (
+    <StatusBadge status="IDLE">Not connected</StatusBadge>
+  );
 }
 
 /** What came back from "Connect GitHub" (?github=connected or ?github_error=...). */
@@ -88,10 +85,11 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground">Your profile and connected accounts.</p>
-      </div>
+      <PageHeader
+        icon={Settings}
+        title="Settings"
+        description="Your profile and connected accounts."
+      />
 
       <Suspense>
         <GithubNotice />
@@ -104,6 +102,7 @@ export function SettingsPage() {
         </div>
       ) : me.isError ? (
         <EmptyState
+          tone="error"
           title="Could not load your profile"
           description={me.error.message}
           action={<Button onClick={() => void me.refetch()}>Try again</Button>}
@@ -117,10 +116,7 @@ export function SettingsPage() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
               <div className="flex items-center gap-3">
-                <Avatar className="size-12">
-                  {me.data.avatar ? <AvatarImage src={me.data.avatar} alt="" /> : null}
-                  <AvatarFallback>{initials(me.data)}</AvatarFallback>
-                </Avatar>
+                <UserAvatar user={me.data} className="size-12" />
                 <div className="min-w-0">
                   <p className="truncate font-medium">{me.data.name ?? 'No name'}</p>
                   <p className="truncate text-muted-foreground">{me.data.email ?? 'No email'}</p>
@@ -131,7 +127,7 @@ export function SettingsPage() {
               </Row>
               <Row label="Projects allowed">{me.data.plan.maxProjects}</Row>
               <Row label="Build minutes">{me.data.plan.buildMinutes} / month</Row>
-              <Row label="Member since">{new Date(me.data.createdAt).toLocaleDateString()}</Row>
+              <Row label="Member since">{dateOnly(me.data.createdAt)}</Row>
             </CardContent>
           </Card>
 

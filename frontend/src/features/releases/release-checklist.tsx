@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@deploycraft/api-client';
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Textarea } from '@deploycraft/ui';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Textarea } from '@deploycraft/ui';
 
 type Item = { id: number; title: string; checked: boolean; position: number };
 
@@ -55,21 +56,22 @@ export function ReleaseChecklist({ releaseId, changelog }: { releaseId: number; 
             {action.isError && <p className="text-destructive text-sm">{action.error.message}</p>}
             <Card>
                 <CardHeader>
-                    <CardTitle>
-                        Checklist: {items.filter((i) => i.checked).length} of {items.length} done
-                    </CardTitle>
+                    <CardTitle>Checklist</CardTitle>
+                    <CardDescription>
+                        {items.filter((i) => i.checked).length} of {items.length} done
+                    </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
                     <div className="flex gap-2">
-                        <Input aria-label="New item" maxLength={255} value={title}
+                        <Input aria-label="New item" placeholder="Add something to check before release" maxLength={255} value={title}
                             onChange={(e) => setTitle(e.target.value)} />
-                        <Button size="sm" disabled={action.isPending} onClick={add}>Add</Button>
+                        <Button disabled={action.isPending} onClick={add}>Add</Button>
                     </div>
                     {list.isPending && <p>Loading...</p>}
                     {list.isError && <p className="text-destructive">{list.error.message}</p>}
-                    {list.isSuccess && items.length === 0 && <p>No items yet.</p>}
+                    {list.isSuccess && items.length === 0 && <p className="text-muted-foreground">No items yet.</p>}
                     {items.map((item, index) => (
-                        <div key={item.id} className="flex flex-wrap items-center gap-2 border-b pb-2">
+                        <div key={item.id} className="flex flex-wrap items-center gap-2 border-t pt-3">
                             {/* The title keeps the first line on a phone; the buttons go under it. */}
                             <label className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
                                 <input type="checkbox" checked={item.checked}
@@ -81,9 +83,9 @@ export function ReleaseChecklist({ releaseId, changelog }: { releaseId: number; 
                                 <span className="min-w-0 break-words">{item.title}</span>
                             </label>
                             <Button size="icon-sm" variant="ghost" aria-label="Move up" disabled={action.isPending || index === 0}
-                                onClick={() => move(index, -1)}>↑</Button>
+                                onClick={() => move(index, -1)}><ArrowUp /></Button>
                             <Button size="icon-sm" variant="ghost" aria-label="Move down" disabled={action.isPending || index === items.length - 1}
-                                onClick={() => move(index, 1)}>↓</Button>
+                                onClick={() => move(index, 1)}><ArrowDown /></Button>
                             <Button size="sm" variant="outline" onClick={() => rename(item)}>Rename</Button>
                             <Button size="sm" variant="outline" disabled={action.isPending}
                                 onClick={() => action.mutate(() => send(`/checklist-items/${item.id}`, 'DELETE'))}>

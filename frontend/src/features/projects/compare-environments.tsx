@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Badge, Button, Card, CardContent, Label, Skeleton } from '@deploycraft/ui';
+import { Badge, Button, Card, CardContent, Label, Select, Skeleton } from '@deploycraft/ui';
 import { compareEnvironments, listProjectEnvironments } from './api';
 
 export function CompareEnvironments({ projectId }: { projectId: number }) {
@@ -41,7 +41,7 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
   if (envsQuery.isError) {
     return (
       <Card>
-        <CardContent className="space-y-3 p-6">
+        <CardContent className="space-y-3">
           <p className="text-destructive">
             Could not load environments:{' '}
             {envsQuery.error instanceof Error ? envsQuery.error.message : 'Unknown error'}
@@ -55,7 +55,7 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
   if (envs.length < 2) {
     return (
       <Card>
-        <CardContent className="p-6 text-sm text-muted-foreground">
+        <CardContent className="text-sm text-muted-foreground">
           At least two environments are needed to compare.
         </CardContent>
       </Card>
@@ -65,34 +65,34 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
   return (
     <div className="space-y-4">
       <Card>
-        <CardContent className="grid gap-4 p-6 md:grid-cols-2">
+        <CardContent className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="compare-a">Environment A</Label>
-            <select
+            <Select
               id="compare-a"
               value={a ?? ''}
               onChange={(e) => setAChoice(Number(e.target.value))}
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              className="w-full"
             >
               {envs.map((e) => (
                 <option key={e.id} value={e.id}>{e.name} ({e.branch})</option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="space-y-2">
             <Label htmlFor="compare-b">Environment B</Label>
-            <select
+            <Select
               id="compare-b"
               value={b ?? ''}
               onChange={(e) => setBChoice(Number(e.target.value))}
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              className="w-full"
             >
               {envs.map((e) => (
                 <option key={e.id} value={e.id} disabled={e.id === a}>
                   {e.name} ({e.branch})
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </CardContent>
       </Card>
@@ -101,7 +101,7 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
 
       {compareQuery.isError && (
         <Card>
-          <CardContent className="space-y-3 p-6">
+          <CardContent className="space-y-3">
             <p className="text-destructive">
               Could not compare:{' '}
               {compareQuery.error instanceof Error ? compareQuery.error.message : 'Unknown error'}
@@ -114,7 +114,7 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
       {compareQuery.data && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Card>
-            <CardContent className="space-y-2 p-4">
+            <CardContent className="space-y-2">
               <h3 className="font-semibold">Only in {envAName}</h3>
               {compareQuery.data.onlyInA.length === 0 ? (
                 <p className="text-sm text-muted-foreground">None</p>
@@ -129,7 +129,7 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="space-y-2 p-4">
+            <CardContent className="space-y-2">
               <h3 className="font-semibold">In both</h3>
               {compareQuery.data.inBoth.length === 0 ? (
                 <p className="text-sm text-muted-foreground">None</p>
@@ -147,7 +147,7 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="space-y-2 p-4">
+            <CardContent className="space-y-2">
               <h3 className="font-semibold">Only in {envBName}</h3>
               {compareQuery.data.onlyInB.length === 0 ? (
                 <p className="text-sm text-muted-foreground">None</p>

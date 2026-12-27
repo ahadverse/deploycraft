@@ -40,3 +40,7 @@ export const updateDomain = (id: number, body: { environmentId?: number; redirec
   apiFetch<DomainRow>(`/domains/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
 
 export const deleteDomain = (id: number) => apiFetch<void>(`/domains/${id}`, { method: 'DELETE' });
+
+/** Changes the first part of the project's own address. Refused when another project has it. */
+export const changeAddress = (projectId: number, slug: string) =>
+  apiFetch(`/projects/${projectId}`, { method: 'PATCH', body: JSON.stringify({ slug }) });

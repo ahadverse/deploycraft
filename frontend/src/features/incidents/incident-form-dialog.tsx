@@ -4,11 +4,10 @@ import { useState, type SyntheticEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@deploycraft/api-client';
 import {
-    Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Label, Textarea,
+    Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input, Label, Select, Textarea,
 } from '@deploycraft/ui';
+import { statusLabel } from '@/lib/format';
 import { listDeployments, listEnvironments, listReleases, severities } from './api';
-
-const box = 'bg-background w-full rounded-md border p-2 text-sm';
 
 function IncidentForm({ projectId, onDone }: { projectId: number; onDone: () => void }) {
     const queryClient = useQueryClient();
@@ -66,41 +65,41 @@ function IncidentForm({ projectId, onDone }: { projectId: number; onDone: () => 
             <Textarea id="description" maxLength={10000} value={description}
                 onChange={(e) => setDescription(e.target.value)} />
 
-            <select aria-label="Severity" className={box} value={severity}
+            <Select aria-label="Severity" className="w-full" value={severity}
                 onChange={(e) => setSeverity(e.target.value)}>
                 {severities.map((s) => <option key={s}>{s}</option>)}
-            </select>
+            </Select>
 
-            <select aria-label="Environment" required className={box} value={environmentId}
+            <Select aria-label="Environment" required className="w-full" value={environmentId}
                 onChange={(e) => {
                     setEnvironmentId(e.target.value);
                     setDeploymentId('');
                 }}>
                 <option value="">Select environment</option>
                 {environments.data?.map((env) => <option key={env.id} value={env.id}>{env.name}</option>)}
-            </select>
+            </Select>
 
-            <select aria-label="Deployment" className={box} value={deploymentId}
+            <Select aria-label="Deployment" className="w-full" value={deploymentId}
                 onChange={(e) => setDeploymentId(e.target.value)}>
                 <option value="">Live deployment (default)</option>
                 {deployments.data?.data
                     .filter((d) => d.environmentId === Number(environmentId))
                     .map((d) => (
                         <option key={d.id} value={d.id}>
-                            #{d.id} · {d.commitSha.slice(0, 7)} · {d.status}
+                            #{d.id} · {d.commitSha.slice(0, 7)} · {statusLabel(d.status)}
                         </option>
                     ))}
-            </select>
+            </Select>
 
-            <select aria-label="Release" className={box} value={releaseId}
+            <Select aria-label="Release" className="w-full" value={releaseId}
                 onChange={(e) => setReleaseId(e.target.value)}>
                 <option value="">Release from deployment (optional)</option>
                 {releases.data?.data.map((r) => <option key={r.id} value={r.id}>{r.version}</option>)}
-            </select>
+            </Select>
 
             {error && <p className="text-destructive text-sm">{error.message}</p>}
             <Button type="submit" disabled={create.isPending}>
-                {create.isPending ? 'Saving...' : 'Create'}
+                {create.isPending ? 'Saving…' : 'Create'}
             </Button>
         </form>
     );

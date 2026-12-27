@@ -24,7 +24,7 @@ export function ProjectDangerZone({ project }: { project: Project }) {
   });
 
   return (
-    <Card className="border-destructive">
+    <Card className="ring-destructive/40">
       <CardHeader>
         <CardTitle className="text-destructive">Danger zone</CardTitle>
       </CardHeader>

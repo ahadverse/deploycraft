@@ -1,7 +1,5 @@
-import { Label } from '@deploycraft/ui';
+import { Label, Select } from '@deploycraft/ui';
 import type { EnvironmentOption, ProjectOption } from './api';
-
-const selectClassName = 'h-9 rounded-md border bg-background px-3 text-sm';
 
 type AnalyticsFiltersProps = {
   projects: ProjectOption[];
@@ -26,11 +24,10 @@ export function AnalyticsFilters({
 }: AnalyticsFiltersProps) {
   return (
     <div className="flex flex-wrap gap-3">
-      <div className="min-w-0 max-w-full space-y-1">
+      <div className="min-w-0 max-w-full space-y-1.5">
         <Label htmlFor="analytics-project">Project</Label>
-        <select
+        <Select
           id="analytics-project"
-          className={selectClassName}
           value={projectId || ''}
           onChange={(event) => onProjectChange(event.target.value)}
         >
@@ -39,13 +36,12 @@ export function AnalyticsFilters({
               {project.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
-      <div className="min-w-0 max-w-full space-y-1">
+      <div className="min-w-0 max-w-full space-y-1.5">
         <Label htmlFor="analytics-environment">Environment</Label>
-        <select
+        <Select
           id="analytics-environment"
-          className={selectClassName}
           value={environmentId || ''}
           onChange={(event) => onEnvironmentChange(event.target.value)}
         >
@@ -54,20 +50,19 @@ export function AnalyticsFilters({
               {environment.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
-      <div className="min-w-0 max-w-full space-y-1">
+      <div className="min-w-0 max-w-full space-y-1.5">
         <Label htmlFor="analytics-period">Period</Label>
-        <select
+        <Select
           id="analytics-period"
-          className={selectClassName}
           value={period}
           onChange={(event) => onPeriodChange(Number(event.target.value))}
         >
           <option value={7}>Last 7 days</option>
           <option value={30}>Last 30 days</option>
           <option value={90}>Last 90 days</option>
-        </select>
+        </Select>
       </div>
     </div>
   );

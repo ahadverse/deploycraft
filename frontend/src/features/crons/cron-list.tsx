@@ -1,6 +1,8 @@
 'use client';
 
-import { Badge, Button, Skeleton } from '@deploycraft/ui';
+import { Button, Card, EmptyState, Skeleton } from '@deploycraft/ui';
+import { StatusBadge } from '@/components/status-badge';
+import { dateTime } from '@/lib/format';
 import type { CronJobItem } from './api';
 
 type CronListProps = {
@@ -22,26 +24,28 @@ export function CronList({
 }: CronListProps) {
   if (isLoading) return <Skeleton className="h-48 w-full" />;
   if (crons.length === 0) {
-    return <p className="text-sm text-muted-foreground">No cron jobs for this environment yet.</p>;
+    return <EmptyState title="No cron jobs" description="Nothing runs on a schedule in this environment yet." />;
   }
 
   return (
-    <div className="space-y-2">
+    <Card className="gap-0 divide-y py-0">
       {crons.map((cron) => (
         <div
           key={cron.id}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-4"
+          className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
         >
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono font-medium">{cron.schedule}</span>
-              <Badge>{cron.enabled ? 'Enabled' : 'Disabled'}</Badge>
-              {cron.lastStatus ? <Badge>{cron.lastStatus}</Badge> : null}
+              <StatusBadge status={cron.enabled ? 'ACTIVE' : 'IDLE'}>
+                {cron.enabled ? 'Enabled' : 'Disabled'}
+              </StatusBadge>
+              {cron.lastStatus ? <StatusBadge status={cron.lastStatus} /> : null}
             </div>
             <p className="text-sm break-all text-muted-foreground">{cron.target}</p>
             <p className="text-xs text-muted-foreground">
               {cron.lastRunAt
-                ? `Last run ${new Date(cron.lastRunAt).toLocaleString()}`
+                ? `Last run ${dateTime(cron.lastRunAt)}`
                 : 'Never run'}
             </p>
           </div>
@@ -51,16 +55,16 @@ export function CronList({
                 type="checkbox"
                 checked={cron.enabled}
                 onChange={() => onToggle(cron)}
-                className="h-4 w-4"
+                className="size-4 accent-primary"
               />
               Enabled
             </label>
-            <Button onClick={() => onShowRuns(cron)}>Runs</Button>
-            <Button onClick={() => onEdit(cron)}>Edit</Button>
-            <Button onClick={() => onDelete(cron)}>Delete</Button>
+            <Button size="sm" variant="outline" onClick={() => onShowRuns(cron)}>Runs</Button>
+            <Button size="sm" variant="outline" onClick={() => onEdit(cron)}>Edit</Button>
+            <Button size="sm" variant="destructive" onClick={() => onDelete(cron)}>Delete</Button>
           </div>
         </div>
       ))}
-    </div>
+    </Card>
   );
 }
