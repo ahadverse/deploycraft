@@ -112,7 +112,7 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
       )}
 
       {compareQuery.data && (
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Card>
             <CardContent className="space-y-2 p-4">
               <h3 className="font-semibold">Only in {envAName}</h3>
@@ -120,8 +120,8 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
                 <p className="text-sm text-muted-foreground">None</p>
               ) : (
                 compareQuery.data.onlyInA.map((item) => (
-                  <div key={item.key} className="flex items-center gap-2 text-sm">
-                    <span className="font-mono">{item.key}</span>
+                  <div key={item.key} className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="min-w-0 font-mono break-all">{item.key}</span>
                     {item.isSecret && <Badge variant="secondary">secret</Badge>}
                   </div>
                 ))
@@ -135,8 +135,8 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
                 <p className="text-sm text-muted-foreground">None</p>
               ) : (
                 compareQuery.data.inBoth.map((item) => (
-                  <div key={item.key} className="flex items-center gap-2 text-sm">
-                    <span className="font-mono">{item.key}</span>
+                  <div key={item.key} className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="min-w-0 font-mono break-all">{item.key}</span>
                     {item.isSecret && <Badge variant="secondary">secret</Badge>}
                     {!item.isSecret && item.differs && (
                       <Badge variant="destructive">differs</Badge>
@@ -153,8 +153,8 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
                 <p className="text-sm text-muted-foreground">None</p>
               ) : (
                 compareQuery.data.onlyInB.map((item) => (
-                  <div key={item.key} className="flex items-center gap-2 text-sm">
-                    <span className="font-mono">{item.key}</span>
+                  <div key={item.key} className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="min-w-0 font-mono break-all">{item.key}</span>
                     {item.isSecret && <Badge variant="secondary">secret</Badge>}
                   </div>
                 ))

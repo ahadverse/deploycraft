@@ -115,13 +115,13 @@ function successHealth(rate: number | null): Health | undefined {
 function DashboardSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Loading the dashboard">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Skeleton className="h-64 rounded-xl sm:col-span-2 lg:row-span-2" />
         {Array.from({ length: 4 }, (_, i) => (
           <Skeleton key={i} className="h-30 rounded-xl" />
         ))}
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Skeleton className="h-80 rounded-xl lg:col-span-2" />
         <Skeleton className="h-80 rounded-xl" />
       </div>
@@ -219,7 +219,7 @@ export function AdminDashboardPage() {
     <>
       {header}
       <div className={cn('space-y-6 transition-opacity', dashboard.isPlaceholderData && 'opacity-60')}>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {/* The one hero figure: deployments in the window. */}
           <Tile
             label={`Deployments, last ${days} days`}
@@ -303,7 +303,7 @@ export function AdminDashboardPage() {
           />
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <ChartCard
             className="lg:col-span-2"
             title="Deployments per day"
@@ -351,7 +351,7 @@ export function AdminDashboardPage() {
           />
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <ChartCard
             className="lg:col-span-2"
             title="Growth"

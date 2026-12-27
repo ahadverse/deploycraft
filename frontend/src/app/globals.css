@@ -127,6 +127,22 @@
   html {
     @apply font-sans;
   }
+  /* A long option or a fixed width never makes a field wider than its place. */
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+  }
+  /* Everything that can be clicked shows the hand. */
+  a[href],
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  select:not(:disabled),
+  summary,
+  label:has(input:is([type='checkbox'], [type='radio']):not(:disabled)),
+  input:is([type='checkbox'], [type='radio']):not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 ::view-transition-old(root) {

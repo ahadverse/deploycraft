@@ -243,7 +243,7 @@ export function EnvironmentsManager({ projectId }: { projectId: number }) {
                       )}
                     </TableCell>
                     <TableCell>
-                      <div className="flex justify-end gap-1">
+                      <div className="flex justify-end gap-2">
                         <Button
                           size="icon"
                           variant="ghost"

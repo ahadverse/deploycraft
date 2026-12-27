@@ -23,7 +23,7 @@ export function MetricCards({ dora, period, isLoading }: MetricCardsProps) {
   const cards = [
     {
       title: 'Deployment frequency',
-      value: dora ? String(dora.deploymentFrequency) : 'No data',
+      value: dora ? String(Number(dora.deploymentFrequency.toFixed(2))) : 'No data',
       description: `Deployments in the last ${period} days`,
     },
     {

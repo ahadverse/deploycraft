@@ -26,7 +26,7 @@ export function AnalyticsFilters({
 }: AnalyticsFiltersProps) {
   return (
     <div className="flex flex-wrap gap-3">
-      <div className="space-y-1">
+      <div className="min-w-0 max-w-full space-y-1">
         <Label htmlFor="analytics-project">Project</Label>
         <select
           id="analytics-project"
@@ -41,7 +41,7 @@ export function AnalyticsFilters({
           ))}
         </select>
       </div>
-      <div className="space-y-1">
+      <div className="min-w-0 max-w-full space-y-1">
         <Label htmlFor="analytics-environment">Environment</Label>
         <select
           id="analytics-environment"
@@ -56,7 +56,7 @@ export function AnalyticsFilters({
           ))}
         </select>
       </div>
-      <div className="space-y-1">
+      <div className="min-w-0 max-w-full space-y-1">
         <Label htmlFor="analytics-period">Period</Label>
         <select
           id="analytics-period"

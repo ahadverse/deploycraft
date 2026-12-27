@@ -2,6 +2,7 @@
 
 import {
   Button,
+  Command,
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -46,32 +47,34 @@ export function CommandMenu() {
     <>
       <Button
         variant="outline"
-        className="text-muted-foreground h-9 w-full max-w-xs justify-start gap-2"
+        className="text-muted-foreground h-9 w-full max-w-xs min-w-0 shrink justify-start gap-2"
         onClick={() => setOpen(true)}
       >
         <Search className="size-4" />
-        <span className="flex-1 text-left">Search or jump to…</span>
-        <kbd className="bg-muted rounded border px-1.5 text-xs">Ctrl K</kbd>
+        <span className="min-w-0 flex-1 truncate text-left">Search or jump to…</span>
+        <kbd className="bg-muted hidden rounded border px-1.5 text-xs lg:inline">Ctrl K</kbd>
       </Button>
       <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder="Type a page name…" />
-        <CommandList>
-          <CommandEmpty>No results found.</CommandEmpty>
-          <CommandGroup heading="Pages">
-            {pages.map((page) => (
-              <CommandItem
-                key={page.href}
-                value={page.label}
-                onSelect={() => {
-                  setOpen(false);
-                  router.push(page.href);
-                }}
-              >
-                {page.label}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        </CommandList>
+        <Command>
+          <CommandInput placeholder="Type a page name…" />
+          <CommandList>
+            <CommandEmpty>No results found.</CommandEmpty>
+            <CommandGroup heading="Pages">
+              {pages.map((page) => (
+                <CommandItem
+                  key={page.href}
+                  value={page.label}
+                  onSelect={() => {
+                    setOpen(false);
+                    router.push(page.href);
+                  }}
+                >
+                  {page.label}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
       </CommandDialog>
     </>
   );

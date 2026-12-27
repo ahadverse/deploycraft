@@ -6,7 +6,7 @@ export type * from './types';
 
 export function AuthPage() {
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-md items-center">
+    <div className="mx-auto flex min-h-screen w-full max-w-md items-center px-4">
       <Card className="w-full">
         <CardHeader>
           <CardTitle>Sign in to DeployCraft</CardTitle>

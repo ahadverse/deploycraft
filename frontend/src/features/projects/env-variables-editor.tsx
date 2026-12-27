@@ -216,40 +216,51 @@ function EnvVarsForm({ envId, initialVariables, currentEnv }: EnvVarsFormProps) 
 
           {rows.length > 0 && (
             <div className="space-y-2">
-              <div className="grid grid-cols-12 gap-2 text-xs uppercase text-muted-foreground">
-                <div className="col-span-4">Key</div>
-                <div className="col-span-6">Value</div>
-                <div className="col-span-1 text-center">Secret</div>
-                <div className="col-span-1" />
+              <div className="hidden gap-2 text-xs text-muted-foreground uppercase sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_3.5rem_2.25rem]">
+                <div>Key</div>
+                <div>Value</div>
+                <div className="text-center">Secret</div>
               </div>
               {rows.map((r) => (
-                <div key={r.rowId} className="grid grid-cols-12 items-center gap-2">
-                  <div className="col-span-4">
+                // On a phone the key takes a line of its own, above its value.
+                <div
+                  key={r.rowId}
+                  className="grid grid-cols-[minmax(0,1fr)_auto_2.25rem] items-center gap-2 border-b pb-3 last:border-b-0 sm:border-b-0 sm:pb-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_3.5rem_2.25rem]"
+                >
+                  <div className="col-span-3 sm:col-span-1">
                     <Input
+                      aria-label="Key"
                       value={r.key}
                       placeholder="API_KEY"
                       onChange={(e) => updateRow(r.rowId, { key: e.target.value })}
                     />
                   </div>
-                  <div className="col-span-6">
+                  <div>
                     <Input
+                      aria-label="Value"
                       type={r.isSecret ? 'password' : 'text'}
                       value={r.value}
                       placeholder={r.hadStoredSecret ? '•••••• (unchanged)' : 'value'}
                       onChange={(e) => updateRow(r.rowId, { value: e.target.value })}
                     />
                   </div>
-                  <div className="col-span-1 flex justify-center">
+                  <label className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
                     <input
                       type="checkbox"
                       checked={r.isSecret}
                       onChange={(e) => updateRow(r.rowId, { isSecret: e.target.checked })}
                       className="h-4 w-4"
-                      aria-label="Secret"
                     />
-                  </div>
-                  <div className="col-span-1 flex justify-end">
-                    <Button type="button" variant="outline" onClick={() => removeRow(r.rowId)}>
+                    <span className="sm:sr-only">Secret</span>
+                  </label>
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="Remove"
+                      onClick={() => removeRow(r.rowId)}
+                    >
                       ×
                     </Button>
                   </div>

@@ -237,11 +237,11 @@ export function AdminShell() {
                 <span className="block text-xs text-muted-foreground">{ROLE_LABEL[admin.role]}</span>
               </span>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-56">
+            <DropdownMenuContent align="end" className="w-auto max-w-[calc(100vw-2rem)] min-w-56">
               <DropdownMenuGroup>
                 <DropdownMenuLabel>
                   <span className="block font-medium text-foreground">{displayName}</span>
-                  <span className="block text-xs font-normal">{admin.email}</span>
+                  <span className="block text-xs font-normal break-all">{admin.email}</span>
                 </DropdownMenuLabel>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />

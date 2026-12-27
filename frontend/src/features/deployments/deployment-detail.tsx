@@ -71,7 +71,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     <div>
       <p className="text-xs uppercase text-muted-foreground">{label}</p>
-      <div className="font-medium">{children}</div>
+      <div className="font-medium break-words">{children}</div>
     </div>
   );
 }
@@ -105,9 +105,9 @@ export function DeploymentDetail({ id }: { id: number }) {
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold">{d.commitMessage ?? 'No commit message'}</h1>
+            <h1 className="min-w-0 text-2xl font-semibold break-words">{d.commitMessage ?? 'No commit message'}</h1>
             <Badge variant={statusVariant(d.status)}>{d.status}</Badge>
             {live && <Badge variant="outline">Live</Badge>}
           </div>
@@ -119,7 +119,7 @@ export function DeploymentDetail({ id }: { id: number }) {
       </div>
 
       <Card>
-        <CardContent className="grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-4">
+        <CardContent className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Commit">
             <span className="font-mono">{d.commitSha.slice(0, 7)}</span>
           </Field>

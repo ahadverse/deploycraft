@@ -70,16 +70,19 @@ export function ReleaseChecklist({ releaseId, changelog }: { releaseId: number; 
                     {list.isSuccess && items.length === 0 && <p>No items yet.</p>}
                     {items.map((item, index) => (
                         <div key={item.id} className="flex flex-wrap items-center gap-2 border-b pb-2">
-                            <input type="checkbox" aria-label={item.title} checked={item.checked}
-                                disabled={action.isPending}
-                                onChange={(e) => {
-                                    const checked = e.target.checked;
-                                    action.mutate(() => send(`/checklist-items/${item.id}`, 'PATCH', { checked }));
-                                }} />
-                            <span className="flex-1">{item.title}</span>
-                            <Button size="sm" variant="ghost" disabled={action.isPending || index === 0}
+                            {/* The title keeps the first line on a phone; the buttons go under it. */}
+                            <label className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
+                                <input type="checkbox" checked={item.checked}
+                                    disabled={action.isPending}
+                                    onChange={(e) => {
+                                        const checked = e.target.checked;
+                                        action.mutate(() => send(`/checklist-items/${item.id}`, 'PATCH', { checked }));
+                                    }} />
+                                <span className="min-w-0 break-words">{item.title}</span>
+                            </label>
+                            <Button size="icon-sm" variant="ghost" aria-label="Move up" disabled={action.isPending || index === 0}
                                 onClick={() => move(index, -1)}>↑</Button>
-                            <Button size="sm" variant="ghost" disabled={action.isPending || index === items.length - 1}
+                            <Button size="icon-sm" variant="ghost" aria-label="Move down" disabled={action.isPending || index === items.length - 1}
                                 onClick={() => move(index, 1)}>↓</Button>
                             <Button size="sm" variant="outline" onClick={() => rename(item)}>Rename</Button>
                             <Button size="sm" variant="outline" disabled={action.isPending}

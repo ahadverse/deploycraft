@@ -72,7 +72,7 @@ function QueueCard({ queue }: { queue: AdminSystemHealth['queues'][number] }) {
 function SystemSkeleton() {
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {[0, 1].map((i) => (
           <div key={i} className="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs">
             <Skeleton className="size-11 rounded-xl" />
@@ -83,7 +83,7 @@ function SystemSkeleton() {
           </div>
         ))}
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {[0, 1].map((i) => (
           <div key={i} className="space-y-4 rounded-xl border bg-card p-5 shadow-xs">
             <Skeleton className="h-4 w-1/3" />
@@ -137,7 +137,7 @@ export function AdminSystemPage() {
               Checked {new Date(health.data.checkedAt).toLocaleTimeString()}
             </span>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <ServiceCard title="Database" icon="database" state={health.data.database} />
             <ServiceCard title="Redis" icon="server" state={health.data.redis} />
           </div>
@@ -146,7 +146,7 @@ export function AdminSystemPage() {
               Queue counts are unavailable: Redis must be up to read them.
             </div>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {health.data.queues.map((q) => (
                 <QueueCard key={q.name} queue={q} />
               ))}

@@ -41,6 +41,7 @@ export function DataTable<T>({
   empty: { icon?: IconName; title: string; description?: string; action?: ReactNode };
   onRowClick?: (row: T) => void;
 }) {
+  const empties = !loading && (error !== undefined || !rows || rows.length === 0);
   const align = (c: Column<T>) => (c.align === 'right' ? 'text-right' : 'text-left');
 
   return (
@@ -99,26 +100,8 @@ export function DataTable<T>({
                   ))}
                 </tr>
               ))
-            ) : error || !rows || rows.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className="px-4 py-14">
-                  <div className="mx-auto flex max-w-sm flex-col items-center gap-2 text-center">
-                    <span
-                      className={cn(
-                        'grid size-10 place-items-center rounded-full',
-                        error ? 'bg-destructive/10 text-destructive' : 'bg-secondary text-secondary-foreground',
-                      )}
-                    >
-                      <Icon name={error ? 'x' : (empty.icon ?? 'inbox')} className="size-5" />
-                    </span>
-                    <p className="font-medium">{error ? 'Could not load this list' : empty.title}</p>
-                    <p className="text-sm text-muted-foreground">{error ?? empty.description}</p>
-                    {!error && empty.action}
-                  </div>
-                </td>
-              </tr>
             ) : (
-              rows.map((row) => (
+              rows?.map((row) => (
                 <tr
                   key={rowKey(row)}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -135,6 +118,22 @@ export function DataTable<T>({
           </tbody>
         </table>
       </div>
+      {/* Under the table, which is wider than a phone, so the message is always in view. */}
+      {empties && (
+        <div className="mx-auto flex max-w-sm flex-col items-center gap-2 px-4 py-14 text-center">
+          <span
+            className={cn(
+              'grid size-10 place-items-center rounded-full',
+              error ? 'bg-destructive/10 text-destructive' : 'bg-secondary text-secondary-foreground',
+            )}
+          >
+            <Icon name={error ? 'x' : (empty.icon ?? 'inbox')} className="size-5" />
+          </span>
+          <p className="font-medium">{error ? 'Could not load this list' : empty.title}</p>
+          <p className="text-sm text-muted-foreground">{error ?? empty.description}</p>
+          {!error && empty.action}
+        </div>
+      )}
     </div>
   );
 }

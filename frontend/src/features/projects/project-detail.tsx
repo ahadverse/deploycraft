@@ -10,7 +10,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     <div>
       <p className="text-xs uppercase text-muted-foreground">{label}</p>
-      <div className="font-medium">{children}</div>
+      <div className="font-medium break-words">{children}</div>
     </div>
   );
 }
@@ -58,9 +58,9 @@ export function ProjectDetail({ id }: { id: number }) {
         ← Projects
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold">{p.name}</h1>
+            <h1 className="min-w-0 text-2xl font-semibold break-words">{p.name}</h1>
             <Badge variant={p.status === 'ACTIVE' ? 'default' : 'secondary'}>{p.status}</Badge>
           </div>
           <p className="text-sm text-muted-foreground">{p.slug}</p>
@@ -71,7 +71,7 @@ export function ProjectDetail({ id }: { id: number }) {
       </div>
 
       <Card>
-        <CardContent className="grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-4">
+        <CardContent className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Repository">
             <a className="underline" href={`https://github.com/${p.repoFullName}`} target="_blank" rel="noreferrer">
               {p.repoFullName}

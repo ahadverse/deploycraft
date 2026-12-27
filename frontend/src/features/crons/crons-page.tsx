@@ -82,7 +82,7 @@ export function CronsPageContent() {
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <div className="space-y-1">
+        <div className="min-w-0 max-w-full space-y-1">
           <Label htmlFor="cron-project">Project</Label>
           <select
             id="cron-project"
@@ -100,7 +100,7 @@ export function CronsPageContent() {
             ))}
           </select>
         </div>
-        <div className="space-y-1">
+        <div className="min-w-0 max-w-full space-y-1">
           <Label htmlFor="cron-environment">Environment</Label>
           <select
             id="cron-environment"

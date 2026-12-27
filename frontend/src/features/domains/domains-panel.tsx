@@ -162,7 +162,7 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
                       </TableCell>
                       <TableCell>{d.redirectTo ? `→ ${d.redirectTo}` : '—'}</TableCell>
                       <TableCell>
-                        <div className="flex justify-end gap-1">
+                        <div className="flex justify-end gap-2">
                           <Button size="sm" variant="outline" onClick={() => setShown(d)}>
                             DNS records
                           </Button>
