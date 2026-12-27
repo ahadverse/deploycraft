@@ -67,7 +67,7 @@ export function LandingPage() {
         <CallToAction />
       </main>
 
-      <footer className="border-t py-10">
+      <footer className="dark border-t bg-background py-10 text-foreground">
         <Container className="flex flex-wrap items-center justify-between gap-6 text-sm">
           <Brand />
           <nav className="flex flex-wrap items-center gap-6">

@@ -110,7 +110,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full">
-      <aside className="bg-sidebar text-sidebar-foreground sticky top-0 hidden h-screen w-64 shrink-0 border-r md:block">
+      {/* The menu is dark in both themes. */}
+      <aside className="dark bg-sidebar text-sidebar-foreground sticky top-0 hidden h-screen w-64 shrink-0 border-r md:block">
         {sidebar}
       </aside>
       {mobileOpen ? (
@@ -120,13 +121,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="absolute inset-0 animate-in bg-black/50 duration-200 fade-in"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="bg-sidebar text-sidebar-foreground absolute inset-y-0 left-0 w-64 animate-in border-r duration-250 ease-out slide-in-from-left">
+          <aside className="dark bg-sidebar text-sidebar-foreground absolute inset-y-0 left-0 w-64 animate-in border-r duration-250 ease-out slide-in-from-left">
             {sidebar}
           </aside>
         </div>
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="bg-background/85 sticky top-0 z-40 flex h-16 items-center gap-3 border-b px-4 backdrop-blur md:px-8">
+        <header className="bg-card/85 sticky top-0 z-40 flex h-16 items-center gap-3 border-b px-4 backdrop-blur md:px-8">
           <Button
             variant="ghost"
             size="icon"

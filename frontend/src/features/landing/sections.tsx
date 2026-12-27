@@ -291,13 +291,17 @@ export function Faq() {
 
 export function CallToAction() {
   return (
-    <section className="border-t py-20">
+    <section className="bg-linear-to-br from-primary to-indigo-800 py-20 text-primary-foreground">
       <Container className="reveal-each flex flex-col items-center gap-5 text-center">
         <h2 className="text-3xl font-semibold tracking-tight">Ship your next change with a push</h2>
-        <p className="max-w-xl text-muted-foreground">
+        <p className="max-w-xl text-primary-foreground/85">
           Sign in, pick a repository, and see it online.
         </p>
-        <Button size="lg" render={<Link href="/login" />}>
+        <Button
+          size="lg"
+          className="bg-white text-indigo-700 hover:bg-white/90"
+          render={<Link href="/login" />}
+        >
           Sign in to DeployCraft
           <ArrowRight className="transition-transform group-hover/button:translate-x-1" />
         </Button>

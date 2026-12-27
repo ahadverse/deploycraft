@@ -63,7 +63,7 @@ function ProductPanel() {
 
 export function AuthPage() {
   return (
-    <div className="grid min-h-screen bg-card lg:grid-cols-[1.15fr_1fr]">
+    <div className="grid min-h-screen bg-background lg:grid-cols-[1.15fr_1fr]">
       <ProductPanel />
 
       <main className="flex min-w-0 flex-col px-6 py-6 sm:px-10">

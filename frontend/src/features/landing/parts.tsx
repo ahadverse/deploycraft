@@ -22,7 +22,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className={cn('scroll-mt-16 border-t py-16 sm:py-24', muted && 'bg-muted/40')}>
+    <section id={id} className={cn('scroll-mt-16 border-t py-16 sm:py-24', muted && 'bg-accent/60 dark:bg-muted/40')}>
       <Container>
         <div className="reveal max-w-2xl space-y-3">
           <p className="text-sm font-semibold text-brand">{eyebrow}</p>
