@@ -201,17 +201,18 @@ ssh -L 3001:localhost:3001 -L 8000:localhost:8000 <user>@<server-ip>
 
 ### CI/CD: `main` push করলেই deploy
 
-Server-এ একবার `sudo bash infra/scripts/cd-setup.sh`, PC-তে একবার `git remote add vps <user>@<server-ip>:/var/git/deploycraft.git`। তারপর প্রতিবার:
+Server-এ একবার `sudo bash infra/scripts/cd-setup.sh`। তারপর GitHub-এর `main`-এ push বা merge হলেই deploy হয়:
 
 ```bash
-git push vps main
+git push origin main
 ```
 
-- Server শুধু `main` নেয়, অন্য branch ফিরিয়ে দেয়।
+- Server প্রতি মিনিটে GitHub-এর `main` দেখে (`hooks/github.sh`, cron)। Repo public, তাই GitHub-এ কোনো secret বা SSH key লাগে না। Log: `/var/log/deploycraft-github.log`।
+- GitHub-এ `main`-এর history বদলে গেলে (force push) server সেটা নেয় না।
+- GitHub ছাড়া সরাসরি: PC-তে একবার `git remote add vps <user>@<server-ip>:/var/git/deploycraft.git`, তারপর `git push vps main`। Server শুধু `main` নেয়, অন্য branch ফিরিয়ে দেয়।
 - আগে malware scan, তারপর typecheck, lint ও test (`infra/ci.Dockerfile`)। কোনোটা fail করলে push আটকে যায়, server আগের মতোই থাকে।
 - পাস করলে `/var/www/deploycraft`-এ checkout করে `deploy.sh` চালায়। শুধু বদলানো service নতুন করে build ও restart হয়। Log: `/var/log/deploycraft-deploy.log`।
 - আগের commit-এ ফিরতে `git push --force vps <commit>:main`। Database migration ফেরত যায় না।
-- এটা GitHub-এর উপর নির্ভর করে না: GitHub-এ push করলে কিছু deploy হয় না।
 - Hook বা `scan.sh` বদলালে server-এ `cd-setup.sh` আবার চালান: push নিজে থেকে এগুলো বদলায় না।
 
 ### Backup
