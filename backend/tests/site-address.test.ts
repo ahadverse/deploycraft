@@ -8,6 +8,7 @@ const sites = await vi.hoisted(async () => {
   const path = await import('node:path');
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'site-address-')), 'sites');
   process.env.CADDY_SITES_DIR = dir;
+  process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://127.0.0.1:1';
   return dir;
 });
 const db = vi.hoisted(() => ({
@@ -80,5 +81,26 @@ describe('a changed site address', () => {
     await expect(syncSiteAddresses(run)).rejects.toThrow('no');
     expect(await file(1)).toBe(site('shop-1111', 'dc-a'));
     expect(db.deployment.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.skipIf(!process.env.TEST_REDIS_URL)('is moved as soon as the API says so', async () => {
+    const { startBuildWorker } = await import('@/worker/start');
+    const { closeQueues, siteAddressChanged } = await import('@/core/queue');
+    const run = vi.fn().mockResolvedValue(undefined);
+    db.environment.findMany.mockResolvedValue([env(1, 'my-shop')]);
+    const stop = startBuildWorker({ run, getToken: vi.fn() });
+    try {
+      await vi.waitFor(
+        async () => {
+          // Said again each time: the worker may not be listening yet.
+          await siteAddressChanged(3);
+          expect(await file(1)).toBe(site('my-shop', 'dc-a'));
+        },
+        { timeout: 4_000 },
+      );
+    } finally {
+      await stop();
+      await closeQueues();
+    }
   });
 });

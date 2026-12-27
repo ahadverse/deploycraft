@@ -45,7 +45,11 @@ const github = vi.hoisted(() => ({
 }));
 vi.mock('@/core/github/app', () => github);
 
-const queue = vi.hoisted(() => ({ enqueueBuild: vi.fn(), stopBuild: vi.fn() }));
+const queue = vi.hoisted(() => ({
+  enqueueBuild: vi.fn(),
+  stopBuild: vi.fn(),
+  siteAddressChanged: vi.fn(),
+}));
 vi.mock('@/core/queue', () => ({ ...queue, enqueueGithubEvent: vi.fn(), queueHealth: vi.fn() }));
 
 const OWNER = 7;
@@ -186,10 +190,13 @@ describe('read and change projects (T11)', () => {
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ error: { message: expect.stringContaining('shop') } });
     expect(db.project.update).not.toHaveBeenCalled();
+    expect(queue.siteAddressChanged).not.toHaveBeenCalled();
 
     taken = null;
     expect((await change('My-Shop')).status).toBe(200);
     expect(db.project.update.mock.calls[0]![0]).toMatchObject({ data: { slug: 'my-shop' } });
+    // The worker is told, so the new address does not wait for its next round.
+    expect(queue.siteAddressChanged.mock.calls).toEqual([[3]]);
   });
 
   it('lists each project with its address, picture and last deployment', async () => {

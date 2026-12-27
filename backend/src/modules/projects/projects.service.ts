@@ -22,7 +22,7 @@ import {
 import { hidesCode, SUSPECT_FILES } from '@/core/malware';
 import { decryptSecret, encryptSecret } from '@/core/secrets';
 import { siteHost, siteUrl } from '@/core/site';
-import { stopBuild } from '@/core/queue';
+import { siteAddressChanged, stopBuild } from '@/core/queue';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
 
 const PRODUCTION = 'production';
@@ -138,7 +138,7 @@ const updateProject = async (
   if (!existing) throw notFound('Project not found');
   assertOwnership(reqUser, existing.userId);
 
-  // The address. The worker moves the live site to it within a minute (caddy-sync/routes.ts).
+  // The address. The worker moves the live site to it (caddy-sync/routes.ts).
   if (data.slug) {
     const owner = await prisma.project.findUnique({
       where: { slug: data.slug },
@@ -156,7 +156,9 @@ const updateProject = async (
       data: { branch: data.defaultBranch },
     });
   }
-  return prisma.project.update({ where: { id }, data, select: projectSelect });
+  const project = await prisma.project.update({ where: { id }, data, select: projectSelect });
+  if (data.slug) void siteAddressChanged(id);
+  return project;
 };
 
 /**

@@ -23,7 +23,5 @@ infra/caddy/logs/
 config.bat
 
 # Local environment files
-.env
-.env.*
 !.env.*.example
 vps.md
