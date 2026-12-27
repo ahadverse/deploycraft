@@ -53,32 +53,52 @@ export async function getUserInstallationId(githubId: number): Promise<number | 
   return inst ? inst.id : null;
 }
 
-/** Lists repositories the App can access under an installation. */
+const REPOS_PER_PAGE = 100;
+
+interface RepoPage {
+  total_count: number;
+  repositories: Array<{
+    id: number;
+    full_name: string;
+    private: boolean;
+    default_branch: string;
+  }>;
+}
+
+/** Lists every repository the App can access under an installation. */
 export async function listInstallationRepos(installationId: number) {
   const token = await getInstallationToken(installationId);
-  const res = await fetch('https://api.github.com/installation/repositories?per_page=100', {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-    },
-  });
-  if (!res.ok) throw new AppError(502, 'GITHUB_API_ERROR', 'Failed to list GitHub repositories');
-
-  const data = (await res.json()) as {
-    repositories: Array<{
-      id: number;
-      full_name: string;
-      private: boolean;
-      default_branch: string;
-    }>;
+  const fetchPage = async (page: number) => {
+    const res = await fetch(
+      `https://api.github.com/installation/repositories?per_page=${REPOS_PER_PAGE}&page=${page}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+        },
+      },
+    );
+    if (!res.ok) {
+      throw new AppError(502, 'GITHUB_API_ERROR', 'Failed to list GitHub repositories');
+    }
+    return (await res.json()) as RepoPage;
   };
 
-  return data.repositories.map((r) => ({
-    id: String(r.id),
-    fullName: r.full_name,
-    private: r.private,
-    defaultBranch: r.default_branch,
-  }));
+  // GitHub gives one page at a time; the first says how many there are in all.
+  const first = await fetchPage(1);
+  const pages = Math.ceil(first.total_count / REPOS_PER_PAGE);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(pages - 1, 0) }, (_, index) => fetchPage(index + 2)),
+  );
+
+  return [first, ...rest]
+    .flatMap((page) => page.repositories)
+    .map((r) => ({
+      id: String(r.id),
+      fullName: r.full_name,
+      private: r.private,
+      defaultBranch: r.default_branch,
+    }));
 }
 
 /** A token that can read this repo, for work that no webhook started. */
