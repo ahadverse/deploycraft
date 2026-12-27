@@ -9,6 +9,7 @@ const ALIASES: Record<string, Tech> = {
   'vue cli': 'Vue',
   node: 'Node.js',
   next: 'Next.js',
+  'next.js (static)': 'Next.js',
   nest: 'NestJS',
 };
 

@@ -28,13 +28,13 @@ export function variablesError(rows: Variable[]): string | null {
 export const filledVariables = (rows: Variable[]) =>
   rows.map((row) => ({ ...row, key: row.key.trim() })).filter((row) => row.key || row.value);
 
-interface VariablesStepProps {
+interface VariablesFieldsProps {
   rows: Variable[];
   onChange: (rows: Variable[]) => void;
 }
 
 /** The variables the build and the running app get. A whole .env file can be pasted at once. */
-export function VariablesStep({ rows, onChange }: VariablesStepProps) {
+export function VariablesFields({ rows, onChange }: VariablesFieldsProps) {
   const update = (id: number, change: Partial<Variable>) =>
     onChange(rows.map((row) => (row.id === id ? { ...row, ...change } : row)));
 
@@ -44,7 +44,9 @@ export function VariablesStep({ rows, onChange }: VariablesStepProps) {
     event.preventDefault();
     const names = new Set(pasted.map((variable) => variable.key));
     // A pasted variable replaces the one with the same name, and the empty row it was pasted in.
-    const kept = rows.filter((row) => !names.has(row.key) && (row.id !== id || row.key || row.value));
+    const kept = rows.filter(
+      (row) => !names.has(row.key) && (row.id !== id || row.key || row.value),
+    );
     onChange([...kept, ...pasted.map(({ key, value }) => newVariable(key, value))]);
   };
 
@@ -86,7 +88,12 @@ export function VariablesStep({ rows, onChange }: VariablesStepProps) {
         </div>
       ))}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button type="button" variant="outline" size="sm" onClick={() => onChange([...rows, newVariable()])}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => onChange([...rows, newVariable()])}
+        >
           <Plus />
           Add variable
         </Button>

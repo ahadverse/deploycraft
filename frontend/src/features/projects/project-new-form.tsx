@@ -22,17 +22,16 @@ import { RepositoryStep } from './repository-step';
 import {
   filledVariables,
   newVariable,
-  VariablesStep,
+  VariablesFields,
   variablesError,
   type Variable,
-} from './variables-step';
+} from './variables-fields';
 
 const STEPS = [
   { label: 'Repository', hint: 'Pick the GitHub repository to deploy.' },
-  { label: 'Project', hint: 'Choose the branch. How to build it is found by itself.' },
   {
-    label: 'Environment variables',
-    hint: 'What your .env file has, e.g. DATABASE_URL. They are stored encrypted. No .env? Just deploy.',
+    label: 'Project',
+    hint: 'Choose the branch and add its variables. How to build it is found by itself.',
   },
 ] as const;
 
@@ -151,10 +150,6 @@ function ProjectWizard({ onFinish }: { onFinish: () => void }) {
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!repo || busy) return;
-    if (step < STEPS.length - 1) {
-      goTo(step + 1);
-      return;
-    }
     const optional = (value: string) => value.trim() || null;
     create.mutate({
       name: values.name.trim(),
@@ -180,14 +175,9 @@ function ProjectWizard({ onFinish }: { onFinish: () => void }) {
   });
 
   const current = STEPS[step] ?? STEPS[0];
-  const isLast = step === STEPS.length - 1;
-  const problem = isLast ? variablesError(variables) : null;
+  const problem = variablesError(variables);
   const canContinue =
-    step === 0
-      ? repo !== null
-      : step === 1
-        ? Boolean(values.name.trim() && branch) && !infected
-        : !problem && !infected;
+    step === 0 ? repo !== null : Boolean(values.name.trim() && branch) && !problem && !infected;
 
   const actions = (
     <div className="flex flex-wrap items-center gap-2 border-t pt-4">
@@ -205,7 +195,7 @@ function ProjectWizard({ onFinish }: { onFinish: () => void }) {
         </Button>
       ) : (
         <Button className="ml-auto" type="submit" disabled={!canContinue || busy}>
-          {!isLast ? 'Next' : busy ? 'Deploying…' : 'Deploy'}
+          {busy ? 'Deploying…' : 'Deploy'}
         </Button>
       )}
     </div>
@@ -239,68 +229,72 @@ function ProjectWizard({ onFinish }: { onFinish: () => void }) {
               {actions}
             </>
           ) : (
-            <form key={step} onSubmit={handleSubmit} className="space-y-4">
-              <p className="rounded-md bg-muted px-3 py-2 text-sm break-words">
-                <span className="font-medium">{repo?.fullName}</span>
-                {isLast && (
-                  <span className="text-muted-foreground">
-                    {' '}
-                    · {branch} → {values.name.trim()}
-                  </span>
-                )}
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <p className="rounded-md bg-muted px-3 py-2 text-sm font-medium break-words">
+                {repo?.fullName}
               </p>
 
-              {isLast ? (
-                <VariablesStep rows={variables} onChange={setVariables} />
-              ) : (
-                <>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <Field label="Name" maxLength={100} required {...field('name')} />
-                    <BranchField branches={branches.data} {...field('defaultBranch')} />
-                  </div>
-                  <DetectedSettings build={build}>
-                    <Field
-                      label="Install command"
-                      placeholder={build.data?.installCommand ?? 'npm ci'}
-                      maxLength={255}
-                      {...field('installCommand')}
-                    />
-                    <Field
-                      label="Build command"
-                      placeholder={build.data?.buildCommand ?? 'npm run build'}
-                      maxLength={255}
-                      {...field('buildCommand')}
-                    />
-                    <Field
-                      label="Output directory"
-                      placeholder={build.data?.outputDirectory ?? 'Not used by a server'}
-                      maxLength={255}
-                      hint="Set it to serve only the files of this folder."
-                      {...field('outputDirectory')}
-                    />
-                    <Field
-                      label="Node version"
-                      placeholder={build.data?.nodeVersion ?? '24'}
-                      maxLength={20}
-                      {...field('nodeVersion')}
-                    />
-                    <Field
-                      label="Root directory"
-                      placeholder="apps/web"
-                      maxLength={255}
-                      hint="Only when the site is in a subfolder of the repository."
-                      {...field('rootDirectory')}
-                      onBlur={() => setRoot(values.rootDirectory.trim())}
-                    />
-                  </DetectedSettings>
-                </>
-              )}
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field label="Name" maxLength={100} required {...field('name')} />
+                <BranchField branches={branches.data} {...field('defaultBranch')} />
+              </div>
+              <DetectedSettings build={build}>
+                <Field
+                  label="Install command"
+                  placeholder={build.data?.installCommand ?? 'npm ci'}
+                  maxLength={255}
+                  {...field('installCommand')}
+                />
+                <Field
+                  label="Build command"
+                  placeholder={build.data?.buildCommand ?? 'npm run build'}
+                  maxLength={255}
+                  {...field('buildCommand')}
+                />
+                <Field
+                  label="Output directory"
+                  placeholder={build.data?.outputDirectory ?? 'Not used by a server'}
+                  maxLength={255}
+                  hint="Set it to serve only the files of this folder."
+                  {...field('outputDirectory')}
+                />
+                <Field
+                  label="Node version"
+                  placeholder={build.data?.nodeVersion ?? '24'}
+                  maxLength={20}
+                  {...field('nodeVersion')}
+                />
+                <Field
+                  label="Root directory"
+                  placeholder="apps/web"
+                  maxLength={255}
+                  hint="Only when the site is in a subfolder of the repository."
+                  {...field('rootDirectory')}
+                  onBlur={() => setRoot(values.rootDirectory.trim())}
+                />
+              </DetectedSettings>
 
-              {problem && (
-                <p role="alert" className="text-sm text-destructive">
-                  {problem}
-                </p>
-              )}
+              <section
+                aria-labelledby="new-project-variables"
+                className="space-y-4 rounded-xl border p-4"
+              >
+                <div className="space-y-1">
+                  <h3 id="new-project-variables" className="font-medium">
+                    Environment variables{' '}
+                    <span className="text-sm font-normal text-muted-foreground">(optional)</span>
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    What your .env file has, e.g. DATABASE_URL. They are stored encrypted.
+                  </p>
+                </div>
+                <VariablesFields rows={variables} onChange={setVariables} />
+                {problem && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {problem}
+                  </p>
+                )}
+              </section>
+
               {create.isError && (
                 <p role="alert" className="text-sm text-destructive">
                   {create.error.message}
@@ -324,7 +318,7 @@ interface StepperProps {
 /** Where you are; a finished step takes you back to it. */
 function Stepper({ current, disabled, onSelect }: StepperProps) {
   return (
-    <ol className="grid grid-cols-3 gap-2 sm:gap-4">
+    <ol className="grid grid-cols-2 gap-2 sm:gap-4">
       {STEPS.map(({ label }, index) => {
         const done = index < current;
         const active = index === current;

@@ -2,11 +2,12 @@
 
 import { Input, Label, Select, Skeleton } from '@deploycraft/ui';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { ChevronRight, Sparkles } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { Detail, Details } from '@/components/details';
 import { MalwareNotice } from '@/components/malware-notice';
 import type { DetectedBuild } from './api';
+import { TechLogo, techOf } from './tech-logo';
 
 interface FieldProps {
   label: string;
@@ -52,7 +53,14 @@ export function BranchField({ branches, value, onChange }: BranchFieldProps) {
   const hint = 'Every push to this branch deploys the site again.';
   if (!branches?.length) {
     return (
-      <Field label="Branch to deploy" maxLength={100} required hint={hint} value={value} onChange={onChange} />
+      <Field
+        label="Branch to deploy"
+        maxLength={100}
+        required
+        hint={hint}
+        value={value}
+        onChange={onChange}
+      />
     );
   }
   return (
@@ -104,10 +112,14 @@ export function DetectedSettings({
             {found.malware.length > 0 && <MalwareNotice files={found.malware} />}
             <div className="space-y-4 rounded-xl border bg-muted/30 p-4">
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
-                <Sparkles className="size-4 text-brand" aria-hidden />
+                <TechLogo
+                  tech={found.framework || found.installCommand ? techOf(found.framework) : 'HTML'}
+                  className="size-5"
+                />
                 {found.framework ?? (found.installCommand ? 'Node project' : 'Plain HTML')}
                 <span className="text-sm font-normal text-muted-foreground">
-                  detected · {found.kind === 'server' ? 'runs as a server' : 'served as static files'}
+                  detected ·{' '}
+                  {found.kind === 'server' ? 'runs as a server' : 'served as static files'}
                 </span>
               </p>
               {found.installCommand && (
