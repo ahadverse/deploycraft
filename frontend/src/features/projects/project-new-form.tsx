@@ -91,6 +91,7 @@ function ProjectWizard({ onFinish }: { onFinish: () => void }) {
 
   // Where the first deployment, or what stops it, can be followed.
   const create = useMutation({
+    meta: { inlineError: true },
     mutationFn: async (input: CreateProjectInput) => {
       const project = await createProject(input);
       try {

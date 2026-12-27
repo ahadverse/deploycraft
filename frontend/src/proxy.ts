@@ -1,15 +1,14 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-const publicPaths = ['/login', '/welcome'];
+const publicPaths = ['/login', '/welcome', '/favicon.ico', '/icon.svg', '/apple-icon.png'];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (
     publicPaths.includes(pathname) ||
     pathname.startsWith('/api/') ||
-    pathname.startsWith('/_next/') ||
-    pathname === '/favicon.ico'
+    pathname.startsWith('/_next/')
   ) {
     return NextResponse.next();
   }

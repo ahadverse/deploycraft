@@ -39,6 +39,7 @@ export function AddressCard({
 
   const save = useMutation({
     mutationFn: (slug: string) => changeAddress(projectId, slug),
+    meta: { inlineError: true },
     onSuccess: async () => {
       await Promise.all(
         [['project-envs', projectId], ['project', projectId], ['domains', projectId], ['projects']].map(
