@@ -60,7 +60,7 @@ export function DeploymentHistory() {
                     <TableCell className="max-w-md">
                       <Link href={`/deployments/${d.id}`} className="block truncate font-medium hover:text-brand" onClick={(e) => e.stopPropagation()}>{d.commitMessage ?? 'No message'}</Link>
                       <div className="truncate text-xs text-muted-foreground"><span className="font-mono">{d.commitSha.slice(0, 7)}</span> · {d.commitAuthor ?? 'Unknown'}</div>
-                      {d.errorMessage && <div className="truncate text-xs text-destructive" title={d.errorMessage}>{d.errorMessage}</div>}
+                      {d.errorMessage && <div className="truncate text-xs text-destructive" title={d.errorMessage}>{d.errorMessage.split('\n')[0]}</div>}
                     </TableCell>
                     <TableCell className="font-mono text-xs">{d.branch}{d.prNumber ? ` #${d.prNumber}` : ''}</TableCell>
                     <TableCell>{statusLabel(d.trigger)}</TableCell>

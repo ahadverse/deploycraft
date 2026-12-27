@@ -8,6 +8,7 @@ import { siteHost } from '@/worker/core';
 import { projectFolder, refuseMalware } from '@/worker/jobs/build/source';
 import { envFile, planBuild } from '@/worker/jobs/build/static';
 
+const NAME = 'project-7';
 const settings = {
   nodeVersion: null,
   installCommand: null,
@@ -19,28 +20,29 @@ const vite = { ...nothing, packageJson: { scripts: { build: 'vite build' } }, np
 
 describe('static build plan (T12)', () => {
   it('only copies the files of a plain HTML site', () => {
-    const plan = planBuild(settings, nothing);
+    const plan = planBuild(settings, nothing, NAME);
     expect(plan.compiles).toBe(false);
     expect(plan.dockerfile).toContain('COPY . /srv');
     expect(plan.dockerfile).not.toContain('FROM node');
   });
 
   it('installs and builds a Node project, then serves dist', () => {
-    const plan = planBuild(settings, vite);
-    expect(plan.dockerfile).toContain('FROM node:24-alpine AS install');
-    expect(plan.dockerfile).toContain('COPY --from=build /app/dist /srv');
+    const plan = planBuild(settings, vite, NAME);
+    expect(plan.dockerfile).toContain('FROM node:24-alpine AS project-7-install');
+    expect(plan.dockerfile).toContain('COPY --from=project-7-build /app/dist /srv');
     expect(plan.files['install.sh']).toContain('npm ci');
     expect(plan.files['build.sh']).toContain('npm run build');
   });
 
   it('follows the lock file and the project settings', () => {
-    const pnpm = planBuild(settings, { ...vite, npmLock: false, pnpmLock: true });
+    const pnpm = planBuild(settings, { ...vite, npmLock: false, pnpmLock: true }, NAME);
     expect(pnpm.files['install.sh']).toContain('corepack enable');
     expect(pnpm.files['install.sh']).toContain('pnpm install --frozen-lockfile');
 
     const own = planBuild(
       { nodeVersion: 'v22.3', installCommand: 'i', buildCommand: 'b', outputDirectory: './out/' },
       vite,
+      NAME,
     );
     expect(own.dockerfile).toContain('FROM node:22.3-alpine');
     expect(own.dockerfile).toContain('/app/out /srv');
@@ -56,16 +58,29 @@ describe('static build plan (T12)', () => {
         dependencies: { next: '15', express: '5' },
       },
     };
-    const plan = planBuild(settings, next);
+    const plan = planBuild(settings, next, NAME);
     expect(plan).toMatchObject({ kind: 'server', framework: 'Next.js' });
     expect(plan.dockerfile).toContain('USER node');
     expect(plan.dockerfile).not.toContain('/srv');
     expect(plan.files['start.sh']).toMatch(/PORT=8080 .*\nexec npm run start\n$/);
 
     // Exported to files, or asked for files in the settings: no server.
-    const exported = planBuild(settings, { ...next, nextConfig: "output: 'export'" });
+    const exported = planBuild(settings, { ...next, nextConfig: "output: 'export'" }, NAME);
     expect(exported.dockerfile).toContain('/app/out /srv');
-    expect(planBuild({ ...settings, outputDirectory: 'out' }, next).kind).toBe('static');
+    expect(planBuild({ ...settings, outputDirectory: 'out' }, next, NAME).kind).toBe('static');
+  });
+
+  it('puts the project in every stage and command, so its build cache can be found', () => {
+    const server = {
+      ...vite,
+      packageJson: { scripts: { build: 'x', start: 'next start' }, dependencies: { next: '15' } },
+    };
+    for (const found of [nothing, vite, server]) {
+      const lines = planBuild(settings, found, NAME).dockerfile.split('\n');
+      for (const line of lines.filter((text) => /^(FROM|RUN) /.test(text))) {
+        expect(line).toMatch(/\bproject-7-(install|build|site)\b/);
+      }
+    }
   });
 
   it('knows where each framework writes its files', () => {
@@ -94,7 +109,7 @@ describe('static build plan (T12)', () => {
   });
 
   it('keeps user settings out of the Dockerfile', () => {
-    const plan = planBuild({ ...settings, buildCommand: 'x\nFROM evil' }, vite);
+    const plan = planBuild({ ...settings, buildCommand: 'x\nFROM evil' }, vite, NAME);
     expect(plan.dockerfile).not.toContain('evil');
 
     for (const bad of [
@@ -103,7 +118,7 @@ describe('static build plan (T12)', () => {
       { outputDirectory: 'dist /srv\nRUN id' },
       { nodeVersion: '24\nRUN id' },
     ]) {
-      expect(() => planBuild({ ...settings, ...bad }, vite)).toThrow();
+      expect(() => planBuild({ ...settings, ...bad }, vite, NAME)).toThrow();
     }
   });
 

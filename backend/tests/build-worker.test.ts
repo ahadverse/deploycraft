@@ -4,6 +4,7 @@ import type { DeploymentEvent } from '@deploycraft/shared';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encryptSecret } from '@/core/secrets';
 import type { Run } from '@/worker/core';
+import { errorIn } from '@/worker/core/cause';
 import { buildDeployment } from '@/worker/jobs/build';
 
 const dirs = await vi.hoisted(async () => {
@@ -164,6 +165,40 @@ describe('build worker (T12, T13)', () => {
     expect(calls.some((c) => c.startsWith('docker run'))).toBe(false);
     expect(await route()).toBeNull();
     expect(db.environment.update).not.toHaveBeenCalled();
+  });
+
+  it('says why a build failed, in the words of the app and not of Docker', async () => {
+    await build((command, args, options) => {
+      if (args[0] !== 'build' || args.includes('--target')) return fakeRun()(command, args, options);
+      for (const line of [
+        '#12 21.22   Collecting page data using 3 workers ...',
+        '#12 22.15 \u001b[31mError: Missing MONGODB_URI environment variable\u001b[39m',
+        '#12 22.67 Error: Failed to collect page data for /api/contacts',
+        'ERROR: failed to build: failed to solve: exit code: 1',
+      ]) {
+        options?.onLine?.(line);
+      }
+      return Promise.reject(new Error('"docker build" exited with code 1'));
+    });
+
+    const [reason, , ...tail] = (result().data.errorMessage as string).split('\n');
+    expect(reason).toBe(
+      'Missing MONGODB_URI environment variable. Add MONGODB_URI to the Environment variables, then deploy again.',
+    );
+    expect(tail.join('\n')).toContain('Failed to collect page data');
+    expect(tail.join('\n')).not.toContain('\u001b');
+  });
+
+  it.each([
+    ['#9 3.1 npm error Missing script: "build"', 'Missing script: "build"'],
+    ['#9 3.1 npm error code ERESOLVE', null],
+    ['#9 3.1 Type error: Property x does not exist', 'Type error: Property x does not exist'],
+    ['#9 3.1 sh: vite: not found', 'sh: vite: not found'],
+    ['#9 3.1 ReferenceError: foo is not defined', 'ReferenceError: foo is not defined'],
+    ['ERROR: failed to solve: exit code: 1', null],
+    ['✓ Compiled with 0 errors', null],
+  ])('reads the error in %s', (line, cause) => {
+    expect(errorIn(line)).toBe(cause);
   });
 
   it('keeps the old route when Caddy refuses the new one', async () => {

@@ -18,7 +18,8 @@ export function ProjectDangerZone({ project }: { project: Project }) {
     mutationFn: () => deleteProject(project.id),
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: ['project', project.id] });
-      void queryClient.invalidateQueries({ queryKey: ['projects'] });
+      // Its deployments, releases and the rest are on other pages too.
+      void queryClient.invalidateQueries({ refetchType: 'none' });
       router.push('/projects');
     },
   });
@@ -29,8 +30,10 @@ export function ProjectDangerZone({ project }: { project: Project }) {
         <CardTitle className="text-destructive">Danger zone</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          Deleting removes the project, its environments, deployments and domains. This cannot be undone.
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          Deleting takes the site offline and removes everything of this project: its address and
+          domains, environment variables, deployments, logs, releases, incidents, crons and
+          analytics. The GitHub repository is not touched. This cannot be undone.
         </p>
         <Button variant="destructive" onClick={() => setOpen(true)}>
           Delete project
@@ -44,7 +47,8 @@ export function ProjectDangerZone({ project }: { project: Project }) {
           title="Delete this project?"
           description={
             <>
-              Type <strong>{project.name}</strong> to confirm.
+              The site goes offline and all data of the project is deleted. Type{' '}
+              <strong>{project.name}</strong> to confirm.
             </>
           }
           confirmLabel="Delete project"

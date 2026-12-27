@@ -24,6 +24,7 @@ const db = vi.hoisted(() => ({
     update: vi.fn(),
     delete: vi.fn(),
   },
+  deployment: { findMany: vi.fn() },
   environment: {
     findUnique: vi.fn(),
     findMany: vi.fn(),
@@ -43,6 +44,9 @@ const github = vi.hoisted(() => ({
   readRepoFile: vi.fn(),
 }));
 vi.mock('@/core/github/app', () => github);
+
+const queue = vi.hoisted(() => ({ enqueueBuild: vi.fn(), stopBuild: vi.fn() }));
+vi.mock('@/core/queue', () => ({ ...queue, enqueueGithubEvent: vi.fn(), queueHealth: vi.fn() }));
 
 const OWNER = 7;
 const GITHUB_ID = 99;
@@ -223,6 +227,15 @@ describe('read and change projects (T11)', () => {
     expect(db.project.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 3 } }),
     );
+  });
+
+  it('deletes a project and stops the builds it has running', async () => {
+    db.project.findUnique.mockResolvedValue({ id: 3, userId: OWNER });
+    db.deployment.findMany.mockResolvedValue([{ id: 31 }]);
+    queue.stopBuild.mockRejectedValue(new Error('Redis is away'));
+    await request(app).delete('/api/v1/projects/3').set('Cookie', await as(OWNER)).expect(204);
+    expect(db.project.delete).toHaveBeenCalledWith({ where: { id: 3 } });
+    expect(queue.stopBuild).toHaveBeenCalledWith(31);
   });
 
   it('hides other users’ projects from every route', async () => {

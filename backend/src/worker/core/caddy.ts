@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { join } from 'node:path';
 import { config } from '@/core/config';
 import type { Run } from './exec';
+import { idsIn } from './ids';
 
 // T13: one Caddy file per environment. The main Caddyfile imports the whole folder.
 
@@ -107,4 +108,23 @@ export const moveRoutes = (hosts: Map<number, string>, run: Run): Promise<number
       throw error;
     }
     return moves.map((move) => move.environmentId);
+  });
+
+/** The ids of the environments that have a route. */
+export const routedEnvironments = async (): Promise<number[]> =>
+  idsIn(await readdir(config.CADDY_SITES_DIR).catch(() => []), /^env-(\d+)\.caddy$/);
+
+/** Takes sites offline: their addresses stop answering. */
+export const removeRoutes = (environmentIds: number[], run: Run): Promise<void> =>
+  inTurn(async () => {
+    const files = environmentIds.map((id) => join(config.CADDY_SITES_DIR, `env-${id}.caddy`));
+    const before = await Promise.all(files.map((file) => readFile(file, 'utf8')));
+    await Promise.all(files.map((file) => rm(file, { force: true })));
+    try {
+      await reload(run);
+    } catch (error) {
+      // Still served by the running config: put the files back, so the next try finds them.
+      await Promise.all(files.map((file, i) => writeFile(file, before[i]!)));
+      throw error;
+    }
   });

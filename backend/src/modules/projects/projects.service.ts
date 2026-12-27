@@ -22,7 +22,7 @@ import {
 import { hidesCode, SUSPECT_FILES } from '@/core/malware';
 import { decryptSecret, encryptSecret } from '@/core/secrets';
 import { siteHost, siteUrl } from '@/core/site';
-import { enqueueBuild } from '@/core/queue';
+import { enqueueBuild, stopBuild } from '@/core/queue';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
 
 const projectSelect = {
@@ -129,6 +129,10 @@ const updateProject = async (
   return prisma.project.update({ where: { id }, data, select: projectSelect });
 };
 
+/**
+ * Everything stored for the project goes with its row (the database cascades). The worker then
+ * takes its sites, addresses and images off the server within a minute (worker/jobs/remove).
+ */
 const deleteProject = async (id: number, reqUser: IRequestUser) => {
   const existing = await prisma.project.findUnique({
     where: { id },
@@ -137,7 +141,13 @@ const deleteProject = async (id: number, reqUser: IRequestUser) => {
   if (!existing) throw notFound('Project not found');
   assertOwnership(reqUser, existing.userId);
 
+  const running = await prisma.deployment.findMany({
+    where: { projectId: id, status: { in: ['PENDING', 'BUILDING'] } },
+    select: { id: true },
+  });
   await prisma.project.delete({ where: { id } });
+  // A build that cannot be told finds its deployment gone, and never goes live.
+  await Promise.allSettled(running.map((deployment) => stopBuild(deployment.id)));
 };
 
 const PRODUCTION = 'production';

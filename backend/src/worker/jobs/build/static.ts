@@ -46,7 +46,7 @@ function outputPath(value: string): string {
   return path;
 }
 
-const serve = (copy: string) => `FROM caddy:2.11-alpine
+const serve = (name: string, copy: string) => `FROM caddy:2.11-alpine AS ${name}-site
 ${copy}
 COPY --from=deploycraft Caddyfile /etc/caddy/Caddyfile
 ENV XDG_CONFIG_HOME=/tmp XDG_DATA_HOME=/tmp
@@ -80,8 +80,13 @@ const startScript = (start: string) =>
     `exec ${start}`,
   ]);
 
-/** What a blank setting becomes is decided by detectBuild, the same as on the New project page. */
-export function planBuild(settings: BuildSettings, found: ProjectFiles): SitePlan {
+/**
+ * What a blank setting becomes is decided by detectBuild, the same as on the New project page.
+ *
+ * `name` (project-7) is in every stage and command, because that is all Docker's build cache keeps
+ * of where a layer came from: it is how a deleted project's cache is found (jobs/remove).
+ */
+export function planBuild(settings: BuildSettings, found: ProjectFiles, name: string): SitePlan {
   const detected = detectBuild(found);
   const { framework } = detected;
   const compiles = Boolean(
@@ -94,7 +99,7 @@ export function planBuild(settings: BuildSettings, found: ProjectFiles): SitePla
       kind: 'static',
       framework,
       compiles,
-      dockerfile: serve(`COPY ${output} /srv`),
+      dockerfile: serve(name, `COPY ${output} /srv`),
       files: { Caddyfile: SITE_CADDYFILE },
     };
   }
@@ -110,15 +115,15 @@ export function planBuild(settings: BuildSettings, found: ProjectFiles): SitePla
       ? []
       : ['export COREPACK_ENABLE_DOWNLOAD_PROMPT=0', 'corepack enable'];
 
-  const compile = `FROM node:${nodeVersion}-alpine AS install
+  const compile = `FROM node:${nodeVersion}-alpine AS ${name}-install
 WORKDIR /app
 COPY . .
-ARG CACHE_KEY
+ARG CACHE_ID
 COPY --from=deploycraft install.sh build.sh /deploycraft/
-RUN ${SECRET} sh /deploycraft/install.sh
+RUN ${SECRET} : ${name}-install && sh /deploycraft/install.sh
 
-FROM install AS build
-RUN ${SECRET} sh /deploycraft/build.sh
+FROM ${name}-install AS ${name}-build
+RUN ${SECRET} : ${name}-build && sh /deploycraft/build.sh
 `;
   const files = {
     // corepack writes its shims into the image, so build.sh finds them too.
@@ -133,10 +138,10 @@ RUN ${SECRET} sh /deploycraft/build.sh
       framework,
       compiles,
       dockerfile: `${compile}
-FROM node:${nodeVersion}-alpine
+FROM node:${nodeVersion}-alpine AS ${name}-site
 WORKDIR /app
-RUN chown node:node /app
-COPY --from=build --chown=node:node /app /app
+RUN : ${name}-site && chown node:node /app
+COPY --from=${name}-build --chown=node:node /app /app
 COPY --from=deploycraft start.sh /deploycraft/
 USER node
 EXPOSE ${SITE_PORT}
@@ -152,7 +157,7 @@ CMD ["sh", "/deploycraft/start.sh"]
     framework,
     compiles,
     dockerfile: `${compile}
-${serve(`COPY --from=build /app/${output} /srv`)}`,
+${serve(name, `COPY --from=${name}-build /app/${output} /srv`)}`,
     files: { ...files, Caddyfile: SITE_CADDYFILE },
   };
 }

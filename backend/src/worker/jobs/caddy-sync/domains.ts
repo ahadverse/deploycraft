@@ -5,6 +5,7 @@ import { prisma } from '@/core/db';
 import { logger } from '@/core/logger';
 import type { Run } from '@/worker/core';
 import { SITE_PORT } from '../build/static';
+import { removeDeleted } from '../remove';
 import { syncSiteAddresses } from './routes';
 
 // T40: one Caddy file per verified custom domain. Caddy gets its certificate on the first
@@ -114,21 +115,22 @@ export async function checkCertificates(now = Date.now()): Promise<void> {
   }
 }
 
-/** Every minute: changed addresses, routes of custom domains, then certificates. */
+/** Every minute, each on its own: one that fails does not hold up the others. */
 export function startDomainSync(run: Run): () => void {
+  const jobs = {
+    'Site addresses': () => syncSiteAddresses(run),
+    'Custom domains': () => syncDomainRoutes(run),
+    'Deleted projects': () => removeDeleted(run),
+    Certificates: () => checkCertificates(),
+  };
   let busy = false;
   const tick = async () => {
     if (busy) return;
     busy = true;
-    try {
-      await syncSiteAddresses(run);
-      await syncDomainRoutes(run);
-      await checkCertificates();
-    } catch (error) {
-      logger.error(`Domain sync failed: ${(error as Error).message}`);
-    } finally {
-      busy = false;
+    for (const [name, job] of Object.entries(jobs)) {
+      await job().catch((error: Error) => logger.error(`${name} not synced: ${error.message}`));
     }
+    busy = false;
   };
   void tick();
   const timer = setInterval(() => void tick(), 60_000);

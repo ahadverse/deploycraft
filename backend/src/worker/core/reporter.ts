@@ -1,7 +1,9 @@
+import { stripVTControlCharacters } from 'node:util';
 import type { DeploymentEvent } from '@deploycraft/shared';
 import { prisma } from '@/core/db';
 import { logger } from '@/core/logger';
 import type { DeploymentStatus, DeploymentStepName } from '@/generated/prisma/enums';
+import { errorIn } from './cause';
 
 export type Publish = (event: DeploymentEvent) => Promise<unknown>;
 
@@ -15,6 +17,8 @@ export function createReporter(deploymentId: number, publish: Publish) {
   let seq = 0;
   let mask = (line: string) => line;
   const tail: string[] = [];
+  /** The first error the current step printed: later ones tend to follow from it. */
+  let cause: string | null = null;
 
   // T30: a log line is saved before it is published, and events leave in order. A live
   // viewer reads the saved lines, then follows the channel, so it misses nothing.
@@ -78,7 +82,8 @@ export function createReporter(deploymentId: number, publish: Publish) {
 
     log(line: string) {
       // Mask first: cutting a line could leave half a secret that no longer matches.
-      const safe = mask(line).slice(0, MAX_LINE);
+      const safe = mask(stripVTControlCharacters(line)).slice(0, MAX_LINE);
+      cause ??= errorIn(safe);
       tail.push(safe);
       if (tail.length > TAIL_LINES) tail.shift();
       seq += 1;
@@ -88,6 +93,7 @@ export function createReporter(deploymentId: number, publish: Publish) {
     },
 
     tail: () => tail.join('\n'),
+    cause: () => cause,
 
     /** Resolves once every line so far is saved and every event sent. */
     drain: () => enqueue(flushLogs),
@@ -101,6 +107,7 @@ export function createReporter(deploymentId: number, publish: Publish) {
     },
 
     async step<T>(name: DeploymentStepName, work: () => Promise<T>): Promise<T> {
+      cause = null;
       const { id } = await prisma.deploymentStep.create({
         data: { deploymentId, name, status: 'RUNNING', startedAt: new Date() },
         select: { id: true },

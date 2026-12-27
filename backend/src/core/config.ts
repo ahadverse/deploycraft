@@ -41,6 +41,8 @@ const schema = z.object({
 
   // Build worker (T12): the registry it pushes to, as the Docker daemon sees it.
   REGISTRY_URL: z.string().min(1).default('localhost:5000'),
+  // Its container, to delete the images of a deleted project.
+  REGISTRY_CONTAINER: z.string().min(1).default('deploycraft-registry-1'),
 
   // Routing (T13): a site is served at <project-slug>.<APPS_DOMAIN>.
   APPS_DOMAIN: z.hostname().default('localhost'),

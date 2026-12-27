@@ -10,6 +10,8 @@ import { notifyUser } from '@/modules/notifications/notifications.sender';
 import {
   createReporter,
   prepareBuildEnv,
+  pushImage,
+  withHint,
   type Publish,
   type Reporter,
   type Run,
@@ -95,20 +97,21 @@ async function pipeline(
   const folder = await projectFolder(clone, project.rootDirectory);
   await refuseMalware(clone);
   if (folder !== clone) await refuseMalware(folder);
-  const plan = planBuild(project, await inspectProject(folder));
+  const name = `project-${project.id}`;
+  const plan = planBuild(project, await inspectProject(folder), name);
   reporter.log(
     `Detected ${plan.framework ?? (plan.compiles ? 'a Node project' : 'plain files')}: ${
       plan.kind === 'server' ? 'runs as a Node server' : 'served as static files'
     }`,
   );
-  const image = `${config.REGISTRY_URL}/project-${project.id}:${deployment.id}`;
+  const image = `${config.REGISTRY_URL}/${name}:${deployment.id}`;
 
   await writeFile(join(secrets, 'buildenv'), envContent, { mode: 0o600 });
   await writeFile(join(meta, 'Dockerfile'), plan.dockerfile);
   // Used instead of the repo's own .dockerignore.
   await writeFile(join(meta, 'Dockerfile.dockerignore'), '**/node_modules\n**/.git\n');
-  for (const [name, content] of Object.entries(plan.files)) {
-    await writeFile(join(meta, name), content);
+  for (const [file, content] of Object.entries(plan.files)) {
+    await writeFile(join(meta, file), content);
   }
 
   // A secret's content is not part of Docker's cache key: this makes a changed variable rebuild.
@@ -126,7 +129,7 @@ async function pipeline(
         ...(plan.compiles
           ? [
               '--build-arg',
-              `CACHE_KEY=${cacheKey}`,
+              `CACHE_ID=${cacheKey}`,
               '--secret',
               `id=buildenv,src=${join(secrets, 'buildenv')}`,
             ]
@@ -138,16 +141,23 @@ async function pipeline(
     );
 
   if (plan.compiles) {
-    await reporter.step('INSTALL', () => dockerBuild('--target', 'install'));
+    await reporter.step('INSTALL', () => dockerBuild('--target', `${name}-install`));
   } else {
     await reporter.skip('INSTALL');
   }
   // With no commands to run this only copies the files into the image.
   await reporter.step('BUILD', () => dockerBuild('--tag', image));
-  await reporter.step('PUSH', () => run('docker', ['push', image], options));
+  await reporter.step('PUSH', () => pushImage(image, run, options));
 
   const url = await goLive({ ...release, image }, { run, reporter, signal });
   return { image, url };
+}
+
+/** A command that failed only has an exit code: the cause is what it printed. */
+function why(message: string, cause: string | null): string {
+  if (!cause) return message;
+  if (/exited with code \d+$/.test(message)) return withHint(cause);
+  return message.startsWith('The app did not start') ? `The app did not start: ${withHint(cause)}` : message;
 }
 
 function failure(error: unknown, signal: AbortSignal, reporter: Reporter) {
@@ -157,7 +167,7 @@ function failure(error: unknown, signal: AbortSignal, reporter: Reporter) {
       ? { status: 'FAILED' as const, message: 'The build took longer than 10 minutes' }
       : { status: 'CANCELLED' as const, message: null };
   }
-  const reason = error instanceof Error ? error.message : String(error);
+  const reason = why(error instanceof Error ? error.message : String(error), reporter.cause());
   // Only build errors are written for the user; the log tail shows what a command said.
   const tail = reporter.tail();
   return { status: 'FAILED' as const, message: tail ? `${reason}\n\n${tail}` : reason };

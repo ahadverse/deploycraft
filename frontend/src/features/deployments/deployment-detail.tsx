@@ -2,9 +2,10 @@
 
 import { subscribeToEvents } from '@deploycraft/api-client';
 import { MALWARE_FOUND } from '@deploycraft/shared';
-import { Card, CardContent, CardHeader, CardTitle, EmptyState, Skeleton } from '@deploycraft/ui';
+import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Skeleton } from '@deploycraft/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Rocket } from 'lucide-react';
+import { KeyRound, Rocket } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Detail, Details } from '@/components/details';
 import { MalwareNotice } from '@/components/malware-notice';
@@ -78,6 +79,38 @@ const LOG_TABS = [
   { id: 'build', label: 'Build log' },
   { id: 'runtime', label: 'Runtime logs' },
 ] as const;
+
+/** Why it failed: the reason first, what the log said last folded under it. */
+function FailureCard({ projectId, message }: { projectId: number; message: string }) {
+  const [reason = message, ...rest] = message.split('\n');
+  const tail = rest.join('\n').trim();
+  return (
+    <Card className="ring-destructive/40">
+      <CardHeader>
+        <CardTitle className="text-destructive">Deployment failed</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="font-medium wrap-break-word">{reason}</p>
+        {/environment variables/i.test(reason) && (
+          <Button render={<Link href={`/projects/${projectId}/settings?tab=env`} />}>
+            <KeyRound />
+            Add environment variables
+          </Button>
+        )}
+        {tail && (
+          <details className="group">
+            <summary className="w-fit text-sm text-muted-foreground hover:text-foreground">
+              End of the log
+            </summary>
+            <pre className="mt-2 rounded-lg bg-destructive/5 p-3 font-mono text-xs break-all whitespace-pre-wrap">
+              {tail}
+            </pre>
+          </details>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 /** T29: one deployment with its steps, live build log and actions. */
 export function DeploymentDetail({ id }: { id: number }) {
@@ -154,16 +187,7 @@ export function DeploymentDetail({ id }: { id: number }) {
       ) : (
         d.status === 'FAILED' &&
         d.errorMessage && (
-          <Card className="ring-destructive/40">
-            <CardHeader>
-              <CardTitle className="text-destructive">Deployment failed</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <pre className="rounded-lg bg-destructive/5 p-3 font-mono text-xs break-all whitespace-pre-wrap">
-                {d.errorMessage}
-              </pre>
-            </CardContent>
-          </Card>
+          <FailureCard projectId={d.projectId} message={d.errorMessage} />
         )
       )}
 
