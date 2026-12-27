@@ -3,6 +3,7 @@ import {
   BUILD_QUEUE,
   buildJobSchema,
   deploymentChannel,
+  SITE_ADDRESS_CHANNEL,
   type BuildJob,
 } from '@deploycraft/shared';
 import { Worker } from 'bullmq';
@@ -11,6 +12,7 @@ import { config } from '@/core/config';
 import { prisma } from '@/core/db';
 import { logger } from '@/core/logger';
 import { buildDeployment, type BuildDeps } from './jobs/build';
+import { syncSiteAddresses } from './jobs/caddy-sync/routes';
 
 export const BUILD_CONCURRENCY = 2;
 
@@ -28,9 +30,15 @@ export function startBuildWorker(deps: Omit<BuildDeps, 'publish'>) {
   const subscriber = connect();
 
   const running = new Map<number, AbortController>();
-  subscriber.on('message', (_channel, id) => running.get(Number(id))?.abort());
-  subscriber.subscribe(BUILD_CANCEL_CHANNEL).catch((error: Error) => {
-    logger.error(`Cannot listen for cancellations: ${error.message}`);
+  subscriber.on('message', (channel, id) => {
+    if (channel === BUILD_CANCEL_CHANNEL) running.get(Number(id))?.abort();
+    else
+      syncSiteAddresses(deps.run).catch((error: Error) =>
+        logger.error(`Site addresses not synced: ${error.message}`),
+      );
+  });
+  subscriber.subscribe(BUILD_CANCEL_CHANNEL, SITE_ADDRESS_CHANNEL).catch((error: Error) => {
+    logger.error(`Cannot listen for messages from the API: ${error.message}`);
   });
 
   const worker = new Worker<BuildJob>(

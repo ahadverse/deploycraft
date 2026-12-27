@@ -50,7 +50,9 @@ export function AddressCard({
         ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       );
       setEditing(false);
-      toast.success(live ? 'Address changed. It works in about a minute.' : 'Address changed.');
+      toast.success(
+        live ? 'Address changed. It is ready in about 10 seconds.' : 'Address changed.',
+      );
     },
   });
   const problem =

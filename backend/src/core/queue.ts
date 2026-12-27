@@ -3,6 +3,7 @@ import {
   BUILD_CANCEL_CHANNEL,
   BUILD_QUEUE,
   GITHUB_EVENTS_QUEUE,
+  SITE_ADDRESS_CHANNEL,
   type BuildJob,
   type GithubEventJob,
 } from '@deploycraft/shared';
@@ -101,12 +102,27 @@ export async function stopBuild(deploymentId: number): Promise<void> {
   );
 }
 
+/** The connection takes no commands before it is ready, and it is opened on first use. */
+async function readyConnection(): Promise<Redis> {
+  const { connection } = queues();
+  if (connection.status !== 'ready')
+    await once(connection, 'ready', { signal: AbortSignal.timeout(2_000) });
+  return connection;
+}
+
+/** Tells the worker to move a project's sites now. Unheard, it still does so within a minute. */
+export async function siteAddressChanged(projectId: number): Promise<void> {
+  try {
+    await (await readyConnection()).publish(SITE_ADDRESS_CHANNEL, String(projectId));
+  } catch (error) {
+    logger.warn(`Worker not told about a new address: ${(error as Error).message}`);
+  }
+}
+
 /** What the worker measured last on a project's containers. Null: not running, or no Redis. */
 export async function liveUsage(projectId: number): Promise<LiveUsage | null> {
   try {
-    const { connection } = queues();
-    if (connection.status !== 'ready')
-      await once(connection, 'ready', { signal: AbortSignal.timeout(2_000) });
+    const connection = await readyConnection();
     const value = await connection.get(liveUsageKey(projectId));
     return value ? (JSON.parse(value) as LiveUsage) : null;
   } catch (error) {

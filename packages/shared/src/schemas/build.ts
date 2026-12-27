@@ -10,6 +10,8 @@ import { dateTimeSchema, idSchema } from './fields';
 export const BUILD_QUEUE = 'builds';
 /** A deployment id published here stops its running build. */
 export const BUILD_CANCEL_CHANNEL = 'builds:cancel';
+/** A project id published here moves its live sites to the project's new address. */
+export const SITE_ADDRESS_CHANNEL = 'sites:address';
 /** Where the worker publishes everything about one deployment (read by T24 and T30). */
 export const deploymentChannel = (deploymentId: number) => `deployment:${deploymentId}`;
 
