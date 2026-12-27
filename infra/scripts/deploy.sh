@@ -13,7 +13,7 @@ fail() {
 # Refuse a checkout carrying the code injected into the remote branches.
 bash infra/scripts/scan.sh || fail "not deploying."
 
-[ -f infra/.env ] || fail "infra/.env is missing. Copy infra/.env.example and fill it in."
+[ -f infra/.env ] || fail "infra/.env is missing. infra/README.md lists its settings."
 
 # The env var key, where Compose looks for it (a relative path is relative to infra/).
 key=$(grep -E '^SECRETS_KEY_PATH=' infra/.env | tail -n 1 | cut -d= -f2- || true)

@@ -1,4 +1,4 @@
-# Platform stack. Secrets come from infra/.env (see .env.example).
+# Platform stack. Secrets come from infra/.env (see README.md).
 # Only Caddy is open to the network; Grafana and GlitchTip listen on localhost only.
 name: deploycraft
 

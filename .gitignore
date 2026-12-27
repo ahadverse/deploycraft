@@ -9,7 +9,6 @@ next-env.d.ts
 *.log
 *.pem
 *.key
-!**/.env.example
 backend/src/generated/
 # Prisma agent skills (auto-generated per developer)
 backend/.agents/
@@ -26,6 +25,5 @@ config.bat
 # Local environment files
 .env
 .env.*
-!.env.example
 !.env.*.example
 vps.md

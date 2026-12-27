@@ -6,7 +6,7 @@
 
 Docker Engine ও Compose plugin লাগবে (Windows-এ WSL-এর ভেতরে বা Docker Desktop)। সব command repo root থেকে।
 
-1. `cp infra/.env.example infra/.env`, তারপর পাঁচটা secret (`openssl rand -hex 32`) আর GitHub OAuth App-এর client ID ও secret বসান।
+1. `infra/.env` ফাইল বানান। তাতে পাঁচটা secret (প্রতিটা `openssl rand -hex 32`): `POSTGRES_PASSWORD`, `GLITCHTIP_DB_PASSWORD`, `GLITCHTIP_SECRET_KEY`, `GRAFANA_ADMIN_PASSWORD`, `JWT_SECRET`, আর GitHub OAuth App-এর `GITHUB_CLIENT_ID` ও `GITHUB_CLIENT_SECRET`।
 2. Env var encryption key বানান: `openssl rand -hex 32 > infra/env.key` (git-এ যায় না; অন্য জায়গায় রাখলে `SECRETS_KEY_PATH`-এ path দিন)। Server-এ file-টা uid 1000-এর পড়ার মতো হতে হবে। একটা offline copy রাখুন: হারালে save করা env var আর পড়া যাবে না।
 3. `docker compose -f infra/docker-compose.yml up -d --build --wait`
 4. বন্ধ করতে `docker compose -f infra/docker-compose.yml down` (`-v` দিলে data-ও মুছে যায়)।
@@ -148,16 +148,15 @@ sudo bash infra/scripts/server-setup.sh
 ### ৫. `infra/.env` ও key
 
 ```bash
-cp infra/.env.example infra/.env
 openssl rand -hex 32 > infra/env.key
 sudo chown 1000:1000 infra/env.key && sudo chmod 400 infra/env.key
 ```
 
-`infra/.env`-এ:
+`infra/.env` ফাইলে:
 
 | Setting | মান |
 |---|---|
-| পাঁচটা secret | প্রতিটা `openssl rand -hex 32` |
+| `POSTGRES_PASSWORD`, `GLITCHTIP_DB_PASSWORD`, `GLITCHTIP_SECRET_KEY`, `GRAFANA_ADMIN_PASSWORD`, `JWT_SECRET` | প্রতিটা `openssl rand -hex 32` |
 | `SITE_ADDRESS` | `example.com` |
 | `ADMIN_ADDRESS` | `admin.example.com` |
 | `FRONTEND_URL` | `https://example.com` |

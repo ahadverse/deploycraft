@@ -4,6 +4,7 @@ import { Brand } from '@/components/brand';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { navLinks } from './content';
 import { Container } from './parts';
+import { Screens } from './screens';
 import {
   Analytics,
   Audit,
@@ -53,6 +54,7 @@ export function LandingPage() {
 
       <main>
         <Hero />
+        <Screens />
         <HowItWorks />
         <Pipeline />
         <Deployments />
