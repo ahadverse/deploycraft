@@ -1,7 +1,8 @@
-# The admin API is private to the Compose networks and is not host-published.
 {
 	metrics
-	admin 0.0.0.0:2019
+	# Localhost only: user sites share the `apps` network with Caddy, and the Admin API can
+	# replace the whole config. The worker reloads through `docker exec`, inside this container.
+	admin localhost:2019
 	# T40: certificates for custom domains are issued on the first visit, and only for
 	# domains the API says are verified.
 	on_demand_tls {

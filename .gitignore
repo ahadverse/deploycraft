@@ -26,3 +26,4 @@ config.bat
 .env.*
 !.env.example
 !.env.*.example
+vps.md

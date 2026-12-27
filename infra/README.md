@@ -14,7 +14,7 @@ Docker Engine ও Compose plugin লাগবে (Windows-এ WSL-এর ভে�
 | ঠিকানা | কী |
 |---|---|
 | http://localhost/ | Dashboard |
-| http://localhost/admin/ | Admin panel |
+| http://localhost:8080 | Admin panel |
 | http://localhost/api/v1/health | API |
 | http://localhost:3001 | Grafana (user `admin`, password `.env`-এ) |
 | http://localhost:8000 | GlitchTip (প্রথম account বানানোর পর sign-up বন্ধ) |
@@ -23,7 +23,7 @@ Docker Engine ও Compose plugin লাগবে (Windows-এ WSL-এর ভে�
 
 | Service | কাজ |
 |---|---|
-| `caddy` | বাইরে খোলা একমাত্র service। `/api/*` ও `/webhooks/*` → `api`, `/admin/*` → `admin`, বাকি → `web` |
+| `caddy` | বাইরে খোলা একমাত্র service। `/api/*` ও `/webhooks/*` → `api`, বাকি → `web`; `ADMIN_ADDRESS`-এ (local `:8080`) → `admin` |
 | `api`, `web`, `admin` | আমাদের তিনটা app |
 | `worker` | GitHub event ও deployment queue; build, sandbox container চালানো, health check ও active deployment নির্বাচন |
 | `migrate` | `prisma migrate deploy` ও plan seed চালিয়ে বন্ধ হয়; তারপর `api` চালু হয় |
@@ -92,11 +92,138 @@ Code কোথায়:
 - `backend/src/modules/webhooks`: `handleGithubDelivery` HMAC যাচাই করে job queue করে। Route-টার **raw body** দরকার, তাই `app.ts`-এ সেটা `express.json()`-এর **আগে** বসানো।
 - Queue `github-events`, job-এর shape `githubEventJobSchema` (`packages/shared`)। Delivery ID-ই job ID, তাই একই delivery দুবার এলে একটাই job।
 
-## এখনো বাকি (server পেলে)
+## Server-এ deploy
 
-- Deploy workflow ও staging।
-- User site-এর জন্য wildcard DNS ও certificate (`APPS_DOMAIN`, `APPS_SCHEME=https`)।
-- Domain: `SITE_ADDRESS` ও DNS-01 wildcard certificate।
-- Cloudflare-এর পেছনে Caddy-তে `trusted_proxies` ও `client_ip_headers CF-Connecting-IP`, নইলে API Cloudflare-এর IP দেখবে।
-- Firewall: Docker-এর publish করা port `ufw` মানে না, তাই "শুধু Cloudflare" নিয়ম `DOCKER-USER` chain-এ দিতে হবে।
-- API এখন Postgres-এর মূল user দিয়ে connect করে। T27-এর (audit log অপরিবর্তনীয়) আগে আলাদা app role লাগবে।
+নিচে `example.com` আপনার domain। Server: Ubuntu 24.04, কমপক্ষে 2 vCPU, 4 GB RAM, 60 GB SSD (ভালো: 4 vCPU, 8 GB)।
+
+### ১. DNS
+
+তিনটা A record, সবগুলো server-এর IPv4-এ:
+
+| Record | কী |
+|---|---|
+| `example.com` | Dashboard ও API |
+| `admin.example.com` | Admin panel |
+| `*.apps.example.com` | User-এর site (`<project-slug>.apps.example.com`) |
+
+User site-এর জন্য `example.com` নয়, আলাদা `apps.example.com` ব্যবহার করুন: নইলে `admin` নামের project আর admin panel একই ঠিকানা চাইবে, আর Caddy পুরো config ফেলে দেবে।
+
+Cloudflare হলে record-গুলো **DNS only** (ধূসর মেঘ) রাখুন: Caddy নিজেই HTTPS certificate নেয়, আর API তখন user-এর আসল IP দেখে।
+
+### ২. GitHub
+
+Production-এর জন্য local-এরগুলো থেকে আলাদা দুটো app:
+
+- **OAuth App** (login): Homepage `https://example.com`, callback `https://example.com/api/v1/auth/github/callback`।
+- **GitHub App**: উপরের [GitHub App (T08)](#github-app-t08) অংশ, Webhook URL `https://example.com/webhooks/github`। যে repo deploy হবে, সেখানে install করুন।
+- Google login চাইলে Google Cloud Console-এ callback `https://example.com/api/v1/auth/google/callback`।
+
+### ৩. Code server-এ আনা
+
+Remote branch-গুলোতে বারবার malware ঢোকানো হয়েছে, তাই পরিষ্কার জানা local branch থেকে পাঠানোই নিরাপদ। PC-তে repo root থেকে:
+
+```bash
+git archive --format=tar.gz -o deploycraft.tar.gz ahad
+scp deploycraft.tar.gz <user>@<server-ip>:~
+```
+
+Server-এ:
+
+```bash
+sudo mkdir -p /var/www/deploycraft && sudo chown "$USER" /var/www/deploycraft
+tar -xzf ~/deploycraft.tar.gz -C /var/www/deploycraft && cd /var/www/deploycraft
+```
+
+`git clone` করলেও চলে। দুই ক্ষেত্রেই `deploy.sh` আগে চেনা malware খোঁজে, পেলে deploy করে না।
+
+### ৪. Server একবার প্রস্তুত করা
+
+```bash
+sudo bash infra/scripts/server-setup.sh
+```
+
+এটা Docker ও Compose বসায়, user container-এর log-এর সীমা দেয়, 4 GB swap বানায় (না থাকলে), firewall-এ শুধু SSH, 80 ও 443 খোলে, আর রোজকার backup ও সাপ্তাহিক image পরিষ্কারের cron বসায়। শেষে logout করে আবার login করুন, যাতে `sudo` ছাড়া `docker` চলে।
+
+### ৫. `infra/.env` ও key
+
+```bash
+cp infra/.env.example infra/.env
+openssl rand -hex 32 > infra/env.key
+sudo chown 1000:1000 infra/env.key && sudo chmod 400 infra/env.key
+```
+
+`infra/.env`-এ:
+
+| Setting | মান |
+|---|---|
+| পাঁচটা secret | প্রতিটা `openssl rand -hex 32` |
+| `SITE_ADDRESS` | `example.com` |
+| `ADMIN_ADDRESS` | `admin.example.com` |
+| `FRONTEND_URL` | `https://example.com` |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Production OAuth App থেকে |
+| `GITHUB_CALLBACK_URL` | `https://example.com/api/v1/auth/github/callback` |
+| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET` | Production GitHub App থেকে |
+| `APPS_DOMAIN`, `APPS_SCHEME` | `apps.example.com`, `https` |
+| `SERVER_IP` | Server-এর IPv4 |
+| `GOOGLE_*` | ঐচ্ছিক |
+
+`env.key` আর `infra/.env`-এর একটা copy server-এর বাইরে (password manager) রাখুন। Key হারালে save করা env var আর পড়া যাবে না।
+
+### ৬. চালু করা
+
+```bash
+bash infra/scripts/deploy.sh
+```
+
+প্রথমবার ১০–১৫ মিনিট লাগে। Migration নিজে চলে। তারপর প্রথম admin account:
+
+```bash
+docker compose -f infra/docker-compose.yml --profile tools run --rm admin-create --email you@example.com --name "Your Name"
+```
+
+Password একবারই দেখায়। ভুলে গেলে একই command-এ `--name`-এর বদলে `--reset-password`।
+
+### ৭. যাচাই
+
+- `https://example.com/api/v1/health` → 200
+- `https://example.com` → GitHub দিয়ে login
+- `https://admin.example.com` → admin login
+- একটা project import করে deploy → `https://<project-slug>.apps.example.com`। নতুন site-এর certificate প্রথমবার কয়েক সেকেন্ড নেয়।
+
+Grafana ও GlitchTip শুধু server-এর ভেতরে খোলা। PC থেকে SSH tunnel দিয়ে:
+
+```bash
+ssh -L 3001:localhost:3001 -L 8000:localhost:8000 <user>@<server-ip>
+```
+
+তারপর http://localhost:3001 ও http://localhost:8000।
+
+### Update
+
+নতুন code ধাপ ৩-এর মতো আনুন (বা `git pull`), তারপর আবার `bash infra/scripts/deploy.sh`। শুধু বদলানো service নতুন করে build ও restart হয়।
+
+### Backup
+
+প্রতিদিন রাত ৩টায় `/var/backups/deploycraft`-এ দুটো database-এর dump, `env.key` আর `infra/.env`; ১৪ দিনের dump থাকে। Log: `/var/log/deploycraft-backup.log`। হাতে: `sudo bash infra/scripts/backup.sh`।
+
+এগুলো একই server-এ, তাই server গেলে backup-ও যায়। মাঝে মাঝে PC-তে নামান:
+
+```bash
+ssh <user>@<server-ip> "sudo tar -C /var/backups -cz deploycraft" > deploycraft-backup.tar.gz
+```
+
+Restore (stack চালু অবস্থায়):
+
+```bash
+docker compose -f infra/docker-compose.yml exec -T postgres pg_restore -U deploycraft -d deploycraft --clean --if-exists < deploycraft-<সময়>.dump
+```
+
+### জেনে রাখুন
+
+Deploy আটকায় না, কিন্তু user বাড়ার আগে দেখতে হবে:
+
+- Worker Docker socket সরাসরি পায়, যা host-এ root-এর সমান। উপরে যে socket proxy-র কথা আছে, সেটা compose-এ এখনো নেই (T22)।
+- API Postgres-এর মূল user দিয়ে connect করে। T27-এর আগে আলাদা app role লাগবে।
+- Registry পুরনো image কখনো মোছে না: `registry-data` volume বাড়তেই থাকে।
+- প্রতিটা user site নিজের certificate নেয়। Let's Encrypt একটা domain-এ সপ্তাহে ৫০টা দেয়; এর বেশি নতুন site লাগলে wildcard certificate (DNS-01, DNS plugin সহ custom Caddy build) লাগবে।
+- Path-ভিত্তিক routing-এর code (`caddy-routing.ts`, `CADDY_ADMIN_URL`) এখন কোথাও ডাকা হয় না; চালু routing subdomain-ভিত্তিক (`caddy.ts`)।

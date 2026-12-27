@@ -43,6 +43,8 @@ ENV NODE_ENV=production
 WORKDIR /repo
 COPY --from=prod-deps /repo ./
 COPY --from=build /repo/backend/dist backend/dist
+# Read from disk at run time (DORA metrics), so it is not in the bundle.
+COPY backend/prisma/queries backend/prisma/queries
 WORKDIR /repo/backend
 USER node
 EXPOSE 4000
