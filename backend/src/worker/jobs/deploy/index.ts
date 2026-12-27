@@ -28,6 +28,7 @@ export class Superseded extends Error {}
 
 export interface Release {
   deploymentId: number;
+  userId: number;
   projectId: number;
   environmentId: number;
   slug: string;
@@ -95,7 +96,7 @@ export async function goLive(
   release: Release,
   { run, reporter, signal }: { run: Run; reporter: Reporter; signal: AbortSignal },
 ): Promise<string> {
-  const { deploymentId, projectId, environmentId } = release;
+  const { deploymentId, userId, projectId, environmentId } = release;
   const container = `dc-p${projectId}-e${environmentId}-d${deploymentId}`;
   const host = siteHost(release.slug, release.environmentName);
   const remove = () => run('docker', ['rm', '--force', container]).catch(() => {});
@@ -175,7 +176,10 @@ export async function goLive(
         await syncSiteAddresses(run).catch((error: Error) =>
           logger.warn(`Changed addresses not moved yet: ${error.message}`),
         );
-        await setRoute({ environmentId, host, upstream: `${container}:${SITE_PORT}` }, run);
+        await setRoute(
+          { environmentId, host, userId, projectId, upstream: `${container}:${SITE_PORT}` },
+          run,
+        );
         await prisma.environment.update({
           where: { id: environmentId },
           data: { currentDeploymentId: deploymentId, status: 'HEALTHY' },

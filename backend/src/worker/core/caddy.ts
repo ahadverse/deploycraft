@@ -8,6 +8,19 @@ import { idsIn } from './ids';
 
 const siteAddress = (host: string) => (config.APPS_SCHEME === 'http' ? `http://${host}` : host);
 
+/** Makes Caddy write down the visits of a site, for the account they count for. */
+export const meterLine = (userId: number, projectId: number) =>
+  `\timport usage u${userId}-p${projectId}\n`;
+
+export interface Site {
+  host: string;
+  userId: number;
+  projectId: number;
+}
+
+const siteFile = ({ host, userId, projectId }: Site, upstream: string) =>
+  `# Written by the build worker. Do not edit.\n${siteAddress(host)} {\n${meterLine(userId, projectId)}\treverse_proxy ${upstream}\n}\n`;
+
 /** Two files with one address make Caddy refuse the whole config. Slugs are reused after a delete. */
 async function removeStaleSites(dir: string, keep: string, address: string) {
   for (const name of await readdir(dir)) {
@@ -37,12 +50,12 @@ const inTurn = <T>(job: () => Promise<T>): Promise<T> => {
 
 /** Points the environment's host at `upstream`. Caddy reloads without dropping connections. */
 export const setRoute = (
-  route: { environmentId: number; host: string; upstream: string },
+  route: Site & { environmentId: number; upstream: string },
   run: Run,
 ): Promise<void> => inTurn(() => writeRoute(route, run));
 
 async function writeRoute(
-  route: { environmentId: number; host: string; upstream: string },
+  route: Site & { environmentId: number; upstream: string },
   run: Run,
 ) {
   const dir = config.CADDY_SITES_DIR;
@@ -59,9 +72,7 @@ async function writeRoute(
     await writeFile(`${file}.tmp`, content);
     await rename(`${file}.tmp`, file);
   };
-  await write(
-    `# Written by the build worker. Do not edit.\n${address} {\n\treverse_proxy ${route.upstream}\n}\n`,
-  );
+  await write(siteFile(route, route.upstream));
   try {
     await reload(run);
   } catch (error) {
@@ -74,19 +85,28 @@ async function writeRoute(
 
 /**
  * Gives live sites a new host, for projects that changed their address. The container stays the
- * same. All files are written before the one reload, so two projects can trade names.
+ * same. All files are written before the one reload, so two projects can trade names. Returns the
+ * environments whose address changed.
  */
-export const moveRoutes = (hosts: Map<number, string>, run: Run): Promise<number[]> =>
+export const moveRoutes = (sites: Map<number, Site>, run: Run): Promise<number[]> =>
   inTurn(async () => {
     const dir = config.CADDY_SITES_DIR;
-    const moves: { environmentId: number; name: string; address: string; before: string }[] = [];
-    for (const [environmentId, host] of hosts) {
+    const moves: {
+      environmentId: number;
+      name: string;
+      address: string;
+      before: string;
+      after: string;
+    }[] = [];
+    for (const [environmentId, site] of sites) {
       const name = `env-${environmentId}.caddy`;
-      const address = siteAddress(host);
       const before = await readFile(join(dir, name), 'utf8').catch(() => null);
+      const upstream = /^\treverse_proxy (\S+)$/m.exec(before ?? '')?.[1];
       // No file: nothing is served yet, and the next deployment writes it.
-      if (before === null || before.includes(`\n${address} {`)) continue;
-      moves.push({ environmentId, name, address, before });
+      if (before === null || !upstream) continue;
+      const after = siteFile(site, upstream);
+      if (before === after) continue;
+      moves.push({ environmentId, name, address: siteAddress(site.host), before, after });
     }
     if (moves.length === 0) return [];
 
@@ -94,12 +114,7 @@ export const moveRoutes = (hosts: Map<number, string>, run: Run): Promise<number
       await writeFile(join(dir, `${name}.tmp`), content);
       await rename(join(dir, `${name}.tmp`), join(dir, name));
     };
-    for (const { name, address, before } of moves) {
-      await write(
-        name,
-        before.replace(/^\S+ \{$/m, () => `${address} {`),
-      );
-    }
+    for (const { name, after } of moves) await write(name, after);
     for (const { name, address } of moves) await removeStaleSites(dir, name, address);
     try {
       await reload(run);
@@ -107,7 +122,9 @@ export const moveRoutes = (hosts: Map<number, string>, run: Run): Promise<number
       for (const { name, before } of moves) await write(name, before);
       throw error;
     }
-    return moves.map((move) => move.environmentId);
+    return moves
+      .filter(({ before, address }) => !before.includes(`\n${address} {`))
+      .map((move) => move.environmentId);
   });
 
 /** The ids of the environments that have a route. */

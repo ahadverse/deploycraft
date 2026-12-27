@@ -19,6 +19,8 @@ backend/skills-lock.json
 # Written by the build worker
 infra/caddy/sites/*
 !infra/caddy/sites/.gitkeep
+# Written by Caddy and the worker
+infra/caddy/logs/
 config.bat
 
 # Local environment files

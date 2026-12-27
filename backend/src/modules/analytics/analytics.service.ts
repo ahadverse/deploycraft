@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { prisma } from '@/core/db';
 import { badRequest, notFound } from '@/core/errors/app-error';
+import { liveUsage } from '@/core/queue';
+import { accountUsage, GB } from '@/core/usage';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
 
 type DoraRow = {
@@ -67,19 +69,24 @@ const getDora = async (
 
 const getUsage = async (projectId: number, user: IRequestUser, from: Date, to: Date) => {
   await assertProject(projectId, user);
-  const daily = await prisma.usageDaily.findMany({
-    where: { projectId, date: { gte: from, lt: to } },
-    orderBy: { date: 'asc' },
-  });
-  const hourly = await prisma.requestStatsHourly.findMany({
-    where: { projectId, hour: { gte: from, lt: to } },
-    orderBy: { hour: 'asc' },
-  });
+  const [daily, hourly, live] = await Promise.all([
+    prisma.usageDaily.findMany({
+      // A date has no time, so `lt` would leave out the day that `to` is in: today.
+      where: { projectId, date: { gte: from, lte: to } },
+      orderBy: { date: 'asc' },
+    }),
+    prisma.requestStatsHourly.findMany({
+      where: { projectId, hour: { gte: from, lt: to } },
+      orderBy: { hour: 'asc' },
+    }),
+    liveUsage(projectId),
+  ]);
   return {
+    /** Right now, or null while nothing of the project runs. */
+    live,
     daily: daily.map((row) => ({
       ...row,
       bandwidth: row.bandwidth.toString(),
-      cpuSeconds: row.cpuSeconds.toString(),
       storage: row.storage.toString(),
     })),
     hourly: hourly.map((row) => ({
@@ -90,4 +97,25 @@ const getUsage = async (projectId: number, user: IRequestUser, from: Date, to: D
   };
 };
 
-export const AnalyticsService = { getDora, getUsage };
+/** What the whole account used this month, next to what its plan allows. */
+const getAccountUsage = async ({ userId }: IRequestUser) => {
+  const [used, user] = await Promise.all([
+    accountUsage(userId),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        plan: { select: { name: true, maxProjects: true, buildMinutes: true, bandwidthGb: true } },
+        _count: { select: { projects: true } },
+      },
+    }),
+  ]);
+  if (!user) throw notFound('User not found');
+  const { name, maxProjects, buildMinutes, bandwidthGb } = user.plan;
+  return {
+    ...used,
+    projects: user._count.projects,
+    plan: { name, maxProjects, buildMinutes, bandwidth: bandwidthGb * GB },
+  };
+};
+
+export const AnalyticsService = { getDora, getUsage, getAccountUsage };

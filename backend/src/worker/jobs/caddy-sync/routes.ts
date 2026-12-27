@@ -9,16 +9,21 @@ export async function syncSiteAddresses(run: Run): Promise<void> {
       id: true,
       name: true,
       currentDeploymentId: true,
-      project: { select: { slug: true } },
+      project: { select: { id: true, userId: true, slug: true } },
     },
   });
-  const hosts = new Map(environments.map((e) => [e.id, siteHost(e.project.slug, e.name)]));
-  const moved = await moveRoutes(hosts, run);
+  const sites = new Map(
+    environments.map(({ id, name, project }) => [
+      id,
+      { host: siteHost(project.slug, name), userId: project.userId, projectId: project.id },
+    ]),
+  );
+  const moved = await moveRoutes(sites, run);
   for (const { id, currentDeploymentId } of environments) {
     if (!moved.includes(id)) continue;
     await prisma.deployment.updateMany({
       where: { id: currentDeploymentId! },
-      data: { url: siteUrl(hosts.get(id)!) },
+      data: { url: siteUrl(sites.get(id)!.host) },
     });
   }
 }

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { config } from '@/core/config';
 import { prisma } from '@/core/db';
 import { logger } from '@/core/logger';
-import type { Run } from '@/worker/core';
+import { meterLine, type Run } from '@/worker/core';
 import { SITE_PORT } from '../build/static';
 import { removeDeleted } from '../remove';
 import { syncSiteAddresses } from './routes';
@@ -23,6 +23,7 @@ export const containerName = (projectId: number, environmentId: number, deployme
 export function domainSite(domain: {
   hostname: string;
   redirectTo: string | null;
+  userId: number;
   projectId: number;
   environmentId: number | null;
   liveDeploymentId: number | null;
@@ -40,7 +41,7 @@ export function domainSite(domain: {
   } else {
     return null;
   }
-  return `# Written by the build worker. Do not edit.\n${domain.hostname} {\n\ttls {\n\t\ton_demand\n\t}\n${handler}\n}\n`;
+  return `# Written by the build worker. Do not edit.\n${domain.hostname} {\n\ttls {\n\t\ton_demand\n\t}\n${meterLine(domain.userId, domain.projectId)}${handler}\n}\n`;
 }
 
 const reload = (run: Run) =>
@@ -56,6 +57,7 @@ export async function syncDomainRoutes(run: Run): Promise<boolean> {
       redirectTo: true,
       projectId: true,
       environmentId: true,
+      project: { select: { userId: true } },
       environment: {
         select: { currentDeploymentId: true, currentDeployment: { select: { status: true } } },
       },
@@ -65,7 +67,7 @@ export async function syncDomainRoutes(run: Run): Promise<boolean> {
   const wanted = new Map<string, string>();
   for (const d of domains) {
     const live = d.environment?.currentDeployment?.status === 'SUCCESS' ? d.environment.currentDeploymentId : null;
-    const site = domainSite({ ...d, liveDeploymentId: live });
+    const site = domainSite({ ...d, userId: d.project.userId, liveDeploymentId: live });
     if (site) wanted.set(`${PREFIX}${d.id}.caddy`, site);
   }
 

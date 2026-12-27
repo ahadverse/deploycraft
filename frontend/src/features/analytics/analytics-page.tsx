@@ -3,9 +3,11 @@
 import { EmptyState, Skeleton } from '@deploycraft/ui';
 import { BarChart3 } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
+import { AccountUsage } from './account-usage';
 import { AnalyticsFilters } from './analytics-filters';
 import { MetricCards } from './metric-cards';
 import { UsageCharts } from './usage-charts';
+import { UsageTiles } from './usage-tiles';
 import { useAnalytics } from './use-analytics';
 
 export function AnalyticsPageContent() {
@@ -16,8 +18,10 @@ export function AnalyticsPageContent() {
       <PageHeader
         icon={BarChart3}
         title="Analytics"
-        description="How often you deploy, how fast, and how often it breaks."
+        description="What your sites use, how often you deploy, and how often it breaks."
       />
+
+      <AccountUsage />
 
       <AnalyticsFilters
         projects={analytics.projects}
@@ -48,12 +52,17 @@ export function AnalyticsPageContent() {
         <p className="text-sm text-destructive">Could not load DORA metrics.</p>
       ) : null}
 
+      {analytics.usageQuery.isError ? (
+        <p className="text-sm text-destructive">Could not load the usage.</p>
+      ) : null}
+
+      <UsageTiles usage={analytics.usageQuery.data} days={analytics.period} />
+      <UsageCharts usage={analytics.usageQuery.data} days={analytics.period} />
       <MetricCards
         dora={analytics.doraQuery.data}
         period={analytics.period}
         isLoading={analytics.doraQuery.isLoading}
       />
-      <UsageCharts usage={analytics.usageQuery.data} />
     </div>
   );
 }

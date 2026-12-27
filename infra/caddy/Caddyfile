@@ -72,6 +72,20 @@
 	metrics /metrics
 }
 
+# T54: one line for each visit to a user's site, for the worker to count. Only the time, the size
+# and the status: who visited, and what, is not kept. The worker empties the file.
+(usage) {
+	log {args[0]} {
+		output file /var/log/caddy/sites.log {
+			roll_disabled
+		}
+		format filter {
+			request delete
+			resp_headers delete
+		}
+	}
+}
+
 # User sites (T13): the build worker writes one file per environment, and one per verified
 # custom domain (T40, with on-demand HTTPS).
 import /etc/caddy/sites/*.caddy

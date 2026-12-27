@@ -24,6 +24,8 @@ const db = vi.hoisted(() => ({
   buildLog: { createMany: vi.fn(), deleteMany: vi.fn() },
   environment: { findUnique: vi.fn(), update: vi.fn() },
   project: { update: vi.fn() },
+  usageDaily: { aggregate: vi.fn() },
+  $executeRaw: vi.fn(),
 }));
 vi.mock('@/core/db', () => ({ prisma: db }));
 
@@ -91,10 +93,14 @@ beforeEach(async () => {
             commitSha: 'c'.repeat(40),
             project: {
               id: 3,
+              userId: 7,
               slug: 'my-app',
               repoFullName: 'octo/site',
               status: 'ACTIVE',
-              user: { status: 'ACTIVE' },
+              user: {
+                status: 'ACTIVE',
+                plan: { name: 'Free', buildMinutes: 300, bandwidthGb: 10 },
+              },
               rootDirectory: null,
               nodeVersion: null,
               installCommand: null,
@@ -110,6 +116,8 @@ beforeEach(async () => {
         : { status: 'BUILDING' },
     ),
   );
+  db.usageDaily.aggregate.mockResolvedValue({ _sum: { buildMinutes: null, bandwidth: null } });
+  db.$executeRaw.mockResolvedValue(1);
   db.deploymentStep.create.mockResolvedValue({ id: 1 });
   db.environment.findUnique.mockResolvedValue({ currentDeploymentId: 11 });
 });
@@ -132,7 +140,11 @@ describe('build worker (T12, T13)', () => {
     ]);
     expect(calls).toContain('docker push localhost:5000/project-3:31');
     expect(calls.find((c) => c.startsWith('docker run'))).toContain('--network deploycraft-apps');
-    expect(await route()).toContain('http://my-app.localhost {\n\treverse_proxy dc-p3-e5-d31:8080');
+    expect(await route()).toContain(
+      'http://my-app.localhost {\n\timport usage u7-p3\n\treverse_proxy dc-p3-e5-d31:8080',
+    );
+    // The build takes one minute of the owner's plan.
+    expect(db.$executeRaw).toHaveBeenCalledTimes(1);
     expect(db.environment.update).toHaveBeenCalledWith({
       where: { id: 5 },
       data: { currentDeploymentId: 31, status: 'HEALTHY' },
@@ -151,6 +163,18 @@ describe('build worker (T12, T13)', () => {
     // The old container goes, a newer one that is still starting stays.
     expect(calls).toContain('docker rm --force dc-p3-e5-d11');
     expect(events.at(-1)).toMatchObject({ type: 'status', status: 'SUCCESS' });
+  });
+
+  it.each([
+    [{ buildMinutes: 300, bandwidth: 0n }, "Free plan's 300 build minutes"],
+    [{ buildMinutes: 1, bandwidth: 10_000_000_000n }, "Free plan's 10 GB of bandwidth"],
+  ])('does not build when the plan is used up: %o', async (_sum, reason) => {
+    db.usageDaily.aggregate.mockResolvedValue({ _sum });
+    await build();
+    expect(result().data).toMatchObject({ status: 'FAILED' });
+    expect(result().data.errorMessage).toContain(reason);
+    expect(calls).toEqual([]);
+    expect(db.$executeRaw).not.toHaveBeenCalled();
   });
 
   it('keeps secrets out of logs, arguments and the Dockerfile', async () => {

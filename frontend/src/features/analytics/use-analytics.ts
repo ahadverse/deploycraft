@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { getDora, getUsage, listEnvironments, listProjects } from './api';
+import { getDora, listEnvironments, listProjects } from './api';
+import { useUsage } from './usage-tiles';
 
 export function useAnalytics() {
   const router = useRouter();
@@ -52,11 +53,7 @@ export function useAnalytics() {
     queryFn: () => getDora(projectId, selectedEnvironmentId, range.from, range.to),
     enabled: projectId > 0 && selectedEnvironmentId > 0,
   });
-  const usageQuery = useQuery({
-    queryKey: ['analytics-usage', projectId, range],
-    queryFn: () => getUsage(projectId, range.from, range.to),
-    enabled: projectId > 0,
-  });
+  const usageQuery = useUsage(projectId, period);
 
   const selectProject = (id: string) => {
     setEnvironmentId('');

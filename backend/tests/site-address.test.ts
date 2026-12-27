@@ -18,13 +18,13 @@ vi.mock('@/core/db', () => ({ prisma: db }));
 
 const { syncSiteAddresses } = await import('@/worker/jobs/caddy-sync/routes');
 
-const site = (host: string, upstream: string) =>
-  `# Written by the build worker. Do not edit.\nhttp://${host}.localhost {\n\treverse_proxy ${upstream}:8080\n}\n`;
+const site = (host: string, upstream: string, meter = '\timport usage u7-p3\n') =>
+  `# Written by the build worker. Do not edit.\nhttp://${host}.localhost {\n${meter}\treverse_proxy ${upstream}:8080\n}\n`;
 const env = (id: number, slug: string, name = 'production') => ({
   id,
   name,
   currentDeploymentId: id * 10,
-  project: { slug },
+  project: { id: 3, userId: 7, slug },
 });
 const file = (id: number) => readFile(join(sites, `env-${id}.caddy`), 'utf8');
 
@@ -49,6 +49,16 @@ describe('a changed site address', () => {
 
     await syncSiteAddresses(run);
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts counting the visits of a site that was put online before', async () => {
+    const run = vi.fn().mockResolvedValue(undefined);
+    await writeFile(join(sites, 'env-1.caddy'), site('shop-1111', 'dc-a', ''));
+    db.environment.findMany.mockResolvedValue([env(1, 'shop-1111')]);
+    await syncSiteAddresses(run);
+    expect(await file(1)).toBe(site('shop-1111', 'dc-a'));
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(db.deployment.updateMany).not.toHaveBeenCalled();
   });
 
   it('gives a name to a second project after the first one left it', async () => {

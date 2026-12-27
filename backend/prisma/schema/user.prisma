@@ -41,6 +41,7 @@ model User {
 
   // Batch B back-relation
   projects             Project[]
+  usageDaily           UsageDaily[]
   triggeredDeployments Deployment[]
   releases             Release[]
   incidents            Incident[]

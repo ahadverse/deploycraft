@@ -21,6 +21,7 @@ import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
 import { StatusBadge } from '@/components/status-badge';
 import { UserAvatar } from '@/components/user-avatar';
+import { AccountUsage } from '@/features/analytics';
 import { dateOnly } from '@/lib/format';
 
 async function getMe(): Promise<AuthUser> {
@@ -38,18 +39,32 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function Connected({ on }: { on: boolean }) {
-  return on ? (
-    <StatusBadge status="ACTIVE">Connected</StatusBadge>
-  ) : (
-    <StatusBadge status="IDLE">Not connected</StatusBadge>
+/** An account to sign in with: linked, or the button that links it to this one. */
+function Account({ name, on, readOnly }: { name: string; on: boolean; readOnly: boolean }) {
+  return (
+    <Row label={name}>
+      {on ? (
+        <StatusBadge status="ACTIVE">Connected</StatusBadge>
+      ) : readOnly ? (
+        <StatusBadge status="IDLE">Not connected</StatusBadge>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          render={<a href={`/api/v1/auth/${name.toLowerCase()}?connect=1&next=%2Fsettings`} />}
+        >
+          <Link2 />
+          Connect
+        </Button>
+      )}
+    </Row>
   );
 }
 
-/** What came back from "Connect GitHub" (?github=connected or ?github_error=...). */
-function GithubNotice() {
+/** What came back from connecting an account (?google=connected or ?google_error=...). */
+function ConnectNotice() {
   const params = useSearchParams();
-  const error = params.get('github_error');
+  const error = params.get('github_error') ?? params.get('google_error');
   if (error) {
     return (
       <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -57,14 +72,17 @@ function GithubNotice() {
       </p>
     );
   }
-  if (params.get('github') === 'connected') {
-    return (
-      <p role="status" className="rounded-md border px-3 py-2 text-sm">
-        GitHub is connected. You can import repositories now.
-      </p>
-    );
-  }
-  return null;
+  const connected =
+    params.get('github') === 'connected'
+      ? 'GitHub is connected. You can import repositories now.'
+      : params.get('google') === 'connected'
+        ? 'Google is connected. You can sign in with it now.'
+        : null;
+  return connected ? (
+    <p role="status" className="rounded-md border px-3 py-2 text-sm">
+      {connected}
+    </p>
+  ) : null;
 }
 
 /** /settings: the signed-in user's profile, linked accounts and sign out. */
@@ -92,7 +110,7 @@ export function SettingsPage() {
       />
 
       <Suspense>
-        <GithubNotice />
+        <ConnectNotice />
       </Suspense>
 
       {me.isPending ? (
@@ -108,7 +126,7 @@ export function SettingsPage() {
           action={<Button onClick={() => void me.refetch()}>Try again</Button>}
         />
       ) : (
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="stagger grid gap-6 md:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Profile</CardTitle>
@@ -125,8 +143,6 @@ export function SettingsPage() {
               <Row label="Plan">
                 <Badge variant="secondary">{me.data.plan.name}</Badge>
               </Row>
-              <Row label="Projects allowed">{me.data.plan.maxProjects}</Row>
-              <Row label="Build minutes">{me.data.plan.buildMinutes} / month</Row>
               <Row label="Member since">{dateOnly(me.data.createdAt)}</Row>
             </CardContent>
           </Card>
@@ -137,28 +153,21 @@ export function SettingsPage() {
               <CardDescription>Accounts you can sign in with</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
-              <Row label="GitHub">
-                {me.data.githubId === null && !me.data.impersonatedBy ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    render={<a href="/api/v1/auth/github?connect=1&next=%2Fsettings" />}
-                  >
-                    <Link2 />
-                    Connect
-                  </Button>
-                ) : (
-                  <Connected on={me.data.githubId !== null} />
-                )}
-              </Row>
+              <Account
+                name="GitHub"
+                on={me.data.githubId !== null}
+                readOnly={Boolean(me.data.impersonatedBy)}
+              />
               {me.data.githubId === null && (
                 <p className="text-xs text-muted-foreground">
                   Importing a repository needs a connected GitHub account.
                 </p>
               )}
-              <Row label="Google">
-                <Connected on={me.data.googleConnected} />
-              </Row>
+              <Account
+                name="Google"
+                on={me.data.googleConnected}
+                readOnly={Boolean(me.data.impersonatedBy)}
+              />
               <div className="border-t pt-4">
                 <Button
                   variant="outline"
@@ -171,6 +180,9 @@ export function SettingsPage() {
               </div>
             </CardContent>
           </Card>
+          <div className="md:col-span-2">
+            <AccountUsage />
+          </div>
         </div>
       )}
     </div>

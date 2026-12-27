@@ -23,6 +23,7 @@ const live = (id: number, over: Record<string, unknown> = {}) => ({
   hostname: `d${id}.example.com`,
   redirectTo: null,
   projectId: 3,
+  project: { userId: 7 },
   environmentId: 5,
   environment: { currentDeploymentId: 40, currentDeployment: { status: 'SUCCESS' } },
   ...over,
@@ -32,16 +33,17 @@ describe('custom domain routes (T40)', () => {
   beforeEach(() => vi.resetAllMocks());
 
   it('serves the live container over on-demand HTTPS, or redirects', () => {
-    const site = domainSite({ hostname: 'www.example.com', redirectTo: null, projectId: 3, environmentId: 5, liveDeploymentId: 40 });
+    const site = domainSite({ hostname: 'www.example.com', redirectTo: null, userId: 7, projectId: 3, environmentId: 5, liveDeploymentId: 40 });
     expect(site).toContain('www.example.com {');
     expect(site).toContain('on_demand');
     expect(site).toContain('reverse_proxy dc-p3-e5-d40:8080');
+    expect(site).toContain('import usage u7-p3');
 
-    const redirect = domainSite({ hostname: 'www.example.com', redirectTo: 'example.com', projectId: 3, environmentId: 5, liveDeploymentId: 40 });
+    const redirect = domainSite({ hostname: 'www.example.com', redirectTo: 'example.com', userId: 7, projectId: 3, environmentId: 5, liveDeploymentId: 40 });
     expect(redirect).toContain('redir https://example.com{uri} permanent');
 
-    expect(domainSite({ hostname: 'x.example.com', redirectTo: null, projectId: 3, environmentId: 5, liveDeploymentId: null })).toBeNull();
-    expect(domainSite({ hostname: 'bad host {', redirectTo: null, projectId: 3, environmentId: 5, liveDeploymentId: 40 })).toBeNull();
+    expect(domainSite({ hostname: 'x.example.com', redirectTo: null, userId: 7, projectId: 3, environmentId: 5, liveDeploymentId: null })).toBeNull();
+    expect(domainSite({ hostname: 'bad host {', redirectTo: null, userId: 7, projectId: 3, environmentId: 5, liveDeploymentId: 40 })).toBeNull();
   });
 
   it('writes wanted files, removes deleted domains, and reloads only on a change', async () => {

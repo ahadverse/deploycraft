@@ -6,6 +6,7 @@ import { config } from '@/core/config';
 import { prisma } from '@/core/db';
 import { logger } from '@/core/logger';
 import { createSecretMasker } from '@/core/secret-mask';
+import { addUsage, planLimitReached } from '@/core/usage';
 import { notifyUser } from '@/modules/notifications/notifications.sender';
 import {
   createReporter,
@@ -33,11 +34,14 @@ const load = (deploymentId: number) =>
   prisma.deployment.findUnique({
     where: { id: deploymentId },
     include: {
-      project: { include: { user: { select: { status: true } } } },
+      project: { include: { user: { select: { status: true, plan: true } } } },
       environment: { include: { envVars: true } },
     },
   });
 type Loaded = NonNullable<Awaited<ReturnType<typeof load>>>;
+
+/** Stopped before anything was built, so it takes no build time from the plan. */
+class NotAllowed extends BuildError {}
 
 /** clone → build → push → live, in the empty folder `dir`. Returns the image and the site's URL. */
 async function pipeline(
@@ -49,8 +53,8 @@ async function pipeline(
 ) {
   const { project, environment } = deployment;
   const { run } = deps;
-  if (project.user.status === 'SUSPENDED') throw new BuildError('The account is suspended');
-  if (project.status === 'SUSPENDED') throw new BuildError('The project is suspended');
+  if (project.user.status === 'SUSPENDED') throw new NotAllowed('The account is suspended');
+  if (project.status === 'SUSPENDED') throw new NotAllowed('The project is suspended');
 
   const buildEnv = prepareBuildEnv(environment.envVars);
   reporter.addMask(buildEnv.mask);
@@ -58,6 +62,7 @@ async function pipeline(
 
   const release = {
     deploymentId: deployment.id,
+    userId: project.userId,
     projectId: project.id,
     environmentId: environment.id,
     slug: project.slug,
@@ -73,6 +78,9 @@ async function pipeline(
     const url = await goLive({ ...release, image }, { run: deps.run, reporter, signal });
     return { image, url };
   }
+
+  const limit = await planLimitReached(project.userId, project.user.plan);
+  if (limit) throw new NotAllowed(limit);
 
   const options = { signal, onLine: (line: string) => reporter.log(line) };
   const clone = join(dir, 'source');
@@ -215,6 +223,8 @@ export async function buildDeployment(
       data: { ...data, finishedAt: new Date() },
     });
 
+  const startedAt = Date.now();
+  let built = deployment.trigger !== 'ROLLBACK';
   try {
     const { image, url } = await pipeline(deployment, dir, deps, reporter, signal);
     // The whole log is saved before the row says "finished" (a live viewer relies on it).
@@ -229,6 +239,7 @@ export async function buildDeployment(
     }
     reporter.status('SUCCESS', url);
   } catch (error) {
+    if (error instanceof NotAllowed) built = false;
     const { status, message } = failure(error, signal, reporter);
     logger.warn(`Deployment ${deploymentId} ${status}: ${(error as Error).message}`);
     await reporter.drain();
@@ -245,6 +256,14 @@ export async function buildDeployment(
       });
     }
   } finally {
+    // T54: a started minute counts whole, however the build ended.
+    if (built) {
+      const { id: projectId, userId } = deployment.project;
+      const buildMinutes = Math.max(1, Math.ceil((Date.now() - startedAt) / 60_000));
+      await addUsage({ userId, projectId, at: new Date(startedAt), buildMinutes }).catch(
+        (error: Error) => logger.error(`Build time not counted: ${error.message}`),
+      );
+    }
     await reporter.drain();
     await rm(dir, { recursive: true, force: true }).catch((error: Error) =>
       logger.warn(`Temporary folder not removed: ${error.message}`),

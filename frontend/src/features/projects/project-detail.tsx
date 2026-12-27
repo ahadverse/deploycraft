@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import { Detail, Details } from '@/components/details';
 import { PageHeader } from '@/components/page-header';
 import { StatusBadge } from '@/components/status-badge';
+import { ProjectUsage } from '@/features/analytics';
 import { createDeployment, listDeployments, RUNNING_STATUSES } from '@/features/deployments';
 import { dateTime, statusLabel } from '@/lib/format';
 import { getProject, listProjectEnvironments } from './api';
@@ -169,6 +170,16 @@ export function ProjectDetail({ id }: { id: number }) {
           </Details>
         </CardContent>
       </Card>
+
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">Usage</h2>
+          <Link className="text-sm text-brand hover:underline" href={`/analytics?project=${p.id}`}>
+            See the charts
+          </Link>
+        </div>
+        <ProjectUsage projectId={p.id} />
+      </section>
 
       <Card className={latest.length ? 'pb-0' : undefined}>
         <CardHeader>

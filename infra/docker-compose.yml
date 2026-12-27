@@ -174,11 +174,13 @@ services:
       APPS_DOMAIN: ${APPS_DOMAIN:-localhost}
       APPS_SCHEME: ${APPS_SCHEME:-http}
       CADDY_SITES_DIR: /var/deploycraft/sites
+      CADDY_LOGS_DIR: /var/deploycraft/logs
     secrets:
       - env_key
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./caddy/sites:/var/deploycraft/sites
+      - ./caddy/logs:/var/deploycraft/logs
     depends_on:
       redis:
         condition: service_healthy
@@ -228,6 +230,7 @@ services:
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/sites:/etc/caddy/sites:ro
+      - ./caddy/logs:/var/log/caddy
       - caddy-data:/data
       - caddy-config:/config
     # `apps` is where user sites run: they reach Caddy there, never Postgres or Redis.

@@ -24,7 +24,7 @@ export type UsageDaily = {
   date: string;
   buildMinutes: number;
   bandwidth: string;
-  cpuSeconds: string;
+  cpuSeconds: number;
   memoryMbAvg: number;
   storage: string;
 };
@@ -42,6 +42,8 @@ export type UsageHourly = {
 };
 
 export type UsageResponse = {
+  /** The last measurement, or null while nothing of the project runs. */
+  live: { cpuPercent: number; memoryMb: number } | null;
   daily: UsageDaily[];
   hourly: UsageHourly[];
 };
@@ -60,3 +62,16 @@ export const getUsage = (projectId: number, from: string, to: string) =>
   apiFetch<UsageResponse>(
     `/projects/${projectId}/analytics/usage?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
   );
+
+export type AccountUsageData = {
+  buildMinutes: number;
+  /** Bytes. */
+  bandwidth: number;
+  /** The part of it that deleted projects used. */
+  deleted: { buildMinutes: number; bandwidth: number };
+  projects: number;
+  resetsAt: string;
+  plan: { name: string; maxProjects: number; buildMinutes: number; bandwidth: number };
+};
+
+export const getAccountUsage = () => apiFetch<AccountUsageData>('/usage');

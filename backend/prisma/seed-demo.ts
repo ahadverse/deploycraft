@@ -965,6 +965,7 @@ async function seedAnalytics(tx: Tx, { shop, docs, landing }: Projects) {
     // Daily rows add up the hourly ones and the real length of the deployments.
     await tx.usageDaily.createMany({
       data: [...daily].map(([day, total], index) => ({
+        userId: project.userId,
         projectId: project.id,
         date: new Date(day),
         buildMinutes: deployments
@@ -976,8 +977,9 @@ async function seedAnalytics(tx: Tx, { shop, docs, landing }: Projects) {
             0,
           ),
         bandwidth: BigInt(total.bytes),
-        cpuSeconds: BigInt(Math.round(total.requests * 0.02)),
-        memoryMbAvg: Math.round(64 * wobble(day / DAY)),
+        cpuSeconds: total.requests * 0.02,
+        memoryMbAvg: 64 * wobble(day / DAY),
+        memorySamples: 1,
         storage: BigInt(48_000_000 + index * 1_500_000),
       })),
     });

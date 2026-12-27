@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import {
   BUILD_CANCEL_CHANNEL,
   BUILD_QUEUE,
@@ -10,6 +11,7 @@ import { Redis } from 'ioredis';
 import { config } from './config';
 import { AppError } from './errors/app-error';
 import { logger } from './logger';
+import { liveUsageKey, type LiveUsage } from './usage';
 
 const ADD_TIMEOUT_MS = 5_000;
 const KEEP_SECONDS = 7 * 24 * 60 * 60;
@@ -97,6 +99,20 @@ export async function stopBuild(deploymentId: number): Promise<void> {
       await connection.publish(BUILD_CANCEL_CHANNEL, String(deploymentId));
     })(),
   );
+}
+
+/** What the worker measured last on a project's containers. Null: not running, or no Redis. */
+export async function liveUsage(projectId: number): Promise<LiveUsage | null> {
+  try {
+    const { connection } = queues();
+    if (connection.status !== 'ready')
+      await once(connection, 'ready', { signal: AbortSignal.timeout(2_000) });
+    const value = await connection.get(liveUsageKey(projectId));
+    return value ? (JSON.parse(value) as LiveUsage) : null;
+  } catch (error) {
+    logger.warn(`Live usage not read: ${(error as Error).message}`);
+    return null;
+  }
 }
 
 export interface QueueCounts {

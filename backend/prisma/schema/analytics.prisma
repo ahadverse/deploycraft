@@ -1,19 +1,26 @@
+/// Counts for the account's monthly limits, so a row stays when its project is deleted.
 model UsageDaily {
-  id           Int      @id @default(autoincrement())
-  projectId    Int      @map("project_id")
-  date         DateTime @db.Date
-  buildMinutes Int      @default(0) @map("build_minutes")
-  bandwidth    BigInt   @default(0)
-  cpuSeconds   BigInt   @default(0) @map("cpu_seconds")
-  memoryMbAvg  Int      @default(0) @map("memory_mb_avg")
-  storage      BigInt   @default(0)
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id            Int      @id @default(autoincrement())
+  userId        Int      @map("user_id")
+  /// Null: the project was deleted.
+  projectId     Int?     @map("project_id")
+  date          DateTime @db.Date
+  buildMinutes  Int      @default(0) @map("build_minutes")
+  bandwidth     BigInt   @default(0)
+  cpuSeconds    Float    @default(0) @map("cpu_seconds")
+  memoryMbAvg   Float    @default(0) @map("memory_mb_avg")
+  /// How many measurements the average is of.
+  memorySamples Int      @default(0) @map("memory_samples")
+  storage       BigInt   @default(0)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
   @@unique([projectId, date])
   @@index([projectId, date])
+  @@index([userId, date])
   @@index([date])
   @@map("usage_daily")
 }

@@ -53,4 +53,9 @@ const getUsage = catchAsync(async (req: Request, res: Response) => {
   sendSuccess(res, usage);
 });
 
-export const AnalyticsController = { getDora, getUsage };
+const getAccountUsage = catchAsync(async (req: Request, res: Response) => {
+  if (!req.user) throw unauthorized();
+  sendSuccess(res, await AnalyticsService.getAccountUsage(req.user));
+});
+
+export const AnalyticsController = { getDora, getUsage, getAccountUsage };
