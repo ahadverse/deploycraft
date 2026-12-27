@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Deploys what pre-receive let in. Installed by infra/scripts/cd-setup.sh.
+set -euo pipefail
+hooks=$(cd "$(dirname "$0")" && pwd)
+log=/var/log/deploycraft-deploy.log
+unset GIT_DIR
+# A dropped SSH connection must not stop a deploy halfway.
+trap '' HUP PIPE
+
+while read -r old new ref; do
+  [ "$ref" = refs/heads/main ] || continue
+  # A process of its own, so `set -e` in it holds inside this `if`.
+  if ! bash "$hooks/release.sh" "$old" "$new" 2>&1 | tee -p -a "$log"; then
+    echo "DEPLOY FAILED. The log on the server: $log" >&2
+    exit 1
+  fi
+done

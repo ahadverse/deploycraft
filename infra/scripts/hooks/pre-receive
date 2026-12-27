@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# The gate of `git push vps main`: a push is refused when it carries the injected malware or
+# fails CI, and the server stays as it was. Installed by infra/scripts/cd-setup.sh.
+set -euo pipefail
+hooks=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+while read -r _ new ref; do
+  if [ "$ref" != refs/heads/main ]; then
+    echo "Refused $ref: only main is deployed. Push to main." >&2
+    exit 1
+  fi
+  if [ -z "${new//0/}" ]; then
+    echo "Refused: main cannot be deleted." >&2
+    exit 1
+  fi
+  git archive "$new" | tar -x -C "$work"
+  bash "$hooks/scan.sh" "$work"
+  echo "CI: install, typecheck, lint, test"
+  DOCKER_BUILDKIT=1 docker build --progress=plain -f "$work/infra/ci.Dockerfile" \
+    -t deploycraft-ci "$work" < /dev/null
+  echo "CI passed."
+done
