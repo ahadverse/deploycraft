@@ -1,393 +1,329 @@
 'use client';
 
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { Button, Card, CardContent, cn, Input, Label } from '@deploycraft/ui';
+import { useMutation } from '@tanstack/react-query';
+import { Check } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, type FormEvent } from 'react';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  Input,
-  Label,
-  Skeleton,
-} from '@deploycraft/ui';
-import { ApiRequestError } from '@deploycraft/api-client';
-import { Link2, RefreshCw, Settings2 } from 'lucide-react';
-import {
-  createProject,
-  getGithubInstallUrl,
-  getMe,
-  githubConnectHref,
-  listGithubRepos,
-  type CreateProjectInput,
-  type GithubRepo,
-} from './api';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { createProject, type GithubRepo } from './api';
+import { RepositoryStep } from './repository-step';
+
+const STEPS = [
+  { label: 'Repository', hint: 'Pick the GitHub repository to deploy.' },
+  { label: 'Project', hint: 'Name the project and choose the branch that goes to production.' },
+  {
+    label: 'Build settings',
+    hint: 'All optional: leave a field blank to use its default. The site is served as static files from the output directory.',
+  },
+] as const;
+
+const EMPTY = {
+  name: '',
+  defaultBranch: 'main',
+  framework: '',
+  installCommand: '',
+  buildCommand: '',
+  outputDirectory: '',
+  rootDirectory: '',
+  nodeVersion: '',
+};
+type Values = typeof EMPTY;
 
 export function ProjectNewForm() {
+  // Next.js keeps a page and its state after you leave it. A half-filled form is worth keeping;
+  // a finished one is not, so the next visit starts again at step 1.
+  const [round, setRound] = useState(0);
+  const finished = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      if (!finished.current) return;
+      finished.current = false;
+      setRound((n) => n + 1);
+    },
+    [],
+  );
+
+  return (
+    <ProjectWizard
+      key={round}
+      onFinish={() => {
+        finished.current = true;
+      }}
+    />
+  );
+}
+
+function ProjectWizard({ onFinish }: { onFinish: () => void }) {
   const router = useRouter();
+  const [step, setStep] = useState(0);
+  const [repo, setRepo] = useState<GithubRepo | null>(null);
+  const [values, setValues] = useState<Values>(EMPTY);
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  // Importing needs a linked GitHub account: someone who signed in with Google connects it first.
-  const me = useQuery({ queryKey: ['me'], queryFn: getMe });
-  const githubLinked = me.data ? me.data.githubId !== null : undefined;
-  const readOnly = Boolean(me.data?.impersonatedBy);
-
-  // Repo list
-  const reposQuery = useQuery({
-    queryKey: ['github-repos'],
-    queryFn: listGithubRepos,
-    enabled: githubLinked === true,
-    retry: false,
-    meta: { inlineError: true },
-  });
-  // The App's install page: to install it, or to give it more repositories.
-  const installQuery = useQuery({
-    queryKey: ['github-install-url'],
-    queryFn: getGithubInstallUrl,
-    enabled: githubLinked === true,
-    staleTime: Infinity,
-    retry: false,
-    meta: { inlineError: true },
-  });
-  const installUrl = installQuery.data?.url;
-  const notInstalled =
-    reposQuery.error instanceof ApiRequestError && reposQuery.error.code === 'GITHUB_APP_NOT_INSTALLED';
-
-  const [search, setSearch] = useState('');
-  const [selectedRepo, setSelectedRepo] = useState<GithubRepo | null>(null);
-
-  // Form state
-  const [name, setName] = useState('');
-  const [defaultBranch, setDefaultBranch] = useState('main');
-  const [framework, setFramework] = useState('');
-  const [installCommand, setInstallCommand] = useState('');
-  const [buildCommand, setBuildCommand] = useState('');
-  const [outputDirectory, setOutputDirectory] = useState('');
-  const [rootDirectory, setRootDirectory] = useState('');
-  const [nodeVersion, setNodeVersion] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
-
-  const filteredRepos = useMemo(() => {
-    const repos = reposQuery.data ?? [];
-    const q = search.trim().toLowerCase();
-    if (!q) return repos;
-    return repos.filter((r) => r.fullName.toLowerCase().includes(q));
-  }, [reposQuery.data, search]);
-
-  const selectRepo = (repo: GithubRepo) => {
-    setSelectedRepo(repo);
-    const namePart = repo.fullName.split('/')[1] ?? repo.fullName;
-    setName(namePart);
-    setDefaultBranch(repo.defaultBranch || 'main');
-    setFormError(null);
+  const leave = (path: string) => {
+    onFinish();
+    router.push(path);
   };
 
-  const createMutation = useMutation({
-    mutationFn: (payload: CreateProjectInput) => createProject(payload),
-    onSuccess: (result) => {
-      // apiFetch হয় unwrapped Project দেয়, নয়তো { data: Project } — দুটোই handle করি
-      const anyResult = result as unknown as { id?: number; data?: { id?: number } };
-      const projectId = anyResult.id ?? anyResult.data?.id;
-      if (projectId) {
-        router.push(`/projects/${projectId}`);
-      } else {
-        router.push('/projects');
-      }
-    },
-    onError: (err) => {
-      const message = err instanceof Error ? err.message : 'Failed to create project';
-      setFormError(message);
-    },
+  const create = useMutation({
+    mutationFn: createProject,
+    onSuccess: (project) => leave(`/projects/${project.id}`),
   });
+  // Also after it is created, until the project's page opens.
+  const busy = create.isPending || create.isSuccess;
+
+  const goTo = (next: number) => {
+    create.reset();
+    flushSync(() => setStep(next));
+    // The button that was pressed is gone: keyboard and screen reader users continue from here.
+    heading.current?.focus();
+  };
+
+  const selectRepo = (next: GithubRepo) => {
+    // Picking the same one again keeps what was typed in step 2.
+    if (next.id === repo?.id) return;
+    setRepo(next);
+    setValues((old) => ({
+      ...old,
+      name: next.fullName.split('/')[1] ?? next.fullName,
+      defaultBranch: next.defaultBranch || 'main',
+    }));
+  };
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setFormError(null);
-
-    if (!selectedRepo) {
-      setFormError('Please pick a repository first.');
+    if (!repo || busy) return;
+    if (step < STEPS.length - 1) {
+      goTo(step + 1);
       return;
     }
-    if (!name.trim()) {
-      setFormError('Project name is required.');
-      return;
-    }
-    if (!defaultBranch.trim()) {
-      setFormError('Default branch is required.');
-      return;
-    }
-
-    const payload: CreateProjectInput = {
-      name: name.trim(),
-      repoFullName: selectedRepo.fullName,
-      defaultBranch: defaultBranch.trim(),
-      framework: framework.trim() || null,
-      installCommand: installCommand.trim() || null,
-      buildCommand: buildCommand.trim() || null,
-      outputDirectory: outputDirectory.trim() || null,
-      rootDirectory: rootDirectory.trim() || null,
-      nodeVersion: nodeVersion.trim() || null,
+    const optional = (value: string) => value.trim() || null;
+    create.mutate({
+      name: values.name.trim(),
+      repoFullName: repo.fullName,
+      defaultBranch: values.defaultBranch.trim(),
+      framework: optional(values.framework),
+      installCommand: optional(values.installCommand),
+      buildCommand: optional(values.buildCommand),
+      outputDirectory: optional(values.outputDirectory),
+      rootDirectory: optional(values.rootDirectory),
+      nodeVersion: optional(values.nodeVersion),
       envVars: [],
-    };
-
-    createMutation.mutate(payload);
+    });
   };
 
-  // Repo list section states
-  let repoListSection: React.ReactNode;
-  if (me.isPending) {
-    repoListSection = <Skeleton className="h-24 w-full" />;
-  } else if (me.isError) {
-    repoListSection = <p className="text-sm text-destructive">{me.error.message}</p>;
-  } else if (githubLinked === false) {
-    repoListSection = (
-      <div className="flex flex-col items-start gap-3 rounded-md border border-dashed p-4 text-sm">
-        <div className="space-y-1">
-          <p className="font-medium">Connect GitHub to import a repository</p>
-          <p className="text-muted-foreground">
-            You signed in without GitHub. Link your GitHub account once; you keep signing in the way
-            you do now.
-          </p>
-        </div>
-        {readOnly ? (
-          <p className="text-muted-foreground">Not available while viewing as this user.</p>
-        ) : (
-          <Button render={<a href={githubConnectHref('/projects/new')} />}>
-            <Link2 />
-            Connect GitHub
-          </Button>
-        )}
-      </div>
-    );
-  } else if (reposQuery.isLoading) {
-    repoListSection = (
-      <div className="space-y-2">
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-12 w-full" />
-      </div>
-    );
-  } else if (notInstalled) {
-    repoListSection = (
-      <div className="flex flex-col items-start gap-3 rounded-md border border-dashed p-4 text-sm">
-        <div className="space-y-1">
-          <p className="font-medium">Install the DeployCraft GitHub App</p>
-          <p className="text-muted-foreground">
-            It lets DeployCraft read the repositories you choose, and nothing else. GitHub brings you
-            back here when it is done.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {installUrl && (
-            <Button render={<a href={installUrl} />}>
-              <Link2 />
-              Install GitHub App
-            </Button>
-          )}
-          <Button variant="outline" disabled={reposQuery.isFetching} onClick={() => void reposQuery.refetch()}>
-            <RefreshCw className={reposQuery.isFetching ? 'animate-spin' : undefined} />
-            I installed it
-          </Button>
-        </div>
-      </div>
-    );
-  } else if (reposQuery.isError) {
-    repoListSection = (
-      <div className="space-y-2 text-sm">
-        <p className="text-destructive">
-          Could not load repositories:{' '}
-          {reposQuery.error instanceof Error ? reposQuery.error.message : 'Unknown error'}
-        </p>
-        <Button onClick={() => void reposQuery.refetch()}>Retry</Button>
-      </div>
-    );
-  } else if ((reposQuery.data ?? []).length === 0) {
-    repoListSection = (
-      <div className="flex flex-col items-start gap-3 text-sm">
-        <p className="text-muted-foreground">
-          The GitHub App cannot see any repository yet. Choose which ones it may read.
-        </p>
-        {installUrl && (
-          <Button variant="outline" render={<a href={installUrl} />}>
-            <Settings2 />
-            Choose repositories
-          </Button>
-        )}
-      </div>
-    );
-  } else if (filteredRepos.length === 0) {
-    repoListSection = (
-      <p className="text-sm text-muted-foreground">No repositories match your search.</p>
-    );
-  } else {
-    repoListSection = (
-      <div className="max-h-72 overflow-y-auto rounded-md border">
-        {filteredRepos.map((repo) => {
-          const isSelected = selectedRepo?.fullName === repo.fullName;
-          return (
-            <button
-              key={repo.id}
-              type="button"
-              onClick={() => selectRepo(repo)}
-              className={`flex w-full items-center justify-between gap-2 border-b px-3 py-2 text-left text-sm last:border-b-0 hover:bg-muted ${
-                isSelected ? 'bg-muted' : ''
-              }`}
-            >
-              <span className="truncate font-medium">{repo.fullName}</span>
-              <span className="flex items-center gap-2">
-                {repo.private && <Badge variant="secondary">private</Badge>}
-                <span className="text-xs text-muted-foreground">{repo.defaultBranch}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
+  const field = (key: keyof Values) => ({
+    value: values[key],
+    onChange: (value: string) => setValues((old) => ({ ...old, [key]: value })),
+  });
+
+  const current = STEPS[step] ?? STEPS[0];
+  const isLast = step === STEPS.length - 1;
+  const canContinue =
+    step === 0 ? repo !== null : Boolean(values.name.trim() && values.defaultBranch.trim());
+
+  const actions = (
+    <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+      {step > 0 && (
+        <Button variant="outline" disabled={busy} onClick={() => goTo(step - 1)}>
+          Back
+        </Button>
+      )}
+      <Button variant="ghost" disabled={busy} onClick={() => leave('/projects')}>
+        Cancel
+      </Button>
+      {step === 0 ? (
+        <Button className="ml-auto" disabled={!canContinue} onClick={() => goTo(1)}>
+          Next
+        </Button>
+      ) : (
+        <Button className="ml-auto" type="submit" disabled={!canContinue || busy}>
+          {!isLast ? 'Next' : busy ? 'Creating…' : 'Create project'}
+        </Button>
+      )}
+    </div>
+  );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">New project</h1>
-        <p className="text-sm text-muted-foreground">
-          Pick a GitHub repository, then confirm the build settings.
-        </p>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <h1 className="text-2xl font-semibold">New project</h1>
+      <Stepper current={step} disabled={busy} onSelect={goTo} />
 
       <Card>
-        <CardContent className="space-y-3 p-6">
-          <h2 className="text-lg font-semibold">1. Repository</h2>
-          {githubLinked && !notInstalled && (
-            <Input
-              placeholder="Search repositories..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          )}
-          {repoListSection}
-          {installUrl && (reposQuery.data?.length ?? 0) > 0 && (
-            <p className="text-xs text-muted-foreground">
-              Missing a repository?{' '}
-              <a className="underline" href={installUrl}>
-                Give the GitHub App access to it
-              </a>
-              .
-            </p>
-          )}
-          {selectedRepo && (
-            <p className="text-sm text-muted-foreground">
-              Selected: <span className="font-medium text-foreground">{selectedRepo.fullName}</span>
-            </p>
+        <CardContent className="space-y-4 p-6">
+          <div className="space-y-1">
+            <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
+              <span className="sr-only">
+                Step {step + 1} of {STEPS.length}:{' '}
+              </span>
+              {current.label}
+            </h2>
+            <p className="text-sm text-muted-foreground">{current.hint}</p>
+          </div>
+
+          {step === 0 ? (
+            <>
+              <RepositoryStep selected={repo} onSelect={selectRepo} />
+              {actions}
+            </>
+          ) : (
+            <form key={step} onSubmit={handleSubmit} className="space-y-4">
+              <p className="rounded-md bg-muted px-3 py-2 text-sm break-words">
+                <span className="font-medium">{repo?.fullName}</span>
+                {isLast && (
+                  <span className="text-muted-foreground">
+                    {' '}
+                    · {values.defaultBranch.trim()} → {values.name.trim()}
+                  </span>
+                )}
+              </p>
+
+              {isLast ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Field
+                    label="Framework"
+                    placeholder="vite, astro…"
+                    maxLength={50}
+                    {...field('framework')}
+                  />
+                  <Field
+                    label="Node version"
+                    placeholder="24"
+                    maxLength={20}
+                    {...field('nodeVersion')}
+                  />
+                  <Field
+                    label="Install command"
+                    placeholder="npm ci"
+                    maxLength={255}
+                    {...field('installCommand')}
+                  />
+                  <Field
+                    label="Build command"
+                    placeholder="npm run build"
+                    maxLength={255}
+                    {...field('buildCommand')}
+                  />
+                  <Field
+                    label="Output directory"
+                    placeholder="dist"
+                    maxLength={255}
+                    hint="Vite and Astro write to dist. Create React App writes to build: enter that here."
+                    {...field('outputDirectory')}
+                  />
+                  <Field
+                    label="Root directory"
+                    placeholder="apps/web"
+                    maxLength={255}
+                    hint="Only when the site is in a subfolder of the repository."
+                    {...field('rootDirectory')}
+                  />
+                </div>
+              ) : (
+                <>
+                  <Field label="Name" maxLength={100} required {...field('name')} />
+                  <Field
+                    label="Default branch"
+                    maxLength={100}
+                    required
+                    {...field('defaultBranch')}
+                  />
+                </>
+              )}
+
+              {create.isError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {create.error.message}
+                </p>
+              )}
+              {actions}
+            </form>
           )}
         </CardContent>
       </Card>
+    </div>
+  );
+}
 
-      {selectedRepo && (
-        <form onSubmit={handleSubmit}>
-          <Card>
-            <CardContent className="space-y-4 p-6">
-              <h2 className="text-lg font-semibold">2. Project settings</h2>
+interface StepperProps {
+  current: number;
+  disabled: boolean;
+  onSelect: (step: number) => void;
+}
 
-              <div className="grid gap-2">
-                <Label htmlFor="name">Name</Label>
-                <Input
-                  id="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                />
-              </div>
+/** Where you are; a finished step takes you back to it. */
+function Stepper({ current, disabled, onSelect }: StepperProps) {
+  return (
+    <ol className="grid grid-cols-3 gap-2 sm:gap-4">
+      {STEPS.map(({ label }, index) => {
+        const done = index < current;
+        const active = index === current;
+        const content: ReactNode = (
+          <>
+            <span
+              className={cn(
+                'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium',
+                (done || active) && 'border-primary bg-primary text-primary-foreground',
+              )}
+            >
+              {done ? <Check className="size-3.5" /> : index + 1}
+            </span>
+            <span className="min-w-0">{label}</span>
+          </>
+        );
+        const box = cn(
+          'flex w-full flex-col items-start gap-2 border-t-2 pt-3 text-left text-sm sm:flex-row sm:items-center',
+          done || active ? 'border-primary' : 'border-border text-muted-foreground',
+          active && 'font-medium',
+        );
+        return (
+          <li key={label} aria-current={active ? 'step' : undefined}>
+            {done ? (
+              <button
+                type="button"
+                className={cn(box, 'cursor-pointer hover:underline disabled:cursor-default')}
+                disabled={disabled}
+                onClick={() => onSelect(index)}
+              >
+                {content}
+              </button>
+            ) : (
+              <div className={box}>{content}</div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
-              <div className="grid gap-2">
-                <Label htmlFor="defaultBranch">Default branch</Label>
-                <Input
-                  id="defaultBranch"
-                  value={defaultBranch}
-                  onChange={(e) => setDefaultBranch(e.target.value)}
-                  required
-                />
-              </div>
+interface FieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  maxLength: number;
+  hint?: string;
+  placeholder?: string;
+  required?: boolean;
+}
 
-              <div>
-                <p className="text-sm font-medium">Optional build settings</p>
-                <p className="text-xs text-muted-foreground">Leave blank to use defaults.</p>
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="grid gap-2">
-                  <Label htmlFor="framework">Framework</Label>
-                  <Input
-                    id="framework"
-                    placeholder="next, vite, astro…"
-                    value={framework}
-                    onChange={(e) => setFramework(e.target.value)}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="nodeVersion">Node version</Label>
-                  <Input
-                    id="nodeVersion"
-                    placeholder="20"
-                    value={nodeVersion}
-                    onChange={(e) => setNodeVersion(e.target.value)}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="installCommand">Install command</Label>
-                  <Input
-                    id="installCommand"
-                    placeholder="npm ci"
-                    value={installCommand}
-                    onChange={(e) => setInstallCommand(e.target.value)}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="buildCommand">Build command</Label>
-                  <Input
-                    id="buildCommand"
-                    placeholder="npm run build"
-                    value={buildCommand}
-                    onChange={(e) => setBuildCommand(e.target.value)}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="outputDirectory">Output directory</Label>
-                  <Input
-                    id="outputDirectory"
-                    placeholder="dist"
-                    value={outputDirectory}
-                    onChange={(e) => setOutputDirectory(e.target.value)}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="rootDirectory">Root directory</Label>
-                  <Input
-                    id="rootDirectory"
-                    placeholder="apps/web"
-                    value={rootDirectory}
-                    onChange={(e) => setRootDirectory(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              {formError && <p className="text-sm text-destructive">{formError}</p>}
-
-              <div className="flex gap-2">
-                <Button type="submit" disabled={createMutation.isPending}>
-                  {createMutation.isPending ? 'Creating…' : 'Create project'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => router.push('/projects')}
-                  disabled={createMutation.isPending}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </form>
+function Field({ label, value, onChange, hint, ...input }: FieldProps) {
+  const id = useId();
+  return (
+    <div className="grid content-start gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        {...input}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
       )}
     </div>
   );
