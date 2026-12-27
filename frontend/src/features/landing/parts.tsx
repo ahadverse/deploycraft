@@ -24,10 +24,8 @@ export function Section({
   return (
     <section id={id} className={cn('scroll-mt-16 border-t py-16 sm:py-24', muted && 'bg-muted/40')}>
       <Container>
-        <div className="max-w-2xl space-y-3">
-          <p className="text-sm font-semibold text-brand">
-            {eyebrow}
-          </p>
+        <div className="reveal max-w-2xl space-y-3">
+          <p className="text-sm font-semibold text-brand">{eyebrow}</p>
           <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
           <p className="text-muted-foreground">{text}</p>
         </div>
@@ -39,10 +37,10 @@ export function Section({
 
 export function FeatureGrid({ items, className }: { items: Feature[]; className?: string }) {
   return (
-    <ul className={cn('grid gap-6 sm:grid-cols-2', className)}>
+    <ul className={cn('reveal-each grid gap-6 sm:grid-cols-2', className)}>
       {items.map((item) => (
-        <li key={item.title} className="flex gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
+        <li key={item.title} className="group flex gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand transition duration-300 group-hover:scale-110 group-hover:bg-primary group-hover:text-primary-foreground">
             <item.icon className="size-4" aria-hidden />
           </div>
           <div className="space-y-1">

@@ -22,7 +22,11 @@ import {
 
 function NavLinks() {
   return navLinks.map((link) => (
-    <a key={link.href} href={link.href} className="text-muted-foreground transition-colors hover:text-foreground">
+    <a
+      key={link.href}
+      href={link.href}
+      className="relative text-muted-foreground transition-colors after:absolute after:inset-x-0 after:-bottom-1 after:h-px after:origin-left after:scale-x-0 after:bg-brand after:transition-transform after:duration-300 hover:text-foreground hover:after:scale-x-100"
+    >
       {link.label}
     </a>
   ));
@@ -68,7 +72,10 @@ export function LandingPage() {
           <Brand />
           <nav className="flex flex-wrap items-center gap-6">
             <NavLinks />
-            <Link href="/login" className="text-muted-foreground transition-colors hover:text-foreground">
+            <Link
+              href="/login"
+              className="text-muted-foreground transition-colors hover:text-foreground"
+            >
               Sign in
             </Link>
           </nav>

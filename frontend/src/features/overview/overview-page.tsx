@@ -28,7 +28,7 @@ import { getOverview, type Overview } from './api';
 function Metrics({ data }: { data: Overview }) {
   const today = data.deploymentsToday;
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <StatCard icon={FolderGit2} label="Projects" value={data.projects} detail="Connected to GitHub" />
       <StatCard
         icon={Rocket}

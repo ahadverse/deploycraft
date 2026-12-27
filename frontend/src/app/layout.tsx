@@ -13,7 +13,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={cn('font-sans', geist.variable)} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={cn('font-sans', geist.variable)}
+      // Links on a page glide to their section; a new page starts at the top at once.
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       <body className="min-h-screen antialiased">
         <Providers>{children}</Providers>
       </body>

@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/page-header';
 import { listProjects } from './api';
 import { ProjectCard } from './project-card';
 
-const GRID = 'grid gap-5 sm:grid-cols-2 xl:grid-cols-3';
+const GRID = 'stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3';
 /** A picture is taken within a minute after the build, which may take ten. */
 const PICTURE_WAIT_MS = 10 * 60_000;
 

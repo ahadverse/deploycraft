@@ -20,7 +20,7 @@ function ProductPanel() {
       />
       <Brand className="relative text-lg" />
 
-      <div className="relative max-w-xl space-y-10 py-12">
+      <div className="stagger relative max-w-xl space-y-10 py-12">
         <div className="space-y-4">
           <p className="text-4xl leading-tight font-semibold tracking-tight text-balance xl:text-5xl">
             Push to GitHub. Your site is live.
@@ -38,7 +38,7 @@ function ProductPanel() {
               Live
             </span>
           </div>
-          <ol className="grid grid-cols-2 gap-x-6 gap-y-3 p-5 text-sm text-slate-200">
+          <ol className="stagger grid grid-cols-2 gap-x-6 gap-y-3 p-5 text-sm text-slate-200">
             {pipeline.map((step) => (
               <li key={step.name} className="flex items-center gap-2.5">
                 <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-400/15 text-emerald-300">
@@ -78,7 +78,7 @@ export function AuthPage() {
           <ThemeToggle />
         </div>
 
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 py-12">
+        <div className="stagger mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 py-12">
           <Brand className="text-lg lg:hidden" />
           <div className="space-y-2">
             <h1 className="text-3xl font-semibold tracking-tight">Sign in</h1>

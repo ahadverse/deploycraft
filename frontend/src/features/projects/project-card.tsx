@@ -16,14 +16,14 @@ function Preview({ project }: { project: ProjectCardData }) {
         alt=""
         fill
         unoptimized
-        className="object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
+        className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
       />
     );
   }
   const tech = techOf(project.framework);
   return (
     <div className="flex size-full flex-col items-center justify-center gap-3 bg-linear-to-br from-muted to-card">
-      <TechLogo tech={tech} className="size-16" />
+      <TechLogo tech={tech} className="size-16 transition-transform duration-500 group-hover:scale-110" />
       <span className="text-sm font-medium text-muted-foreground">{project.framework ?? tech}</span>
     </div>
   );
@@ -33,7 +33,7 @@ export function ProjectCard({ project }: { project: ProjectCardData }) {
   const last = project.lastDeployment;
   const host = project.url.replace(/^https?:\/\//, '');
   return (
-    <Card className="group relative gap-0 overflow-hidden py-0 transition-shadow hover:shadow-md hover:ring-brand/40">
+    <Card className="lift group relative gap-0 overflow-hidden py-0 hover:shadow-lg hover:ring-brand/40">
       <div className="relative aspect-16/10 overflow-hidden border-b bg-muted">
         <Preview project={project} />
       </div>

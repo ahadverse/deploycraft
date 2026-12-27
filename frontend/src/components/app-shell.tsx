@@ -66,14 +66,17 @@ function NavLinks({ pathname, onNavigate }: { pathname: string | null; onNavigat
             onClick={onNavigate}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+              'group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-200',
               active
                 ? 'bg-sidebar-accent text-sidebar-accent-foreground'
                 : 'text-sidebar-foreground hover:bg-muted hover:text-foreground',
             )}
           >
             <item.icon
-              className={cn('size-4', active ? 'text-brand' : 'text-muted-foreground')}
+              className={cn(
+                'size-4 transition duration-200 group-hover:scale-110',
+                active ? 'text-brand' : 'text-muted-foreground group-hover:text-brand',
+              )}
               aria-hidden
             />
             {item.label}
@@ -114,10 +117,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="fixed inset-0 z-50 md:hidden">
           <button
             aria-label="Close menu"
-            className="absolute inset-0 bg-black/50"
+            className="absolute inset-0 animate-in bg-black/50 duration-200 fade-in"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="bg-sidebar text-sidebar-foreground absolute inset-y-0 left-0 w-64 border-r">
+          <aside className="bg-sidebar text-sidebar-foreground absolute inset-y-0 left-0 w-64 animate-in border-r duration-250 ease-out slide-in-from-left">
             {sidebar}
           </aside>
         </div>
@@ -140,7 +143,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="flex-1 px-4 py-6 md:px-8 md:py-8">
-          <div className="mx-auto w-full max-w-7xl">{children}</div>
+          <div className="page-enter mx-auto w-full max-w-7xl">{children}</div>
         </main>
       </div>
     </div>

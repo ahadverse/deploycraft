@@ -1,0 +1,115 @@
+/* Motion for both apps. Everything here plays when an element appears; nothing hides content that
+   a browser without the feature, or a reader who asked for less motion, would then not see. */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes rise-far {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes drift {
+  50% {
+    transform: translate(6%, 8%) scale(1.12);
+  }
+}
+
+/* In a layer below the utilities, so an animate-* class on the same element wins. */
+@layer components {
+  /* The blocks of a page, then the items of a list, come in one after the other. */
+  .page-enter > * > *,
+  .stagger > * {
+    animation: rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .page-enter > * > :nth-child(2),
+  .stagger > :nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .page-enter > * > :nth-child(3),
+  .stagger > :nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .page-enter > * > :nth-child(4),
+  .stagger > :nth-child(4) {
+    animation-delay: 150ms;
+  }
+  .page-enter > * > :nth-child(5),
+  .stagger > :nth-child(5) {
+    animation-delay: 200ms;
+  }
+  .page-enter > * > :nth-child(n + 6),
+  .stagger > :nth-child(n + 6) {
+    animation-delay: 250ms;
+  }
+
+  .pop {
+    animation: pop 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .grow {
+    transform-origin: left;
+    animation: grow 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .drift {
+    animation: drift 14s ease-in-out infinite;
+  }
+
+  /* A card that opens something lifts under the pointer. */
+  .lift {
+    transition:
+      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.25s ease,
+      border-color 0.25s ease;
+  }
+  .lift:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 28px -14px rgb(15 23 42 / 0.35);
+  }
+
+  /* Comes up as it is scrolled into view. A browser without scroll timelines just shows it. */
+  @supports (animation-timeline: view()) {
+    .reveal,
+    .reveal-each > * {
+      animation: rise-far linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+    .reveal-each > :nth-child(even) {
+      animation-range: entry 12% entry 105%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal,
+  .reveal-each > * {
+    animation: none !important;
+  }
+}
