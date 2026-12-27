@@ -69,12 +69,12 @@ describe('pictures of live sites', () => {
     expect(calls).toEqual([]);
   });
 
-  it('gives up on a site after three tries', async () => {
+  it('gives up on a site after six tries', async () => {
     answer('text/html');
     fail = 'run';
     db.environment.findMany.mockResolvedValue([site(36)]);
-    for (let round = 0; round < 5; round += 1) await syncPreviews(run);
-    expect(calls.filter((line) => line.startsWith('run '))).toHaveLength(3);
+    for (let round = 0; round < 9; round += 1) await syncPreviews(run);
+    expect(calls.filter((line) => line.startsWith('run '))).toHaveLength(6);
     expect(db.projectPreview.upsert).not.toHaveBeenCalled();
   });
 });

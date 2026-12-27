@@ -18,7 +18,8 @@ ENTRYPOINT ["chromium-browser", "--headless", "--no-sandbox", "--disable-gpu", "
 `;
 const EVERY_MS = 20_000;
 const TIMEOUT_MS = 60_000;
-const MAX_TRIES = 3;
+/** Two minutes: the first visits of a new site may wait for its certificate. */
+const MAX_TRIES = 6;
 const MAX_BYTES = 2_000_000;
 
 /** Builds the browser's image, once per server. */
