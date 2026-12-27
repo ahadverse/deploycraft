@@ -5,17 +5,6 @@ import type { Run } from './exec';
 
 // T13: one Caddy file per environment. The main Caddyfile imports the whole folder.
 
-/** Production is <slug>.<domain>; other environments get <slug>--<name>.<domain>. */
-export function siteHost(slug: string, environment: string): string {
-  const suffix = environment.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  const label = suffix === 'production' ? slug : `${slug}--${suffix}`;
-  // Both parts end up in a config file, so nothing but DNS characters may pass.
-  if (!/^[a-z0-9-]+$/.test(label)) throw new Error(`Not a usable host name: ${label}`);
-  return `${label.slice(0, 63).replace(/-+$/, '')}.${config.APPS_DOMAIN}`;
-}
-
-export const siteUrl = (host: string) => `${config.APPS_SCHEME}://${host}`;
-
 const siteAddress = (host: string) => (config.APPS_SCHEME === 'http' ? `http://${host}` : host);
 
 /** Two files with one address make Caddy refuse the whole config. Slugs are reused after a delete. */
@@ -37,8 +26,21 @@ const reload = (run: Run) =>
     '/etc/caddy/Caddyfile',
   ]);
 
+let last: Promise<unknown> = Promise.resolve();
+/** One change of the environment files at a time: each one reads them, writes and reloads. */
+const inTurn = <T>(job: () => Promise<T>): Promise<T> => {
+  const mine = last.then(job, job);
+  last = mine;
+  return mine;
+};
+
 /** Points the environment's host at `upstream`. Caddy reloads without dropping connections. */
-export async function setRoute(
+export const setRoute = (
+  route: { environmentId: number; host: string; upstream: string },
+  run: Run,
+): Promise<void> => inTurn(() => writeRoute(route, run));
+
+async function writeRoute(
   route: { environmentId: number; host: string; upstream: string },
   run: Run,
 ) {
@@ -68,3 +70,41 @@ export async function setRoute(
     throw error;
   }
 }
+
+/**
+ * Gives live sites a new host, for projects that changed their address. The container stays the
+ * same. All files are written before the one reload, so two projects can trade names.
+ */
+export const moveRoutes = (hosts: Map<number, string>, run: Run): Promise<number[]> =>
+  inTurn(async () => {
+    const dir = config.CADDY_SITES_DIR;
+    const moves: { environmentId: number; name: string; address: string; before: string }[] = [];
+    for (const [environmentId, host] of hosts) {
+      const name = `env-${environmentId}.caddy`;
+      const address = siteAddress(host);
+      const before = await readFile(join(dir, name), 'utf8').catch(() => null);
+      // No file: nothing is served yet, and the next deployment writes it.
+      if (before === null || before.includes(`\n${address} {`)) continue;
+      moves.push({ environmentId, name, address, before });
+    }
+    if (moves.length === 0) return [];
+
+    const write = async (name: string, content: string) => {
+      await writeFile(join(dir, `${name}.tmp`), content);
+      await rename(join(dir, `${name}.tmp`), join(dir, name));
+    };
+    for (const { name, address, before } of moves) {
+      await write(
+        name,
+        before.replace(/^\S+ \{$/m, () => `${address} {`),
+      );
+    }
+    for (const { name, address } of moves) await removeStaleSites(dir, name, address);
+    try {
+      await reload(run);
+    } catch (error) {
+      for (const { name, before } of moves) await write(name, before);
+      throw error;
+    }
+    return moves.map((move) => move.environmentId);
+  });

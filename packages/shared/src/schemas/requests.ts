@@ -46,18 +46,45 @@ const buildSettings = {
   nodeVersion: setting(20),
 };
 
+const repoFullName = z
+  .string()
+  .max(200)
+  .regex(/^[\w.-]+\/[\w.-]+$/, 'Use owner/name');
+export const githubBranchesQuerySchema = z.object({ repo: repoFullName });
+export const githubBuildQuerySchema = z.object({
+  repo: repoFullName,
+  branch: branchName,
+  /** The folder of the site inside the repository. */
+  root: z
+    .string()
+    .max(255)
+    .regex(/^(?!.*\.\.)[\w./@-]*$/, 'Use a folder in the repository')
+    .default(''),
+});
+
 export const createProjectSchema = z.object({
   name: text(100),
-  repoFullName: z
-    .string()
-    .max(200)
-    .regex(/^[\w.-]+\/[\w.-]+$/, 'Use owner/name'),
+  repoFullName,
   defaultBranch: branchName.default('main'),
   ...buildSettings,
   envVars: z.array(envVarInputSchema).max(100).default([]),
 });
+/** The part of the site's address a user picks. No "--": it separates an environment's name. */
+export const subdomainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3)
+  .max(50)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use letters, numbers and single hyphens')
+  .refine(
+    (name) => !['www', 'api', 'admin', 'app', 'mail', 'login'].includes(name),
+    'This name is reserved',
+  );
+
 export const updateProjectSchema = z.object({
   name: text(100).optional(),
+  slug: subdomainSchema.optional(),
   defaultBranch: branchName.optional(),
   ...buildSettings,
 });

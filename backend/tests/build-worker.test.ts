@@ -208,7 +208,8 @@ describe('build worker (T12, T13)', () => {
     const run = fakeRun();
     await build(
       async (command, args, options) => {
-        if (args[0] === 'build') {
+        // On a busy machine the time can be up before the build starts.
+        if (args[0] === 'build' && !options!.signal!.aborted) {
           await new Promise((done) => options!.signal!.addEventListener('abort', done));
         }
         return run(command, args, options);

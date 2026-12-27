@@ -126,6 +126,7 @@ services:
       SECRETS_KEY_FILE: /run/secrets/env_key
       # Custom domains (T50): the DNS records a user is told to add.
       APPS_DOMAIN: ${APPS_DOMAIN:-localhost}
+      APPS_SCHEME: ${APPS_SCHEME:-http}
       SERVER_IP: ${SERVER_IP:-}
     secrets:
       - env_key

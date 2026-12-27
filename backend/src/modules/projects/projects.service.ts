@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import type { PaginationQuery } from '@deploycraft/shared';
 import { prisma } from '@/core/db';
 import {
@@ -8,15 +9,22 @@ import {
   notFound,
   unauthorized,
 } from '@/core/errors/app-error';
+import { detectBuild, type PackageJson } from '@/core/frameworks';
 import {
   getAppInstallUrl,
   getRepository,
   getUserInstallationId,
+  listBranches,
+  listFiles,
   listInstallationRepos,
+  readRepoFile,
 } from '@/core/github/app';
+import { hidesCode, SUSPECT_FILES } from '@/core/malware';
 import { decryptSecret, encryptSecret } from '@/core/secrets';
+import { siteHost, siteUrl } from '@/core/site';
 import { enqueueBuild } from '@/core/queue';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
+
 const projectSelect = {
   id: true,
   userId: true,
@@ -45,15 +53,15 @@ const slugify = (name: string): string =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 50) || 'project';
 
+/**
+ * The slug is the site's subdomain. The digits keep one user's "shop" from taking the address of
+ * another's, and any project from landing on an address of the platform itself.
+ */
 const uniqueSlug = async (name: string): Promise<string> => {
-  const base = slugify(name);
-  let slug = base;
-  let suffix = 1;
-  while (await prisma.project.findUnique({ where: { slug }, select: { id: true } })) {
-    suffix += 1;
-    slug = `${base.slice(0, 55)}-${suffix}`;
+  for (;;) {
+    const slug = `${slugify(name)}-${randomInt(1000, 10_000)}`;
+    if (!(await prisma.project.findUnique({ where: { slug }, select: { id: true } }))) return slug;
   }
-  return slug;
 };
 
 const listProjects = async (userId: number, { page, limit }: PaginationQuery) => {
@@ -83,6 +91,7 @@ const updateProject = async (
   reqUser: IRequestUser,
   data: {
     name?: string;
+    slug?: string;
     defaultBranch?: string;
     framework?: string | null;
     installCommand?: string | null;
@@ -94,11 +103,29 @@ const updateProject = async (
 ) => {
   const existing = await prisma.project.findUnique({
     where: { id },
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, defaultBranch: true },
   });
   if (!existing) throw notFound('Project not found');
   assertOwnership(reqUser, existing.userId);
 
+  // The address. The worker moves the live site to it within a minute (caddy-sync/routes.ts).
+  if (data.slug) {
+    const owner = await prisma.project.findUnique({
+      where: { slug: data.slug },
+      select: { id: true },
+    });
+    if (owner && owner.id !== id) {
+      throw conflict(`"${data.slug}" is already used by another project. Choose another name.`);
+    }
+  }
+
+  // Production deploys the project's branch, so it follows when that changes.
+  if (data.defaultBranch && data.defaultBranch !== existing.defaultBranch) {
+    await prisma.environment.updateMany({
+      where: { projectId: id, name: PRODUCTION, branch: existing.defaultBranch },
+      data: { branch: data.defaultBranch },
+    });
+  }
   return prisma.project.update({ where: { id }, data, select: projectSelect });
 };
 
@@ -111,6 +138,22 @@ const deleteProject = async (id: number, reqUser: IRequestUser) => {
   assertOwnership(reqUser, existing.userId);
 
   await prisma.project.delete({ where: { id } });
+};
+
+const PRODUCTION = 'production';
+
+/**
+ * The App is installed by many accounts, so being able to read a repository is not enough:
+ * it has to be this user's own. One message for both, so nobody can probe for private repos.
+ */
+const requireOwnRepository = async (repoFullName: string, githubId: bigint | null) => {
+  const repo = await getRepository(repoFullName);
+  if (!repo || githubId === null || BigInt(repo.ownerId) !== githubId) {
+    throw badRequest(
+      `Cannot access GitHub repo "${repoFullName}". Give the GitHub App on your account access to it.`,
+    );
+  }
+  return repo;
 };
 
 const createProject = async (
@@ -138,15 +181,7 @@ const createProject = async (
     throw forbidden(`Project limit reached (${user.plan.name}: max ${user.plan.maxProjects})`);
   }
 
-  // The App is installed by many accounts, so being able to read a repository is not enough:
-  // it has to be this user's own. One message for both, so nobody can probe for private repos.
-  const repo = await getRepository(payload.repoFullName);
-  if (!repo || user.githubId === null || BigInt(repo.ownerId) !== user.githubId) {
-    throw badRequest(
-      `Cannot access GitHub repo "${payload.repoFullName}". Give the GitHub App on your account access to it.`,
-    );
-  }
-
+  const repo = await requireOwnRepository(payload.repoFullName, user.githubId);
   const slug = await uniqueSlug(payload.name);
 
   for (const variable of payload.envVars) {
@@ -154,15 +189,13 @@ const createProject = async (
       throw badRequest(`Secret environment variable "${variable.key}" requires a value`);
     }
   }
-  // The first variables go to every environment, so the first deploy of any of them has them.
-  const envVars = () =>
-    payload.envVars.map((v) => ({
-      key: v.key,
-      valueEncrypted: encryptSecret(v.value ?? ''),
-      isSecret: v.isSecret,
-    }));
+  const envVars = payload.envVars.map((v) => ({
+    key: v.key,
+    valueEncrypted: encryptSecret(v.value ?? ''),
+    isSecret: v.isSecret,
+  }));
 
-  return prisma.project.create({
+  const { environments, ...project } = await prisma.project.create({
     data: {
       userId: user.id,
       name: payload.name,
@@ -177,18 +210,69 @@ const createProject = async (
       outputDirectory: payload.outputDirectory ?? null,
       rootDirectory: payload.rootDirectory ?? null,
       nodeVersion: payload.nodeVersion ?? null,
-      // M2.2: development, staging and production, each deploying its own branch.
+      // One branch, the chosen one. More environments can be added in the project's settings.
       environments: {
         create: [
-          { name: 'development', branch: 'develop' },
-          { name: 'staging', branch: 'staging' },
-          { name: 'production', branch: payload.defaultBranch },
-        ].map((environment) => ({ ...environment, envVars: { create: envVars() } })),
+          { name: PRODUCTION, branch: payload.defaultBranch, envVars: { create: envVars } },
+        ],
       },
     },
-    select: projectSelect,
+    select: { ...projectSelect, environments: { select: { id: true } } },
   });
+
+  // The client starts the first deployment on it, and shows why when that is refused.
+  return { ...project, environmentId: environments[0]!.id };
 };
+
+/** The branches of one of the user's repositories. */
+const listRepoBranches = async (reqUser: IRequestUser, repoFullName: string) => {
+  await requireOwnRepository(repoFullName, await githubIdOf(reqUser));
+  return listBranches(repoFullName);
+};
+
+const parsePackageJson = (text: string) => {
+  try {
+    return JSON.parse(text) as PackageJson;
+  } catch {
+    throw badRequest('package.json is not valid JSON');
+  }
+};
+
+/** What the build will do with a branch when the settings are left blank. */
+const detectRepoBuild = async (
+  reqUser: IRequestUser,
+  { repo, branch, root }: { repo: string; branch: string; root: string },
+) => {
+  await requireOwnRepository(repo, await githubIdOf(reqUser));
+  const files = await listFiles(repo, root, branch);
+  if (!files) throw notFound(`Branch "${branch}" has no folder "${root || '/'}"`);
+
+  const read = (name: string) => readRepoFile(repo, `${root}/${name}`, branch);
+  const suspects = files.filter((name) => SUSPECT_FILES.includes(name));
+  const [packageText, ...suspectTexts] = await Promise.all([
+    files.includes('package.json') ? read('package.json') : null,
+    ...suspects.map(read),
+  ]);
+  const build = detectBuild({
+    packageJson: packageText === null ? null : parsePackageJson(packageText),
+    nextConfig: suspectTexts[suspects.findIndex((name) => name.startsWith('next.config.'))],
+    pnpmLock: files.includes('pnpm-lock.yaml'),
+    yarnLock: files.includes('yarn.lock'),
+    npmLock: files.includes('package-lock.json'),
+  });
+  // Said here already, because the build would refuse it.
+  return { ...build, malware: suspects.filter((_, i) => hidesCode(suspectTexts[i] ?? '')) };
+};
+
+const githubIdOf = async (reqUser: IRequestUser) => {
+  const user = await prisma.user.findUnique({
+    where: { id: reqUser.userId },
+    select: { githubId: true },
+  });
+  if (!user) throw unauthorized();
+  return user.githubId;
+};
+
 const environmentSelect = {
   id: true,
   projectId: true,
@@ -200,19 +284,24 @@ const environmentSelect = {
   updatedAt: true,
 } as const;
 
+/** Each with the address its site gets, before its first deployment too. */
 const listEnvironments = async (projectId: number, reqUser: IRequestUser) => {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, slug: true },
   });
   if (!project) throw notFound('Project not found');
   assertOwnership(reqUser, project.userId);
 
-  return prisma.environment.findMany({
+  const environments = await prisma.environment.findMany({
     where: { projectId },
     orderBy: { id: 'asc' },
     select: environmentSelect,
   });
+  return environments.map((environment) => ({
+    ...environment,
+    url: siteUrl(siteHost(project.slug, environment.name)),
+  }));
 };
 
 const getEnvironmentById = async (id: number, reqUser: IRequestUser) => {
@@ -514,4 +603,6 @@ export const ProjectService = {
   saveEnvironmentVariables,
     compareEnvironments,
   listGithubRepos,
+  listRepoBranches,
+  detectRepoBuild,
 };

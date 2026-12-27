@@ -15,7 +15,7 @@ import type {
   ReleaseStatus,
 } from '../src/generated/prisma/enums';
 import { computeAuditHash } from '../src/modules/audit/audit.hash';
-import { siteHost, siteUrl } from '../src/worker/core/caddy';
+import { siteHost, siteUrl } from '../src/core/site';
 
 // Demo rows for every table, for local development only: `pnpm -C backend run db:seed:demo`.
 // Not part of seed.ts, because the production `migrate` container runs that one.

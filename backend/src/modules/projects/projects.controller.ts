@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import {
   createProjectSchema,
+  githubBranchesQuerySchema,
+  githubBuildQuerySchema,
   createEnvironmentSchema,
   paginationQuerySchema,
   saveEnvSchema,
@@ -154,6 +156,23 @@ const listGithubRepos = catchAsync(async (req: Request, res: Response) => {
   const repos = await ProjectService.listGithubRepos(user);
   sendSuccess(res, repos);
 });
+
+const listGithubBranches = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const { repo } = githubBranchesQuerySchema.parse(req.query);
+  sendSuccess(res, await ProjectService.listRepoBranches(user, repo));
+});
+
+const detectGithubBuild = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const query = githubBuildQuerySchema.parse(req.query);
+  sendSuccess(res, await ProjectService.detectRepoBuild(user, query));
+});
+
 const compareEnvironments = catchAsync(async (req: Request, res: Response) => {
   const user = req.user;
   if (!user) throw unauthorized();
@@ -179,6 +198,8 @@ export const ProjectController = {
   listEnvironmentVariables,
   saveEnvironmentVariables,
   listGithubRepos,
+  listGithubBranches,
+  detectGithubBuild,
   githubInstallUrl,
     compareEnvironments,
 };

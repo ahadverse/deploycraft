@@ -62,7 +62,7 @@ docker compose -f infra/docker-compose.yml --profile worker up -d --build --wait
 
 Code বদলানোর সময় worker host-এ চালানো যায় (`npm run dev:worker`)। তখনও Caddy, registry ও `deploycraft-apps` network Compose থেকেই আসে।
 
-- Site-এর ঠিকানা `http://<project-slug>.<APPS_DOMAIN>` (ডিফল্ট `localhost`; browser নিজেই `*.localhost` চেনে)। Production ছাড়া অন্য environment: `<slug>--<environment>`।
+- Site-এর ঠিকানা `http://<project-নাম>-<৪ digit>.<APPS_DOMAIN>`; প্রথম অংশটা Settings → Domains থেকে বদলানো যায় (ডিফল্ট `localhost`; browser নিজেই `*.localhost` চেনে)। Production ছাড়া অন্য environment: `<slug>--<environment>`।
 - প্রতিটা environment-এর route `caddy/sites/env-<id>.caddy`-তে; মূল Caddyfile পুরো folder import করে।
 - User-এর install ও build command শুধু `docker build`-এর ভেতরে চলে। Env var যায় BuildKit secret হিসেবে, image-এর `ARG`/`ENV`-এ থাকে না।
 - Worker-এর খবর Redis channel `deployment:<id>`-এ যায় (status, step, log; secret mask করা)। Shape: `deploymentEventSchema` (`packages/shared`)। Log database-এ জমা হবে T24-এ।

@@ -5,6 +5,7 @@ import { prisma } from '@/core/db';
 import { logger } from '@/core/logger';
 import type { Run } from '@/worker/core';
 import { SITE_PORT } from '../build/static';
+import { syncSiteAddresses } from './routes';
 
 // T40: one Caddy file per verified custom domain. Caddy gets its certificate on the first
 // visit (on_demand_tls asks the API first). A domain follows its environment's live deployment.
@@ -113,13 +114,14 @@ export async function checkCertificates(now = Date.now()): Promise<void> {
   }
 }
 
-/** Every minute: routes, then certificates. */
+/** Every minute: changed addresses, routes of custom domains, then certificates. */
 export function startDomainSync(run: Run): () => void {
   let busy = false;
   const tick = async () => {
     if (busy) return;
     busy = true;
     try {
+      await syncSiteAddresses(run);
       await syncDomainRoutes(run);
       await checkCertificates();
     } catch (error) {

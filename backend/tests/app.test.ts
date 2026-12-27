@@ -33,6 +33,15 @@ describe('global error handling', () => {
     });
   });
 
+  it('refuses a change that another site asks a visitor’s browser for', async () => {
+    const send = (from: string) =>
+      request(createApp()).post('/api/v1/nope').set('Sec-Fetch-Site', from);
+    expect((await send('same-site')).status).toBe(403);
+    expect((await send('cross-site')).status).toBe(403);
+    expect((await send('same-origin')).status).toBe(404); // let through: there is no such route
+    expect((await request(createApp()).get('/').set('Sec-Fetch-Site', 'cross-site')).status).toBe(200);
+  });
+
   it('returns the standard body for an unknown route', async () => {
     const res = await request(createApp()).get('/api/v1/nope');
     expect(res.status).toBe(404);

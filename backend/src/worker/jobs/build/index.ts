@@ -15,8 +15,8 @@ import {
   type Run,
 } from '@/worker/core';
 import { goLive, Superseded } from '../deploy';
-import { fetchSource, inspectProject, projectFolder } from './source';
-import { BuildError, envFile, planStaticBuild } from './static';
+import { fetchSource, inspectProject, projectFolder, refuseMalware } from './source';
+import { BuildError, envFile, planBuild } from './static';
 
 export const BUILD_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -50,12 +50,17 @@ async function pipeline(
   if (project.user.status === 'SUSPENDED') throw new BuildError('The account is suspended');
   if (project.status === 'SUSPENDED') throw new BuildError('The project is suspended');
 
+  const buildEnv = prepareBuildEnv(environment.envVars);
+  reporter.addMask(buildEnv.mask);
+  const envContent = envFile(buildEnv.env);
+
   const release = {
     deploymentId: deployment.id,
     projectId: project.id,
     environmentId: environment.id,
     slug: project.slug,
     environmentName: environment.name,
+    env: envContent,
   };
 
   // T32: a rollback runs an image that was built and pushed before; nothing to build.
@@ -87,14 +92,17 @@ async function pipeline(
     );
   });
 
-  const buildEnv = prepareBuildEnv(environment.envVars);
-  reporter.addMask(buildEnv.mask);
-
   const folder = await projectFolder(clone, project.rootDirectory);
-  const plan = planStaticBuild(project, await inspectProject(folder));
+  await refuseMalware(clone);
+  if (folder !== clone) await refuseMalware(folder);
+  const plan = planBuild(project, await inspectProject(folder));
+  reporter.log(
+    `Detected ${plan.framework ?? (plan.compiles ? 'a Node project' : 'plain files')}: ${
+      plan.kind === 'server' ? 'runs as a Node server' : 'served as static files'
+    }`,
+  );
   const image = `${config.REGISTRY_URL}/project-${project.id}:${deployment.id}`;
 
-  const envContent = envFile(buildEnv.env);
   await writeFile(join(secrets, 'buildenv'), envContent, { mode: 0o600 });
   await writeFile(join(meta, 'Dockerfile'), plan.dockerfile);
   // Used instead of the repo's own .dockerignore.

@@ -158,3 +158,42 @@ export async function getRepository(repoFullName: string) {
   const data = (await res.json()) as { id: number; private: boolean; owner: { id: number } };
   return { id: data.id, private: data.private, ownerId: data.owner.id };
 }
+
+const repoGet = async (repoFullName: string, path: string, accept: string) => {
+  const token = await getRepoToken(repoFullName);
+  const res = await fetch(`https://api.github.com/repos/${repoFullName}${path}`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: accept },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new AppError(502, 'GITHUB_API_ERROR', 'Failed to read the repository');
+  return res;
+};
+
+/** The names of the repository's branches (the first hundred). */
+export async function listBranches(repoFullName: string): Promise<string[]> {
+  const res = await repoGet(
+    repoFullName,
+    '/branches?per_page=100',
+    'application/vnd.github+json',
+  );
+  if (!res) return [];
+  return ((await res.json()) as { name: string }[]).map((branch) => branch.name);
+}
+
+const contentsPath = (path: string, ref: string) =>
+  `/contents/${path.split('/').filter(Boolean).map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`;
+
+/** The names of the files in one folder, or null when there is no such folder or branch. */
+export async function listFiles(repoFullName: string, folder: string, ref: string) {
+  const res = await repoGet(repoFullName, contentsPath(folder, ref), 'application/vnd.github+json');
+  const entries = res && ((await res.json()) as { name: string; type: string }[] | object);
+  if (!Array.isArray(entries)) return null;
+  return (entries as { name: string; type: string }[])
+    .filter((entry) => entry.type === 'file')
+    .map((entry) => entry.name);
+}
+
+export async function readRepoFile(repoFullName: string, path: string, ref: string) {
+  const res = await repoGet(repoFullName, contentsPath(path, ref), 'application/vnd.github.raw+json');
+  return res ? res.text() : null;
+}

@@ -24,7 +24,12 @@ const db = vi.hoisted(() => ({
     update: vi.fn(),
     delete: vi.fn(),
   },
-  environment: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+  environment: {
+    findUnique: vi.fn(),
+    findMany: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+  },
 }));
 vi.mock('@/core/db', () => ({ prisma: db, pingDatabase: vi.fn() }));
 
@@ -33,6 +38,9 @@ const github = vi.hoisted(() => ({
   getRepository: vi.fn(),
   getUserInstallationId: vi.fn(),
   listInstallationRepos: vi.fn(),
+  listBranches: vi.fn(),
+  listFiles: vi.fn(),
+  readRepoFile: vi.fn(),
 }));
 vi.mock('@/core/github/app', () => github);
 
@@ -53,7 +61,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   db.user.findUnique.mockResolvedValue(user);
   db.project.findUnique.mockResolvedValue(null);
-  db.project.create.mockResolvedValue({ id: 3 });
+  db.project.create.mockResolvedValue({ id: 3, environments: [{ id: 8 }] });
   github.getRepository.mockResolvedValue({ id: 500, private: true, ownerId: GITHUB_ID });
 });
 
@@ -89,26 +97,25 @@ interface Created {
 const created = () => (db.project.create.mock.calls[0]![0] as Created).data;
 
 describe('create a project (T11)', () => {
-  it('makes the three environments, each with its own branch', async () => {
-    expect((await create({ ...body, defaultBranch: 'trunk' })).status).toBe(201);
+  it('makes one environment, for the chosen branch', async () => {
+    const res = await create({ ...body, defaultBranch: 'trunk' });
+    expect(res.status).toBe(201);
 
-    expect(created().slug).toBe('my-app');
+    // Its subdomain: the name and four digits.
+    expect(created().slug).toMatch(/^my-app-\d{4}$/);
     expect(created().repoId).toBe(500n);
     expect(created().environments.create.map((e) => [e.name, e.branch])).toEqual([
-      ['development', 'develop'],
-      ['staging', 'staging'],
       ['production', 'trunk'],
     ]);
+    // The client starts the first deployment on this one.
+    expect(res.body).toMatchObject({ data: { id: 3, environmentId: 8 } });
   });
 
-  it('stores the first variables encrypted, in every environment', async () => {
+  it('stores the first variables encrypted', async () => {
     await create();
-
-    for (const environment of created().environments.create) {
-      const [variable] = environment.envVars.create;
-      expect(variable!.valueEncrypted).not.toContain('sk-secret');
-      expect(decryptSecret(variable!.valueEncrypted)).toBe('sk-secret');
-    }
+    const [variable] = created().environments.create[0]!.envVars.create;
+    expect(variable!.valueEncrypted).not.toContain('sk-secret');
+    expect(decryptSecret(variable!.valueEncrypted)).toBe('sk-secret');
   });
 
   it('refuses a repository that is not the user’s own, or that the App cannot see', async () => {
@@ -141,6 +148,52 @@ describe('create a project (T11)', () => {
 });
 
 describe('read and change projects (T11)', () => {
+  it('moves production to the new branch when the project’s branch changes', async () => {
+    db.project.findUnique.mockResolvedValue({ id: 3, userId: OWNER, defaultBranch: 'main' });
+    db.project.update.mockResolvedValue({ id: 3 });
+    const res = await request(app)
+      .patch('/api/v1/projects/3')
+      .set('Cookie', await as(OWNER))
+      .send({ defaultBranch: 'trunk' });
+    expect(res.status).toBe(200);
+    expect(db.environment.updateMany).toHaveBeenCalledWith({
+      where: { projectId: 3, name: 'production', branch: 'main' },
+      data: { branch: 'trunk' },
+    });
+  });
+
+  it('changes the address only to a valid name that no other project has', async () => {
+    const change = async (slug: string) =>
+      request(app).patch('/api/v1/projects/3').set('Cookie', await as(OWNER)).send({ slug });
+    let taken: { id: number } | null = null;
+    db.project.findUnique.mockImplementation((query: { where: { slug?: string } }) =>
+      Promise.resolve(query.where.slug ? taken : { id: 3, userId: OWNER, defaultBranch: 'main' }),
+    );
+    db.project.update.mockResolvedValue({ id: 3 });
+
+    for (const bad of ['ab', 'a--b', '-ab', 'my shop', 'a.b.c', 'admin']) {
+      expect((await change(bad)).status, bad).toBe(400);
+    }
+    taken = { id: 9 };
+    const refused = await change('shop');
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ error: { message: expect.stringContaining('shop') } });
+    expect(db.project.update).not.toHaveBeenCalled();
+
+    taken = null;
+    expect((await change('My-Shop')).status).toBe(200);
+    expect(db.project.update.mock.calls[0]![0]).toMatchObject({ data: { slug: 'my-shop' } });
+  });
+
+  it('says which address each environment gets', async () => {
+    db.project.findUnique.mockResolvedValue({ id: 3, userId: OWNER, slug: 'shop-2591' });
+    db.environment.findMany.mockResolvedValue([{ id: 8, name: 'production' }]);
+    const res = await request(app)
+      .get('/api/v1/projects/3/environments')
+      .set('Cookie', await as(OWNER));
+    expect(res.body).toMatchObject({ data: [{ id: 8, url: 'http://shop-2591.localhost' }] });
+  });
+
   const owned = { id: 3, userId: OWNER, name: 'My App' };
 
   it('lists the caller’s projects page by page', async () => {
@@ -258,5 +311,39 @@ describe('GET /github/repos (T11)', () => {
       .set('Cookie', await as(OWNER))
       .expect(200);
     expect(res.body).toMatchObject({ data: { url: 'https://github.com/apps/dc/installations/new' } });
+  });
+});
+
+describe('what a repository is built with', () => {
+  const detect = async (query: object) =>
+    request(app)
+      .get('/api/v1/github/build')
+      .query(query)
+      .set('Cookie', await as(OWNER));
+  const repo = { repo: 'octo/site', branch: 'main' };
+
+  it('names the framework and the files that carry malware', async () => {
+    github.listFiles.mockResolvedValue(['package.json', 'package-lock.json', 'next.config.mjs', 'init']);
+    github.readRepoFile.mockImplementation((_repo: string, path: string) =>
+      Promise.resolve(
+        path.endsWith('package.json')
+          ? '{"dependencies":{"next":"15"},"scripts":{"build":"node init && next build"}}'
+          : path.endsWith('init')
+            ? `init();${' '.repeat(300)}${'x'.repeat(2000)}`
+            : 'export default {};',
+      ),
+    );
+    const res = await detect(repo);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      data: { framework: 'Next.js', kind: 'server', installCommand: 'npm ci', malware: ['init'] },
+    });
+  });
+
+  it('answers only for the user’s own repository', async () => {
+    github.getRepository.mockResolvedValue({ id: 500, private: true, ownerId: 12345 });
+    expect((await detect(repo)).status).toBe(400);
+    expect((await detect({ ...repo, root: '../x' })).status).toBe(400);
+    expect(github.listFiles).not.toHaveBeenCalled();
   });
 });

@@ -8,6 +8,7 @@ import { healthRouter } from './core/health';
 import { sendSuccess } from './core/http/api-response';
 import { jsonReplacer } from './core/http/json-replacer';
 import { requestLogger } from './core/http/request-logger';
+import { sameOriginOnly } from './core/http/same-origin';
 import { AdminRoutes } from './modules/admin';
 import { AnalyticsRoutes } from './modules/analytics';
 import { AdminAuditRoutes, AuditRoutes, auditMiddleware } from './modules/audit';
@@ -44,6 +45,7 @@ export function createApp() {
   });
 
   const api = Router();
+  api.use(sameOriginOnly);
   api.use(healthRouter);
   if (config.NODE_ENV !== 'production') api.use(devRouter);
   api.use(auditMiddleware);

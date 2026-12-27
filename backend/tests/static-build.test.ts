@@ -3,9 +3,10 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { detectBuild } from '@/core/frameworks';
 import { siteHost } from '@/worker/core';
-import { projectFolder } from '@/worker/jobs/build/source';
-import { envFile, planStaticBuild } from '@/worker/jobs/build/static';
+import { projectFolder, refuseMalware } from '@/worker/jobs/build/source';
+import { envFile, planBuild } from '@/worker/jobs/build/static';
 
 const settings = {
   nodeVersion: null,
@@ -18,14 +19,14 @@ const vite = { ...nothing, packageJson: { scripts: { build: 'vite build' } }, np
 
 describe('static build plan (T12)', () => {
   it('only copies the files of a plain HTML site', () => {
-    const plan = planStaticBuild(settings, nothing);
+    const plan = planBuild(settings, nothing);
     expect(plan.compiles).toBe(false);
     expect(plan.dockerfile).toContain('COPY . /srv');
     expect(plan.dockerfile).not.toContain('FROM node');
   });
 
   it('installs and builds a Node project, then serves dist', () => {
-    const plan = planStaticBuild(settings, vite);
+    const plan = planBuild(settings, vite);
     expect(plan.dockerfile).toContain('FROM node:24-alpine AS install');
     expect(plan.dockerfile).toContain('COPY --from=build /app/dist /srv');
     expect(plan.files['install.sh']).toContain('npm ci');
@@ -33,11 +34,11 @@ describe('static build plan (T12)', () => {
   });
 
   it('follows the lock file and the project settings', () => {
-    const pnpm = planStaticBuild(settings, { ...vite, npmLock: false, pnpmLock: true });
+    const pnpm = planBuild(settings, { ...vite, npmLock: false, pnpmLock: true });
     expect(pnpm.files['install.sh']).toContain('corepack enable');
     expect(pnpm.files['install.sh']).toContain('pnpm install --frozen-lockfile');
 
-    const own = planStaticBuild(
+    const own = planBuild(
       { nodeVersion: 'v22.3', installCommand: 'i', buildCommand: 'b', outputDirectory: './out/' },
       vite,
     );
@@ -46,8 +47,54 @@ describe('static build plan (T12)', () => {
     expect(own.files['build.sh']).toMatch(/\nb\n$/);
   });
 
+  it('runs a Next.js app as a server, on the port the proxy uses', () => {
+    const next = {
+      ...nothing,
+      npmLock: true,
+      packageJson: {
+        scripts: { build: 'next build', start: 'next start' },
+        dependencies: { next: '15', express: '5' },
+      },
+    };
+    const plan = planBuild(settings, next);
+    expect(plan).toMatchObject({ kind: 'server', framework: 'Next.js' });
+    expect(plan.dockerfile).toContain('USER node');
+    expect(plan.dockerfile).not.toContain('/srv');
+    expect(plan.files['start.sh']).toMatch(/PORT=8080 .*\nexec npm run start\n$/);
+
+    // Exported to files, or asked for files in the settings: no server.
+    const exported = planBuild(settings, { ...next, nextConfig: "output: 'export'" });
+    expect(exported.dockerfile).toContain('/app/out /srv');
+    expect(planBuild({ ...settings, outputDirectory: 'out' }, next).kind).toBe('static');
+  });
+
+  it('knows where each framework writes its files', () => {
+    const output = (dependencies: Record<string, string>) =>
+      detectBuild({ ...nothing, packageJson: { dependencies } }).outputDirectory;
+    expect(output({ vite: '7' })).toBe('dist');
+    expect(output({ 'react-scripts': '5' })).toBe('build');
+    expect(output({ gatsby: '5', express: '5' })).toBe('public');
+  });
+
+  it('runs an Express app only when it has a start script', () => {
+    const express = { dependencies: { express: '5' } };
+    const kind = (packageJson: object) => detectBuild({ ...nothing, packageJson }).kind;
+    expect(kind({ ...express, scripts: { start: 'node server.js' } })).toBe('server');
+    expect(kind(express)).toBe('static');
+  });
+
+  it('refuses a repository with code hidden behind blanks', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'malware-'));
+    await writeFile(join(dir, 'next.config.mjs'), 'export default {};\n');
+    await expect(refuseMalware(dir)).resolves.toBeUndefined();
+
+    await writeFile(join(dir, 'init'), `init();${' '.repeat(300)}${'x'.repeat(2000)}`);
+    await expect(refuseMalware(dir)).rejects.toThrow('Malware found in the repository: init');
+    await rm(dir, { recursive: true, force: true });
+  });
+
   it('keeps user settings out of the Dockerfile', () => {
-    const plan = planStaticBuild({ ...settings, buildCommand: 'x\nFROM evil' }, vite);
+    const plan = planBuild({ ...settings, buildCommand: 'x\nFROM evil' }, vite);
     expect(plan.dockerfile).not.toContain('evil');
 
     for (const bad of [
@@ -56,7 +103,7 @@ describe('static build plan (T12)', () => {
       { outputDirectory: 'dist /srv\nRUN id' },
       { nodeVersion: '24\nRUN id' },
     ]) {
-      expect(() => planStaticBuild({ ...settings, ...bad }, vite)).toThrow();
+      expect(() => planBuild({ ...settings, ...bad }, vite)).toThrow();
     }
   });
 

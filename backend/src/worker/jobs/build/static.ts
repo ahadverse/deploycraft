@@ -1,8 +1,8 @@
-// T12: how a static site is built. All of the user's code runs inside `docker build`, never here.
+// T12: how a project is built and served. The user's code runs inside Docker, never here.
+import { detectBuild, type RepoFiles } from '@/core/frameworks';
 
 export const SITE_PORT = 8080;
 export const HEALTH_PATH = '/_deploycraft/health';
-const DEFAULT_NODE_VERSION = '24';
 
 /** A mistake in the project's own settings or files: its message is shown to the user. */
 export class BuildError extends Error {}
@@ -14,13 +14,7 @@ export interface BuildSettings {
   outputDirectory: string | null;
 }
 
-/** What the worker found in the project folder. */
-export interface ProjectFiles {
-  packageJson: { scripts?: { build?: string } } | null;
-  pnpmLock: boolean;
-  yarnLock: boolean;
-  npmLock: boolean;
-}
+export type ProjectFiles = RepoFiles;
 
 const SITE_CADDYFILE = `{
 	admin off
@@ -65,7 +59,10 @@ const script = (lines: string[]) => ['#!/bin/sh', 'set -e', ...lines, ''].join('
 const LOAD_ENV = 'set -a; . /run/secrets/buildenv; set +a';
 const SECRET = '--mount=type=secret,id=buildenv,required=true';
 
-export interface StaticPlan {
+export interface SitePlan {
+  /** A server keeps a Node process running; a static site is files behind Caddy. */
+  kind: 'server' | 'static';
+  framework: string | null;
   /** Whether there is anything to install and build, or only files to serve. */
   compiles: boolean;
   dockerfile: string;
@@ -73,44 +70,47 @@ export interface StaticPlan {
   files: Record<string, string>;
 }
 
-export function planStaticBuild(settings: BuildSettings, found: ProjectFiles): StaticPlan {
-  const { packageJson } = found;
-  const compiles = Boolean(packageJson || settings.installCommand || settings.buildCommand);
+// The project's variables arrive encoded, because Docker's own --env-file has no line breaks.
+// The port comes last: a PORT among the variables must not move the server away from the proxy.
+const startScript = (start: string) =>
+  script([
+    'set -a; eval "$(printf %s "$DEPLOYCRAFT_ENV" | base64 -d)"; set +a',
+    'unset DEPLOYCRAFT_ENV',
+    `export NODE_ENV=production PORT=${SITE_PORT} HOST=0.0.0.0 HOSTNAME=0.0.0.0`,
+    `exec ${start}`,
+  ]);
+
+/** What a blank setting becomes is decided by detectBuild, the same as on the New project page. */
+export function planBuild(settings: BuildSettings, found: ProjectFiles): SitePlan {
+  const detected = detectBuild(found);
+  const { framework } = detected;
+  const compiles = Boolean(
+    found.packageJson || settings.installCommand || settings.buildCommand,
+  );
 
   if (!compiles) {
     const output = outputPath(settings.outputDirectory ?? '.');
     return {
+      kind: 'static',
+      framework,
       compiles,
       dockerfile: serve(`COPY ${output} /srv`),
       files: { Caddyfile: SITE_CADDYFILE },
     };
   }
 
-  const nodeVersion = settings.nodeVersion?.replace(/^v/, '') || DEFAULT_NODE_VERSION;
+  const nodeVersion = settings.nodeVersion?.replace(/^v/, '') || detected.nodeVersion;
   if (!/^\d{1,2}(\.\d{1,3}){0,2}$/.test(nodeVersion)) {
     throw new BuildError(`Node version "${settings.nodeVersion}" is not a version number`);
   }
-  const output = outputPath(settings.outputDirectory ?? 'dist');
-
-  const manager = found.pnpmLock ? 'pnpm' : found.yarnLock ? 'yarn' : 'npm';
-  const install =
-    settings.installCommand ??
-    (!packageJson
-      ? ':'
-      : manager === 'npm'
-        ? found.npmLock
-          ? 'npm ci'
-          : 'npm install'
-        : `${manager} install --frozen-lockfile`);
-  const build =
-    settings.buildCommand ?? (packageJson?.scripts?.build ? `${manager} run build` : ':');
-
+  const install = settings.installCommand ?? detected.installCommand ?? ':';
+  const build = settings.buildCommand ?? detected.buildCommand ?? ':';
   const corepack =
-    manager === 'npm' ? [] : ['export COREPACK_ENABLE_DOWNLOAD_PROMPT=0', 'corepack enable'];
+    detected.packageManager === 'npm'
+      ? []
+      : ['export COREPACK_ENABLE_DOWNLOAD_PROMPT=0', 'corepack enable'];
 
-  return {
-    compiles,
-    dockerfile: `FROM node:${nodeVersion}-alpine AS install
+  const compile = `FROM node:${nodeVersion}-alpine AS install
 WORKDIR /app
 COPY . .
 ARG CACHE_KEY
@@ -119,14 +119,41 @@ RUN ${SECRET} sh /deploycraft/install.sh
 
 FROM install AS build
 RUN ${SECRET} sh /deploycraft/build.sh
+`;
+  const files = {
+    // corepack writes its shims into the image, so build.sh finds them too.
+    'install.sh': script([...corepack, LOAD_ENV, install]),
+    'build.sh': script(['export COREPACK_ENABLE_DOWNLOAD_PROMPT=0', LOAD_ENV, build]),
+  };
 
+  // An output directory in the settings asks for files, whatever the framework can do.
+  if (detected.kind === 'server' && detected.startCommand && !settings.outputDirectory) {
+    return {
+      kind: 'server',
+      framework,
+      compiles,
+      dockerfile: `${compile}
+FROM node:${nodeVersion}-alpine
+WORKDIR /app
+RUN chown node:node /app
+COPY --from=build --chown=node:node /app /app
+COPY --from=deploycraft start.sh /deploycraft/
+USER node
+EXPOSE ${SITE_PORT}
+CMD ["sh", "/deploycraft/start.sh"]
+`,
+      files: { ...files, 'start.sh': startScript(detected.startCommand) },
+    };
+  }
+
+  const output = outputPath(settings.outputDirectory ?? detected.outputDirectory ?? 'dist');
+  return {
+    kind: 'static',
+    framework,
+    compiles,
+    dockerfile: `${compile}
 ${serve(`COPY --from=build /app/${output} /srv`)}`,
-    files: {
-      // corepack writes its shims into the image, so build.sh finds them too.
-      'install.sh': script([...corepack, LOAD_ENV, install]),
-      'build.sh': script(['export COREPACK_ENABLE_DOWNLOAD_PROMPT=0', LOAD_ENV, build]),
-      Caddyfile: SITE_CADDYFILE,
-    },
+    files: { ...files, Caddyfile: SITE_CADDYFILE },
   };
 }
 

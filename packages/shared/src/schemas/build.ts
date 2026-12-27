@@ -39,3 +39,6 @@ export const deploymentEventSchema = z.discriminatedUnion('type', [
     line: z.string(),
   }),
 ]);
+
+/** How the reason of a deployment stopped for malware begins; the names of the files follow. */
+export const MALWARE_FOUND = 'Malware found in the repository';

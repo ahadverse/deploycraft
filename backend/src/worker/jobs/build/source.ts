@@ -1,5 +1,7 @@
 import { readFile, realpath, rm, stat } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
+import { MALWARE_FOUND } from '@deploycraft/shared';
+import { hidesCode, SUSPECT_FILES } from '@/core/malware';
 import type { Run, RunOptions } from '@/worker/core';
 import { BuildError, type ProjectFiles } from './static';
 
@@ -59,10 +61,26 @@ export async function inspectProject(folder: string): Promise<ProjectFiles> {
     }
   }
 
+  let nextConfig: string | null = null;
+  for (const name of ['next.config.js', 'next.config.mjs', 'next.config.ts']) {
+    if (await has(name)) nextConfig = await readFile(join(folder, name), 'utf8');
+  }
+
   return {
     packageJson,
+    nextConfig,
     pnpmLock: await has('pnpm-lock.yaml'),
     yarnLock: await has('yarn.lock'),
     npmLock: await has('package-lock.json'),
   };
+}
+
+/** Stops a repository that carries injected malware, before any of its code runs. */
+export async function refuseMalware(folder: string): Promise<void> {
+  const found: string[] = [];
+  for (const name of SUSPECT_FILES) {
+    const text = await readFile(join(folder, name), 'utf8').catch(() => '');
+    if (hidesCode(text)) found.push(name);
+  }
+  if (found.length > 0) throw new BuildError(`${MALWARE_FOUND}: ${found.join(', ')}`);
 }
