@@ -47,6 +47,21 @@
 	}
 }
 
+# The API on a name of its own, for callers outside the browser apps (webhooks, checks). The
+# dashboard and admin still call /api on their own address, so session cookies stay first-party.
+# Only these paths: /internal/* stays private.
+{$API_ADDRESS:http://api.localhost} {
+	@api path /api/* /webhooks/*
+	handle @api {
+		reverse_proxy api:4000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+	handle {
+		respond 404
+	}
+}
+
 # The worker inserts per-environment routes here through Caddy's Admin API.
 :8081 {
 	respond /__deploycraft_router_health 200

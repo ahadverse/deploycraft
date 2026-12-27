@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-const publicPaths = ['/login'];
+const publicPaths = ['/login', '/welcome'];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -21,6 +21,12 @@ export async function proxy(request: NextRequest) {
   });
 
   if (response.status === 401) {
+    // A visitor gets the public home page at "/". Every other page needs a sign-in.
+    if (pathname === '/') {
+      const home = request.nextUrl.clone();
+      home.pathname = '/welcome';
+      return NextResponse.rewrite(home);
+    }
     return NextResponse.redirect(new URL('/login', request.url));
   }
 

@@ -223,6 +223,7 @@ services:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
       ADMIN_ADDRESS: ${ADMIN_ADDRESS:-:8080}
+      API_ADDRESS: ${API_ADDRESS:-http://api.localhost}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/sites:/etc/caddy/sites:ro

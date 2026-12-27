@@ -104,6 +104,7 @@ Code কোথায়:
 |---|---|
 | `example.com` | Dashboard ও API |
 | `admin.example.com` | Admin panel |
+| `api.example.com` | ঐচ্ছিক: বাইরে থেকে API ডাকার ঠিকানা (`API_ADDRESS`)। Dashboard নিজের ঠিকানাতেই `/api` ডাকে, তাই login callback `example.com`-এই থাকবে |
 | `*.apps.example.com` | User-এর site (`<project-slug>.apps.example.com`) |
 
 User site-এর জন্য `example.com` নয়, আলাদা `apps.example.com` ব্যবহার করুন: নইলে `admin` নামের project আর admin panel একই ঠিকানা চাইবে, আর Caddy পুরো config ফেলে দেবে।
