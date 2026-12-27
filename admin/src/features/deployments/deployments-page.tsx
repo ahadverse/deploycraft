@@ -35,12 +35,16 @@ const TRIGGERS: Record<AdminDeploymentRow['trigger'], string> = {
 const STATUS_OPTIONS = Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label }));
 const TRIGGER_OPTIONS = Object.entries(TRIGGERS).map(([value, label]) => ({ value, label }));
 
-const ownerName = (u: AdminDeploymentRow['project']['user']) => u.name ?? u.email ?? `User #${u.id}`;
+const ownerName = (u: AdminDeploymentRow['project']['user']) =>
+  u.name ?? u.email ?? `User #${u.id}`;
 
 /** How long the build ran: "1m 24s", or nothing while it has not finished. */
 function duration(d: AdminDeploymentRow) {
   if (!d.startedAt || !d.finishedAt) return d.status === 'BUILDING' ? 'Running' : '—';
-  const seconds = Math.max(0, Math.round((Date.parse(d.finishedAt) - Date.parse(d.startedAt)) / 1000));
+  const seconds = Math.max(
+    0,
+    Math.round((Date.parse(d.finishedAt) - Date.parse(d.startedAt)) / 1000),
+  );
   return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
@@ -57,7 +61,8 @@ export function AdminDeploymentsPage() {
   const rows = deployments.data?.data;
 
   // A user chosen before a reload is named from the rows, which all belong to that user.
-  const shownOwner = rows?.find((d) => String(d.project.user.id) === list.filters.user)?.project.user;
+  const shownOwner = rows?.find((d) => String(d.project.user.id) === list.filters.user)?.project
+    .user;
 
   const columns: Column<AdminDeploymentRow>[] = [
     {
@@ -109,7 +114,9 @@ export function AdminDeploymentsPage() {
         >
           <span className="block truncate">{ownerName(d.project.user)}</span>
           {d.project.user.name && (
-            <span className="block truncate text-xs text-muted-foreground">{d.project.user.email}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {d.project.user.email}
+            </span>
           )}
         </button>
       ),
@@ -130,7 +137,9 @@ export function AdminDeploymentsPage() {
       header: 'Created',
       sortKey: 'createdAt',
       firstOrder: 'desc',
-      cell: (d) => <span className="whitespace-nowrap text-muted-foreground">{when(d.createdAt)}</span>,
+      cell: (d) => (
+        <span className="whitespace-nowrap text-muted-foreground">{when(d.createdAt)}</span>
+      ),
     },
   ];
 

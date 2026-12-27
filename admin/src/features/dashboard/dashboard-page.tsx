@@ -100,7 +100,9 @@ function Tile({
       </div>
       <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
       {children}
-      {footer && <div className="mt-auto space-y-1 pt-3 text-xs text-muted-foreground">{footer}</div>}
+      {footer && (
+        <div className="mt-auto space-y-1 pt-3 text-xs text-muted-foreground">{footer}</div>
+      )}
     </section>
   );
 }
@@ -149,7 +151,11 @@ export function AdminDashboardPage() {
   });
 
   const range = (
-    <div className="flex rounded-lg border bg-card p-0.5 shadow-xs" role="group" aria-label="Time range">
+    <div
+      className="flex rounded-lg border bg-card p-0.5 shadow-xs"
+      role="group"
+      aria-label="Time range"
+    >
       {DASHBOARD_RANGES.map((d) => (
         <button
           key={d}
@@ -158,7 +164,9 @@ export function AdminDashboardPage() {
           onClick={() => setParams(d === 30 ? {} : { days: String(d) }, { replace: true })}
           className={cn(
             'rounded-md px-3 py-1 text-sm font-medium transition-colors',
-            days === d ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
+            days === d
+              ? 'bg-foreground text-background'
+              : 'text-muted-foreground hover:text-foreground',
           )}
         >
           {d} days
@@ -213,12 +221,15 @@ export function AdminDashboardPage() {
     color: SERIES[i] ?? NEUTRAL,
   }));
   const restOfPlans = data.usersByPlan.slice(MAX_PLAN_PARTS).reduce((n, p) => n + p.count, 0);
-  if (restOfPlans > 0) planParts.push({ key: 'other', label: 'Other plans', value: restOfPlans, color: NEUTRAL });
+  if (restOfPlans > 0)
+    planParts.push({ key: 'other', label: 'Other plans', value: restOfPlans, color: NEUTRAL });
 
   return (
     <>
       {header}
-      <div className={cn('space-y-6 transition-opacity', dashboard.isPlaceholderData && 'opacity-60')}>
+      <div
+        className={cn('space-y-6 transition-opacity', dashboard.isPlaceholderData && 'opacity-60')}
+      >
         <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {/* The one hero figure: deployments in the window. */}
           <Tile
@@ -228,16 +239,25 @@ export function AdminDashboardPage() {
             className="sm:col-span-2 lg:row-span-2"
             footer={
               <>
-                <Delta now={data.deployments.total} before={data.deployments.previousTotal} days={days} />
+                <Delta
+                  now={data.deployments.total}
+                  before={data.deployments.previousTotal}
+                  days={days}
+                />
                 <p>
-                  {formatNumber(data.deployments.succeeded)} succeeded · {formatNumber(data.deployments.failed)}{' '}
-                  failed · {formatNumber(data.deployments.inProgress)} in progress
+                  {formatNumber(data.deployments.succeeded)} succeeded ·{' '}
+                  {formatNumber(data.deployments.failed)} failed ·{' '}
+                  {formatNumber(data.deployments.inProgress)} in progress
                 </p>
               </>
             }
           >
             <div className="mt-4">
-              <Sparkline values={perDay} height={120} label={`Deployments per day, last ${days} days`} />
+              <Sparkline
+                values={perDay}
+                height={120}
+                label={`Deployments per day, last ${days} days`}
+              />
             </div>
           </Tile>
           <Tile
@@ -259,7 +279,8 @@ export function AdminDashboardPage() {
               <>
                 <Delta now={data.users.new} before={data.users.previousNew} days={days} />
                 <p>
-                  {formatNumber(data.users.total)} total · {formatNumber(data.users.suspended)} suspended
+                  {formatNumber(data.users.total)} total · {formatNumber(data.users.suspended)}{' '}
+                  suspended
                 </p>
               </>
             }
@@ -272,7 +293,8 @@ export function AdminDashboardPage() {
               <>
                 <Delta now={data.projects.new} before={data.projects.previousNew} days={days} />
                 <p>
-                  {formatNumber(data.projects.total)} total · {formatNumber(data.projects.disabled)} disabled
+                  {formatNumber(data.projects.total)} total · {formatNumber(data.projects.disabled)}{' '}
+                  disabled
                 </p>
               </>
             }
@@ -286,7 +308,11 @@ export function AdminDashboardPage() {
                 <HealthLabel
                   health={
                     data.pendingReports > 0
-                      ? { tone: 'warning', icon: 'alert', label: `${data.pendingReports} reports to review` }
+                      ? {
+                          tone: 'warning',
+                          icon: 'alert',
+                          label: `${data.pendingReports} reports to review`,
+                        }
                       : { tone: 'good', icon: 'check', label: 'No reports waiting' }
                   }
                 />
@@ -294,7 +320,11 @@ export function AdminDashboardPage() {
                 <HealthLabel
                   health={
                     data.openIncidents > 0
-                      ? { tone: 'critical', icon: 'xCircle', label: `${data.openIncidents} open incidents` }
+                      ? {
+                          tone: 'critical',
+                          icon: 'xCircle',
+                          label: `${data.openIncidents} open incidents`,
+                        }
                       : { tone: 'good', icon: 'check', label: 'No open incidents' }
                   }
                 />
@@ -322,7 +352,13 @@ export function AdminDashboardPage() {
                 head={['Day', 'Succeeded', 'Failed', 'Other', 'Total']}
                 rows={[...data.daily]
                   .reverse()
-                  .map((d) => [formatDay(d.date, true), d.succeeded, d.failed, d.other, d.succeeded + d.failed + d.other])}
+                  .map((d) => [
+                    formatDay(d.date, true),
+                    d.succeeded,
+                    d.failed,
+                    d.other,
+                    d.succeeded + d.failed + d.other,
+                  ])}
               />
             }
           />
@@ -331,7 +367,9 @@ export function AdminDashboardPage() {
             description={`Deployments in the last ${days} days.`}
             chart={
               data.deploymentsByStatus.length === 0 ? (
-                <p className="py-10 text-center text-sm text-muted-foreground">No deployments yet.</p>
+                <p className="py-10 text-center text-sm text-muted-foreground">
+                  No deployments yet.
+                </p>
               ) : (
                 <BarList
                   items={data.deploymentsByStatus.map((s) => ({
@@ -368,7 +406,9 @@ export function AdminDashboardPage() {
             table={
               <DataGrid
                 head={['Day', 'New users', 'New projects']}
-                rows={[...data.daily].reverse().map((d) => [formatDay(d.date, true), d.signups, d.projects])}
+                rows={[...data.daily]
+                  .reverse()
+                  .map((d) => [formatDay(d.date, true), d.signups, d.projects])}
               />
             }
           />
@@ -376,7 +416,12 @@ export function AdminDashboardPage() {
             title="Users by plan"
             description={`All ${formatNumber(data.users.total)} users.`}
             chart={<SegmentedBar parts={planParts} />}
-            table={<DataGrid head={['Plan', 'Users']} rows={data.usersByPlan.map((p) => [p.plan, p.count])} />}
+            table={
+              <DataGrid
+                head={['Plan', 'Users']}
+                rows={data.usersByPlan.map((p) => [p.plan, p.count])}
+              />
+            }
           />
         </div>
 

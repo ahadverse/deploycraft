@@ -46,7 +46,9 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
             Could not load environments:{' '}
             {envsQuery.error instanceof Error ? envsQuery.error.message : 'Unknown error'}
           </p>
-          <Button variant="outline" onClick={() => void envsQuery.refetch()}>Retry</Button>
+          <Button variant="outline" onClick={() => void envsQuery.refetch()}>
+            Retry
+          </Button>
         </CardContent>
       </Card>
     );
@@ -75,7 +77,9 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
               className="w-full"
             >
               {envs.map((e) => (
-                <option key={e.id} value={e.id}>{e.name} ({e.branch})</option>
+                <option key={e.id} value={e.id}>
+                  {e.name} ({e.branch})
+                </option>
               ))}
             </Select>
           </div>
@@ -106,7 +110,9 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
               Could not compare:{' '}
               {compareQuery.error instanceof Error ? compareQuery.error.message : 'Unknown error'}
             </p>
-            <Button variant="outline" onClick={() => void compareQuery.refetch()}>Retry</Button>
+            <Button variant="outline" onClick={() => void compareQuery.refetch()}>
+              Retry
+            </Button>
           </CardContent>
         </Card>
       )}
@@ -138,9 +144,7 @@ export function CompareEnvironments({ projectId }: { projectId: number }) {
                   <div key={item.key} className="flex flex-wrap items-center gap-2 text-sm">
                     <span className="min-w-0 font-mono break-all">{item.key}</span>
                     {item.isSecret && <Badge variant="secondary">secret</Badge>}
-                    {!item.isSecret && item.differs && (
-                      <Badge variant="destructive">differs</Badge>
-                    )}
+                    {!item.isSecret && item.differs && <Badge variant="destructive">differs</Badge>}
                   </div>
                 ))
               )}

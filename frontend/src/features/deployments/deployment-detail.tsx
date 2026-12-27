@@ -2,7 +2,15 @@
 
 import { subscribeToEvents } from '@deploycraft/api-client';
 import { MALWARE_FOUND } from '@deploycraft/shared';
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Skeleton } from '@deploycraft/ui';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Skeleton,
+} from '@deploycraft/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, KeyRound, Rocket } from 'lucide-react';
 import Link from 'next/link';
@@ -125,17 +133,29 @@ export function DeploymentDetail({ id }: { id: number }) {
   const lines = useDeploymentStream(id);
   const [logTab, setLogTab] = useState<'build' | 'runtime'>('build');
 
-  if (!valid) return <EmptyState tone="error" title="Deployment not found" description="The link is not valid." />;
+  if (!valid)
+    return (
+      <EmptyState tone="error" title="Deployment not found" description="The link is not valid." />
+    );
   if (deployment.isPending) return <Skeleton className="h-96 w-full" />;
   if (deployment.isError) {
-    return <EmptyState tone="error" title="Could not load the deployment" description={deployment.error.message} />;
+    return (
+      <EmptyState
+        tone="error"
+        title="Could not load the deployment"
+        description={deployment.error.message}
+      />
+    );
   }
 
   const d = deployment.data;
   const live = d.environment.currentDeploymentId === d.id;
   // The first line of the reason names the files.
   const malware = d.errorMessage?.startsWith(MALWARE_FOUND)
-    ? d.errorMessage.split('\n')[0]!.slice(MALWARE_FOUND.length + 2).split(', ')
+    ? d.errorMessage
+        .split('\n')[0]!
+        .slice(MALWARE_FOUND.length + 2)
+        .split(', ')
     : null;
 
   return (
@@ -167,27 +187,32 @@ export function DeploymentDetail({ id }: { id: number }) {
       <Card>
         <CardContent>
           <Details>
-          <Detail label="Commit">
-            <span className="font-mono">{d.commitSha.slice(0, 7)}</span>
-          </Detail>
-          <Detail label="Author">{d.commitAuthor ?? '—'}</Detail>
-          <Detail label="Branch">
-            {d.branch}
-            {d.prNumber ? ` (PR #${d.prNumber})` : ''}
-          </Detail>
-          <Detail label="Trigger">{statusLabel(d.trigger)}</Detail>
-          <Detail label="Started">{dateTime(d.startedAt)}</Detail>
-          <Detail label="Duration">{duration(d.startedAt, d.finishedAt, now)}</Detail>
-          <Detail label="Live URL">
-            {d.url ? (
-              <a className="text-brand hover:underline" href={d.url} target="_blank" rel="noreferrer">
-                {d.url}
-              </a>
-            ) : (
-              '—'
-            )}
-          </Detail>
-          {d.rollbackReason && <Detail label="Rollback reason">{d.rollbackReason}</Detail>}
+            <Detail label="Commit">
+              <span className="font-mono">{d.commitSha.slice(0, 7)}</span>
+            </Detail>
+            <Detail label="Author">{d.commitAuthor ?? '—'}</Detail>
+            <Detail label="Branch">
+              {d.branch}
+              {d.prNumber ? ` (PR #${d.prNumber})` : ''}
+            </Detail>
+            <Detail label="Trigger">{statusLabel(d.trigger)}</Detail>
+            <Detail label="Started">{dateTime(d.startedAt)}</Detail>
+            <Detail label="Duration">{duration(d.startedAt, d.finishedAt, now)}</Detail>
+            <Detail label="Live URL">
+              {d.url ? (
+                <a
+                  className="text-brand hover:underline"
+                  href={d.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {d.url}
+                </a>
+              ) : (
+                '—'
+              )}
+            </Detail>
+            {d.rollbackReason && <Detail label="Rollback reason">{d.rollbackReason}</Detail>}
           </Details>
         </CardContent>
       </Card>
@@ -196,9 +221,7 @@ export function DeploymentDetail({ id }: { id: number }) {
         <MalwareNotice files={malware} />
       ) : (
         d.status === 'FAILED' &&
-        d.errorMessage && (
-          <FailureCard projectId={d.projectId} message={d.errorMessage} />
-        )
+        d.errorMessage && <FailureCard projectId={d.projectId} message={d.errorMessage} />
       )}
 
       <Card>

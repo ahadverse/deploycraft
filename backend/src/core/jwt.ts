@@ -25,7 +25,9 @@ const verify = async (token: string): Promise<JwtPayload> => {
   return {
     userId: payload.userId as number,
     role: payload.role as PlatformRole,
-    ...(typeof payload.impersonatorId === 'number' ? { impersonatorId: payload.impersonatorId } : {}),
+    ...(typeof payload.impersonatorId === 'number'
+      ? { impersonatorId: payload.impersonatorId }
+      : {}),
   };
 };
 
@@ -54,7 +56,9 @@ const verifyAdmin = async (token: string): Promise<{ userId: number; issuedAt: n
 
 // "Log in as user": the admin app gets a one-minute ticket, and the user app trades it for a
 // session. Its own key and audience keep it from working as any other token.
-const ticketSecret = createHash('sha256').update(`${config.JWT_SECRET}:impersonation-ticket`).digest();
+const ticketSecret = createHash('sha256')
+  .update(`${config.JWT_SECRET}:impersonation-ticket`)
+  .digest();
 const TICKET_AUDIENCE = 'deploycraft-impersonation';
 export const IMPERSONATION_TICKET_SECONDS = 60;
 

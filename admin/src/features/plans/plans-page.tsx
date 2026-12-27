@@ -14,7 +14,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Icon } from '@/components/icons';
 import { Spinner } from '@/components/loading';
-import { DataTable, ListToolbar, Pagination, useListParams, useListQuery, type Column } from '@/components/list';
+import {
+  DataTable,
+  ListToolbar,
+  Pagination,
+  useListParams,
+  useListQuery,
+  type Column,
+} from '@/components/list';
 import { IconAction, RowActions } from '@/components/icon-action';
 import { PageHeader } from '@/components/page-header';
 import { createPlan, deletePlan, listPlans, updatePlan, type PlanInput } from './api';
@@ -31,7 +38,14 @@ const FIELDS = [
 type LimitKey = (typeof FIELDS)[number]['key'];
 type Form = { name: string } & Record<LimitKey, string>;
 
-const EMPTY: Form = { name: '', maxProjects: '', buildMinutes: '', bandwidthGb: '', memoryMb: '', cpu: '' };
+const EMPTY: Form = {
+  name: '',
+  maxProjects: '',
+  buildMinutes: '',
+  bandwidthGb: '',
+  memoryMb: '',
+  cpu: '',
+};
 const toForm = (p: AdminPlanRow): Form => ({
   name: p.name,
   maxProjects: String(p.maxProjects),
@@ -49,7 +63,8 @@ function validate(form: Form): { data?: PlanInput; errors: Partial<Record<keyof 
   const numbers = {} as Record<LimitKey, number>;
   for (const { key } of FIELDS) {
     const value = Number(form[key]);
-    if (form[key].trim() === '' || !Number.isFinite(value) || value <= 0) errors[key] = 'Must be above 0';
+    if (form[key].trim() === '' || !Number.isFinite(value) || value <= 0)
+      errors[key] = 'Must be above 0';
     else if (key !== 'cpu' && !Number.isInteger(value)) errors[key] = 'Whole number';
     else if (key === 'cpu' && value > 99.99) errors[key] = 'At most 99.99';
     numbers[key] = value;
@@ -199,9 +214,20 @@ export function AdminPlansPage() {
         loading={plans.isPending}
         fetching={plans.isFetching}
         error={plans.isError ? plans.error.message : undefined}
-        empty={{ icon: 'layers', title: 'No plans found', description: 'Try another name, or add a plan.' }}
+        empty={{
+          icon: 'layers',
+          title: 'No plans found',
+          description: 'Try another name, or add a plan.',
+        }}
       />
-      {plans.data && <Pagination meta={plans.data.meta} onPage={list.setPage} onLimit={list.setLimit} noun="plans" />}
+      {plans.data && (
+        <Pagination
+          meta={plans.data.meta}
+          onPage={list.setPage}
+          onLimit={list.setLimit}
+          noun="plans"
+        />
+      )}
 
       <Dialog open={editing !== undefined} onOpenChange={(o) => !o && setEditing(undefined)}>
         <DialogContent>
@@ -224,7 +250,9 @@ export function AdminPlansPage() {
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
-              {showErrors && errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
+              {showErrors && errors.name && (
+                <p className="text-xs text-destructive">{errors.name}</p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               {FIELDS.map((f) => (

@@ -102,7 +102,8 @@ const getDashboard = async (days: number): Promise<AdminDashboard> => {
   for (const row of deploymentRows) {
     const day = byDate.get(row.day);
     if (!day) continue;
-    const key = row.status === 'SUCCESS' ? 'succeeded' : row.status === 'FAILED' ? 'failed' : 'other';
+    const key =
+      row.status === 'SUCCESS' ? 'succeeded' : row.status === 'FAILED' ? 'failed' : 'other';
     day[key] += Number(row.count);
   }
 

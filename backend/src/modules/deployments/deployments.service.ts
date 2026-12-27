@@ -211,7 +211,11 @@ const retryDeployment = async (id: number, reqUser: IRequestUser) => {
   if (source.status !== 'FAILED' && source.status !== 'CANCELLED') {
     throw conflict('Only a failed or cancelled deployment can be retried');
   }
-  return queueDeployment({ ...sameCommit(source), trigger: 'MANUAL', triggeredById: reqUser.userId });
+  return queueDeployment({
+    ...sameCommit(source),
+    trigger: 'MANUAL',
+    triggeredById: reqUser.userId,
+  });
 };
 
 /** A fresh build of the same commit. */

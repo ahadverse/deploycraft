@@ -32,11 +32,19 @@ export function ProjectSettings({ id }: { id: number }) {
   const [tab, setTab] = useState<Tab>(() => TABS.find((t) => t.id === asked)?.id ?? 'general');
 
   if (!Number.isInteger(id) || id <= 0) {
-    return <EmptyState tone="error" title="Project not found" description="The link is not valid." />;
+    return (
+      <EmptyState tone="error" title="Project not found" description="The link is not valid." />
+    );
   }
   if (project.isPending) return <Skeleton className="h-64 w-full" />;
   if (project.isError) {
-    return <EmptyState tone="error" title="Could not load the project" description={project.error.message} />;
+    return (
+      <EmptyState
+        tone="error"
+        title="Could not load the project"
+        description={project.error.message}
+      />
+    );
   }
 
   const p = project.data;

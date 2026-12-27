@@ -159,7 +159,9 @@ export function AdminSubAdminsPage() {
       header: 'Added',
       sortKey: 'createdAt',
       firstOrder: 'desc',
-      cell: (s) => <span className="text-muted-foreground">{new Date(s.createdAt).toLocaleDateString()}</span>,
+      cell: (s) => (
+        <span className="text-muted-foreground">{new Date(s.createdAt).toLocaleDateString()}</span>
+      ),
     },
     {
       key: 'actions',
@@ -168,7 +170,12 @@ export function AdminSubAdminsPage() {
       cell: (s) => (
         <RowActions>
           <IconAction icon="pencil" label="Edit access" onClick={() => openEdit(s)} />
-          <IconAction icon="userMinus" label="Remove sub-admin" tone="danger" onClick={() => setRemoving(s)} />
+          <IconAction
+            icon="userMinus"
+            label="Remove sub-admin"
+            tone="danger"
+            onClick={() => setRemoving(s)}
+          />
         </RowActions>
       ),
     },
@@ -223,7 +230,12 @@ export function AdminSubAdminsPage() {
         }}
       />
       {subAdmins.data && (
-        <Pagination meta={subAdmins.data.meta} onPage={list.setPage} onLimit={list.setLimit} noun="sub-admins" />
+        <Pagination
+          meta={subAdmins.data.meta}
+          onPage={list.setPage}
+          onLimit={list.setLimit}
+          noun="sub-admins"
+        />
       )}
 
       <Dialog open={adding} onOpenChange={setAdding}>
@@ -240,11 +252,21 @@ export function AdminSubAdminsPage() {
           >
             <div className="space-y-1">
               <Label htmlFor="sa-name">Name</Label>
-              <Input id="sa-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+              <Input
+                id="sa-name"
+                value={name}
+                maxLength={100}
+                onChange={(e) => setName(e.target.value)}
+              />
             </div>
             <div className="space-y-1">
               <Label htmlFor="sa-email">Email (their admin sign-in)</Label>
-              <Input id="sa-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Input
+                id="sa-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
             <div className="space-y-1">
               <Label htmlFor="sa-password">Password</Label>
@@ -256,7 +278,8 @@ export function AdminSubAdminsPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
               <p className="text-xs text-muted-foreground">
-                At least {MIN_PASSWORD} characters. Give it to them in person; they can change it later.
+                At least {MIN_PASSWORD} characters. Give it to them in person; they can change it
+                later.
               </p>
             </div>
             <AreaPicker value={areas} onChange={setAreas} />
@@ -306,7 +329,9 @@ export function AdminSubAdminsPage() {
               </Button>
               <Button
                 type="submit"
-                disabled={edit.isPending || (newPassword.length > 0 && newPassword.length < MIN_PASSWORD)}
+                disabled={
+                  edit.isPending || (newPassword.length > 0 && newPassword.length < MIN_PASSWORD)
+                }
               >
                 {edit.isPending && <Spinner />} Save
               </Button>

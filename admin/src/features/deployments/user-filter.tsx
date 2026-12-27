@@ -83,7 +83,9 @@ export function UserFilter({
         >
           <Icon name="users" className="size-3.5 shrink-0 text-muted-foreground" />
           <span className={cn('truncate', value && 'text-secondary-foreground')}>{label}</span>
-          {!value && <Icon name="chevronDown" className="size-3.5 shrink-0 text-muted-foreground" />}
+          {!value && (
+            <Icon name="chevronDown" className="size-3.5 shrink-0 text-muted-foreground" />
+          )}
         </button>
         {value && (
           <button
@@ -143,7 +145,9 @@ export function UserFilter({
                     <Initials text={name} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{u.name ?? '—'}</span>
-                      <span className="block truncate text-xs text-muted-foreground">{u.email ?? ''}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {u.email ?? ''}
+                      </span>
                     </span>
                   </button>
                 </li>

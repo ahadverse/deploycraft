@@ -88,7 +88,9 @@ function Nav({ groups, onNavigate }: { groups: typeof NAV_GROUPS; onNavigate?: (
                     name={item.icon}
                     className={cn(
                       'size-4 shrink-0',
-                      isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground',
+                      isActive
+                        ? 'text-primary'
+                        : 'text-muted-foreground group-hover:text-foreground',
                     )}
                   />
                   {item.label}
@@ -143,9 +145,9 @@ export function AdminShell() {
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter(
     (g) => g.items.length > 0,
   );
-  const current = groups.flatMap((g) => g.items).find((i) =>
-    i.to === '/' ? location.pathname === '/' : location.pathname.startsWith(i.to),
-  );
+  const current = groups
+    .flatMap((g) => g.items)
+    .find((i) => (i.to === '/' ? location.pathname === '/' : location.pathname.startsWith(i.to)));
   const displayName = admin.name ?? admin.email;
 
   return (
@@ -233,7 +235,9 @@ export function AdminShell() {
               </Avatar>
               <span className="hidden text-sm sm:block">
                 <span className="block max-w-40 truncate font-medium">{displayName}</span>
-                <span className="block text-xs text-muted-foreground">{ROLE_LABEL[admin.role]}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {ROLE_LABEL[admin.role]}
+                </span>
               </span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-auto max-w-[calc(100vw-2rem)] min-w-56">
@@ -244,7 +248,9 @@ export function AdminShell() {
                 </DropdownMenuLabel>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => setChangingPassword(true)}>Change password</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setChangingPassword(true)}>
+                Change password
+              </DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onClick={() => void signOut()}>
                 Sign out
               </DropdownMenuItem>

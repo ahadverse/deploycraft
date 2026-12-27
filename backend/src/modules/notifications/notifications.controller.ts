@@ -28,7 +28,10 @@ const create = catchAsync(async (req: Request, res: Response) => {
 
 const update = catchAsync(async (req: Request, res: Response) => {
   const body = req.body as { target?: string; events?: NotificationEvent[] };
-  sendSuccess(res, await NotificationService.update(parseId(req.params.id), requireUser(req), body));
+  sendSuccess(
+    res,
+    await NotificationService.update(parseId(req.params.id), requireUser(req), body),
+  );
 });
 
 const remove = catchAsync(async (req: Request, res: Response) => {

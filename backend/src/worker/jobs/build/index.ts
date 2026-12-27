@@ -176,7 +176,9 @@ async function pipeline(
 function why(message: string, cause: string | null): string {
   if (!cause) return message;
   if (/exited with code \d+$/.test(message)) return withHint(cause);
-  return message.startsWith('The app did not start') ? `The app did not start: ${withHint(cause)}` : message;
+  return message.startsWith('The app did not start')
+    ? `The app did not start: ${withHint(cause)}`
+    : message;
 }
 
 function failure(error: unknown, signal: AbortSignal, reporter: Reporter) {

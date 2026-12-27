@@ -94,39 +94,47 @@ export function AuditLogPage() {
       {query.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : query.isError ? (
-        <EmptyState tone="error" title="Could not load audit logs" description="Sign in and try again." />
+        <EmptyState
+          tone="error"
+          title="Could not load audit logs"
+          description="Sign in and try again."
+        />
       ) : query.data.data.length === 0 ? (
         <EmptyState title="No audit entries" description="Nothing matches these filters." />
       ) : (
         <Card className="py-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Time</TableHead>
-              <TableHead>Actor</TableHead>
-              <TableHead>Action</TableHead>
-              <TableHead>Resource</TableHead>
-              <TableHead>Project</TableHead>
-              <TableHead>IP</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {query.data.data.map((item) => (
-              <TableRow key={item.id} onClick={() => setSelected(item)} className="cursor-pointer">
-                <TableCell className="text-muted-foreground">{dateTime(item.ts)}</TableCell>
-                <TableCell>{item.actorId ?? '—'}</TableCell>
-                <TableCell>
-                  <Badge variant="outline">{item.action}</Badge>
-                </TableCell>
-                <TableCell>
-                  {item.resourceType} {item.resourceId ?? ''}
-                </TableCell>
-                <TableCell>{item.projectId ?? '—'}</TableCell>
-                <TableCell className="font-mono text-xs">{item.ip ?? '—'}</TableCell>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Time</TableHead>
+                <TableHead>Actor</TableHead>
+                <TableHead>Action</TableHead>
+                <TableHead>Resource</TableHead>
+                <TableHead>Project</TableHead>
+                <TableHead>IP</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {query.data.data.map((item) => (
+                <TableRow
+                  key={item.id}
+                  onClick={() => setSelected(item)}
+                  className="cursor-pointer"
+                >
+                  <TableCell className="text-muted-foreground">{dateTime(item.ts)}</TableCell>
+                  <TableCell>{item.actorId ?? '—'}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{item.action}</Badge>
+                  </TableCell>
+                  <TableCell>
+                    {item.resourceType} {item.resourceId ?? ''}
+                  </TableCell>
+                  <TableCell>{item.projectId ?? '—'}</TableCell>
+                  <TableCell className="font-mono text-xs">{item.ip ?? '—'}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </Card>
       )}
       {selected ? (

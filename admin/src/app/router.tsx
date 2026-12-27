@@ -26,23 +26,21 @@ function RouteError() {
   );
 }
 
-export const router = createBrowserRouter(
-  [
-    {
-      ErrorBoundary: RouteError,
-      Component: AdminShell,
-      children: [
-        { index: true, Component: DashboardPage },
-        { path: 'users', Component: UsersPage },
-        { path: 'projects', Component: ProjectsPage },
-        { path: 'deployments', Component: DeploymentsPage },
-        { path: 'sub-admins', Component: SubAdminsPage },
-        { path: 'plans', Component: PlansPage },
-        { path: 'system', Component: SystemPage },
-        { path: 'reports', Component: ReportsPage },
-        { path: 'audit', Component: AuditPage },
-        { path: '*', element: <ErrorView title="Page not found" /> },
-      ],
-    },
-  ],
-);
+export const router = createBrowserRouter([
+  {
+    ErrorBoundary: RouteError,
+    Component: AdminShell,
+    children: [
+      { index: true, Component: DashboardPage },
+      { path: 'users', Component: UsersPage },
+      { path: 'projects', Component: ProjectsPage },
+      { path: 'deployments', Component: DeploymentsPage },
+      { path: 'sub-admins', Component: SubAdminsPage },
+      { path: 'plans', Component: PlansPage },
+      { path: 'system', Component: SystemPage },
+      { path: 'reports', Component: ReportsPage },
+      { path: 'audit', Component: AuditPage },
+      { path: '*', element: <ErrorView title="Page not found" /> },
+    ],
+  },
+]);

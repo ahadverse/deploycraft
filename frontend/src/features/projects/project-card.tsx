@@ -23,7 +23,10 @@ function Preview({ project }: { project: ProjectCardData }) {
   const tech = techOf(project.framework);
   return (
     <div className="flex size-full flex-col items-center justify-center gap-3 bg-linear-to-br from-muted to-card">
-      <TechLogo tech={tech} className="size-16 transition-transform duration-500 group-hover:scale-110" />
+      <TechLogo
+        tech={tech}
+        className="size-16 transition-transform duration-500 group-hover:scale-110"
+      />
       <span className="text-sm font-medium text-muted-foreground">{project.framework ?? tech}</span>
     </div>
   );

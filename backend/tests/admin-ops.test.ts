@@ -42,7 +42,10 @@ describe('system health (T57)', () => {
       redis: { up: true, latencyMs: 1 },
       queues: [{ name: 'builds', waiting: 2, active: 1, failed: 0, delayed: 0 }],
     });
-    const res = await request(app).get('/api/v1/admin/system/health').set('Cookie', await as(ADMIN)).expect(200);
+    const res = await request(app)
+      .get('/api/v1/admin/system/health')
+      .set('Cookie', await as(ADMIN))
+      .expect(200);
     const { data } = res.body as { data: AdminSystemHealth };
     expect(data.database.up).toBe(true);
     expect(data.redis.up).toBe(true);
@@ -51,8 +54,14 @@ describe('system health (T57)', () => {
 
   it('shows a database that is down instead of failing', async () => {
     ping.mockRejectedValue(new Error('connection refused'));
-    queue.queueHealth.mockResolvedValue({ redis: { up: false, latencyMs: null, error: 'down' }, queues: [] });
-    const res = await request(app).get('/api/v1/admin/system/health').set('Cookie', await as(ADMIN)).expect(200);
+    queue.queueHealth.mockResolvedValue({
+      redis: { up: false, latencyMs: null, error: 'down' },
+      queues: [],
+    });
+    const res = await request(app)
+      .get('/api/v1/admin/system/health')
+      .set('Cookie', await as(ADMIN))
+      .expect(200);
     expect((res.body as { data: AdminSystemHealth }).data.database).toMatchObject({
       up: false,
       error: 'connection refused',
@@ -61,7 +70,10 @@ describe('system health (T57)', () => {
 
   it('needs the system area for a sub-admin', async () => {
     caller('SUB_ADMIN', ['users']);
-    await request(app).get('/api/v1/admin/system/health').set('Cookie', await as(ADMIN)).expect(403);
+    await request(app)
+      .get('/api/v1/admin/system/health')
+      .set('Cookie', await as(ADMIN))
+      .expect(403);
   });
 });
 
@@ -73,7 +85,9 @@ describe('abuse reports (T57)', () => {
       .get('/api/v1/admin/reports?status=PENDING')
       .set('Cookie', await as(ADMIN))
       .expect(200);
-    expect(db.abuseReport.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'PENDING' } }));
+    expect(db.abuseReport.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { status: 'PENDING' } }),
+    );
     expect((res.body as { meta: { total: number } }).meta.total).toBe(1);
   });
 
@@ -88,7 +102,11 @@ describe('abuse reports (T57)', () => {
     expect(db.abuseReport.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 5 },
-        data: expect.objectContaining({ status: 'RESOLVED', note: 'project disabled', resolvedById: ADMIN }),
+        data: expect.objectContaining({
+          status: 'RESOLVED',
+          note: 'project disabled',
+          resolvedById: ADMIN,
+        }),
       }),
     );
   });
@@ -96,23 +114,35 @@ describe('abuse reports (T57)', () => {
   it('dismisses without a note, but not twice', async () => {
     db.abuseReport.findUnique.mockResolvedValue({ status: 'PENDING' });
     db.abuseReport.update.mockResolvedValue({ id: 6, status: 'DISMISSED' });
-    await request(app).post('/api/v1/admin/reports/6/dismiss').set('Cookie', await as(ADMIN)).expect(200);
+    await request(app)
+      .post('/api/v1/admin/reports/6/dismiss')
+      .set('Cookie', await as(ADMIN))
+      .expect(200);
 
     db.abuseReport.findUnique.mockResolvedValue({ status: 'DISMISSED' });
-    await request(app).post('/api/v1/admin/reports/6/dismiss').set('Cookie', await as(ADMIN)).expect(409);
+    await request(app)
+      .post('/api/v1/admin/reports/6/dismiss')
+      .set('Cookie', await as(ADMIN))
+      .expect(409);
   });
 
   it('needs the reports area for a sub-admin', async () => {
     caller('SUB_ADMIN', ['system']);
-    await request(app).get('/api/v1/admin/reports').set('Cookie', await as(ADMIN)).expect(403);
+    await request(app)
+      .get('/api/v1/admin/reports')
+      .set('Cookie', await as(ADMIN))
+      .expect(403);
   });
 });
 
 describe('all deployments', () => {
-  it('lists every user\'s deployments newest first', async () => {
+  it("lists every user's deployments newest first", async () => {
     db.deployment.findMany.mockResolvedValue([{ id: 9 }, { id: 8 }]);
     db.deployment.count.mockResolvedValue(2);
-    const res = await request(app).get('/api/v1/admin/deployments').set('Cookie', await as(ADMIN)).expect(200);
+    const res = await request(app)
+      .get('/api/v1/admin/deployments')
+      .set('Cookie', await as(ADMIN))
+      .expect(200);
     expect(db.deployment.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: {}, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
     );
@@ -132,11 +162,17 @@ describe('all deployments', () => {
   });
 
   it('rejects an unknown sort field', async () => {
-    await request(app).get('/api/v1/admin/deployments?sort=secret').set('Cookie', await as(ADMIN)).expect(400);
+    await request(app)
+      .get('/api/v1/admin/deployments?sort=secret')
+      .set('Cookie', await as(ADMIN))
+      .expect(400);
   });
 
   it('needs the projects area for a sub-admin', async () => {
     caller('SUB_ADMIN', ['users']);
-    await request(app).get('/api/v1/admin/deployments').set('Cookie', await as(ADMIN)).expect(403);
+    await request(app)
+      .get('/api/v1/admin/deployments')
+      .set('Cookie', await as(ADMIN))
+      .expect(403);
   });
 });

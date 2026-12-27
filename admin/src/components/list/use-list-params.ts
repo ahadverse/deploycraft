@@ -32,7 +32,8 @@ export function useListParams<F extends string = never>({
   const search = params.get('q') ?? '';
   const sort = params.get('sort') ?? defaultSort;
   const orderParam = params.get('order');
-  const order: SortOrder = orderParam === 'asc' || orderParam === 'desc' ? orderParam : defaultOrder;
+  const order: SortOrder =
+    orderParam === 'asc' || orderParam === 'desc' ? orderParam : defaultOrder;
 
   const filterValues = useMemo(() => {
     const values = {} as Record<F, string>;

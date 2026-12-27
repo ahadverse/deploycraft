@@ -24,16 +24,18 @@ export function CronList({
 }: CronListProps) {
   if (isLoading) return <Skeleton className="h-48 w-full" />;
   if (crons.length === 0) {
-    return <EmptyState title="No cron jobs" description="Nothing runs on a schedule in this environment yet." />;
+    return (
+      <EmptyState
+        title="No cron jobs"
+        description="Nothing runs on a schedule in this environment yet."
+      />
+    );
   }
 
   return (
     <Card className="gap-0 divide-y py-0">
       {crons.map((cron) => (
-        <div
-          key={cron.id}
-          className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
-        >
+        <div key={cron.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono font-medium">{cron.schedule}</span>
@@ -44,9 +46,7 @@ export function CronList({
             </div>
             <p className="text-sm break-all text-muted-foreground">{cron.target}</p>
             <p className="text-xs text-muted-foreground">
-              {cron.lastRunAt
-                ? `Last run ${dateTime(cron.lastRunAt)}`
-                : 'Never run'}
+              {cron.lastRunAt ? `Last run ${dateTime(cron.lastRunAt)}` : 'Never run'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -59,9 +59,15 @@ export function CronList({
               />
               Enabled
             </label>
-            <Button size="sm" variant="outline" onClick={() => onShowRuns(cron)}>Runs</Button>
-            <Button size="sm" variant="outline" onClick={() => onEdit(cron)}>Edit</Button>
-            <Button size="sm" variant="destructive" onClick={() => onDelete(cron)}>Delete</Button>
+            <Button size="sm" variant="outline" onClick={() => onShowRuns(cron)}>
+              Runs
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => onEdit(cron)}>
+              Edit
+            </Button>
+            <Button size="sm" variant="destructive" onClick={() => onDelete(cron)}>
+              Delete
+            </Button>
           </div>
         </div>
       ))}

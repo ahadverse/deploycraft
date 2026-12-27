@@ -8,7 +8,11 @@ type Page<T> = { data: T[]; meta: PaginationMeta };
  * A page of an admin list. The old rows stay while the next page loads, the page after
  * this one is fetched ahead so "Next" feels instant, and the table shows the error itself.
  */
-export function useListQuery<T>(key: readonly unknown[], query: string, fetch: (query: string) => Promise<Page<T>>) {
+export function useListQuery<T>(
+  key: readonly unknown[],
+  query: string,
+  fetch: (query: string) => Promise<Page<T>>,
+) {
   const queryClient = useQueryClient();
   const result = useQuery({
     queryKey: [...key, query],

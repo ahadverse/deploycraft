@@ -64,7 +64,9 @@ function AddEnvironment({ projectId, onDone }: { projectId: number; onDone: () =
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <p className="text-xs text-muted-foreground">Part of the site address. It cannot be changed later.</p>
+          <p className="text-xs text-muted-foreground">
+            Part of the site address. It cannot be changed later.
+          </p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="env-branch">Branch</Label>
@@ -151,8 +153,8 @@ function DeleteEnvironmentDialog({ env, onClose }: { env: Environment; onClose: 
       description={
         <>
           This removes its deployments, incidents, cron jobs and environment variables. Its domains
-          stay but are no longer attached. This cannot be undone. Type <strong>{env.name}</strong> to
-          confirm.
+          stay but are no longer attached. This cannot be undone. Type <strong>{env.name}</strong>{' '}
+          to confirm.
         </>
       }
       confirmLabel="Delete environment"
@@ -205,7 +207,11 @@ export function EnvironmentsManager({ projectId }: { projectId: number }) {
         {environments.isPending ? (
           <Skeleton className="h-40 w-full" />
         ) : environments.isError ? (
-          <EmptyState tone="error" title="Could not load environments" description={environments.error.message} />
+          <EmptyState
+            tone="error"
+            title="Could not load environments"
+            description={environments.error.message}
+          />
         ) : environments.data.length === 0 ? (
           <EmptyState title="No environments" description="Add one to start deploying." />
         ) : (
@@ -232,7 +238,10 @@ export function EnvironmentsManager({ projectId }: { projectId: number }) {
                     </TableCell>
                     <TableCell>
                       {env.currentDeploymentId ? (
-                        <Link className="text-brand hover:underline" href={`/deployments/${env.currentDeploymentId}`}>
+                        <Link
+                          className="text-brand hover:underline"
+                          href={`/deployments/${env.currentDeploymentId}`}
+                        >
                           #{env.currentDeploymentId}
                         </Link>
                       ) : (
@@ -270,9 +279,15 @@ export function EnvironmentsManager({ projectId }: { projectId: number }) {
         )}
       </CardContent>
 
-      {editing && <EditBranchDialog key={editing.id} env={editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <EditBranchDialog key={editing.id} env={editing} onClose={() => setEditing(null)} />
+      )}
       {deleting && (
-        <DeleteEnvironmentDialog key={deleting.id} env={deleting} onClose={() => setDeleting(null)} />
+        <DeleteEnvironmentDialog
+          key={deleting.id}
+          env={deleting}
+          onClose={() => setDeleting(null)}
+        />
       )}
     </Card>
   );

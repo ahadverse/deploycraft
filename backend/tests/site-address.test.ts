@@ -38,7 +38,11 @@ describe('a changed site address', () => {
 
   it('moves the site and keeps its container, and reloads only on a change', async () => {
     const run = vi.fn().mockResolvedValue(undefined);
-    db.environment.findMany.mockResolvedValue([env(1, 'my-shop'), env(2, 'blog-2222'), env(3, 'x')]);
+    db.environment.findMany.mockResolvedValue([
+      env(1, 'my-shop'),
+      env(2, 'blog-2222'),
+      env(3, 'x'),
+    ]);
     await syncSiteAddresses(run);
     expect(await file(1)).toBe(site('my-shop', 'dc-a'));
     expect(await file(2)).toBe(site('blog-2222', 'dc-b'));

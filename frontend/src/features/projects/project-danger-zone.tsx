@@ -1,7 +1,16 @@
 'use client';
 
 import type { Project } from '@deploycraft/shared';
-import { Button, Card, CardContent, CardHeader, CardTitle, ConfirmDialog, Input, Label } from '@deploycraft/ui';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  ConfirmDialog,
+  Input,
+  Label,
+} from '@deploycraft/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -60,7 +69,12 @@ export function ProjectDangerZone({ project }: { project: Project }) {
         >
           <div className="space-y-1">
             <Label htmlFor="confirm-project-name">Project name</Label>
-            <Input id="confirm-project-name" value={typed} autoComplete="off" onChange={(e) => setTyped(e.target.value)} />
+            <Input
+              id="confirm-project-name"
+              value={typed}
+              autoComplete="off"
+              onChange={(e) => setTyped(e.target.value)}
+            />
           </div>
         </ConfirmDialog>
       </CardContent>

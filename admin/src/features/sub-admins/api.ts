@@ -17,9 +17,13 @@ export const createSubAdmin = (data: {
   email: string;
   password: string;
   permissions: string[];
-}) => apiFetch<AdminSubAdminRow>('/admin/sub-admins', { method: 'POST', body: JSON.stringify(data) });
+}) =>
+  apiFetch<AdminSubAdminRow>('/admin/sub-admins', { method: 'POST', body: JSON.stringify(data) });
 
-export const updateSubAdmin = (userId: number, data: { permissions?: string[]; password?: string }) =>
+export const updateSubAdmin = (
+  userId: number,
+  data: { permissions?: string[]; password?: string },
+) =>
   apiFetch<AdminSubAdminRow>(`/admin/sub-admins/${userId}`, {
     method: 'PATCH',
     body: JSON.stringify(data),

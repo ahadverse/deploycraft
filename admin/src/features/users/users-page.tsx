@@ -54,7 +54,8 @@ export function AdminUsersPage() {
     },
   });
   const impersonate = useMutation({
-    mutationFn: ({ user }: { user: AdminUserRow; tab: Window | null }) => startImpersonation(user.id),
+    mutationFn: ({ user }: { user: AdminUserRow; tab: Window | null }) =>
+      startImpersonation(user.id),
     onSuccess: ({ url }, { tab }) => {
       setViewing(undefined);
       if (tab) tab.location.href = url;
@@ -101,7 +102,10 @@ export function AdminUsersPage() {
       header: 'Status',
       sortKey: 'status',
       cell: (u) => (
-        <StatusBadge tone={u.status === 'ACTIVE' ? 'success' : 'danger'} title={u.suspendedReason ?? undefined}>
+        <StatusBadge
+          tone={u.status === 'ACTIVE' ? 'success' : 'danger'}
+          title={u.suspendedReason ?? undefined}
+        >
           {u.status === 'ACTIVE' ? 'Active' : 'Suspended'}
         </StatusBadge>
       ),
@@ -111,7 +115,9 @@ export function AdminUsersPage() {
       header: 'Joined',
       sortKey: 'createdAt',
       firstOrder: 'desc',
-      cell: (u) => <span className="text-muted-foreground">{new Date(u.createdAt).toLocaleDateString()}</span>,
+      cell: (u) => (
+        <span className="text-muted-foreground">{new Date(u.createdAt).toLocaleDateString()}</span>
+      ),
     },
     {
       key: 'actions',
@@ -152,7 +158,11 @@ export function AdminUsersPage() {
 
   return (
     <>
-      <PageHeader icon="users" title="Users" description="Everyone with an account: search, filter and suspend." />
+      <PageHeader
+        icon="users"
+        title="Users"
+        description="Everyone with an account: search, filter and suspend."
+      />
       <ListToolbar
         search={list.search}
         onSearch={list.setSearch}
@@ -160,8 +170,20 @@ export function AdminUsersPage() {
         active={list.activeFilters + (list.search ? 1 : 0)}
         onClear={list.clearFilters}
       >
-        <FilterSelect label="Status" allLabel="All statuses" value={list.filters.status} onChange={(v) => list.setFilter('status', v)} options={STATUSES} />
-        <FilterSelect label="Role" allLabel="All roles" value={list.filters.role} onChange={(v) => list.setFilter('role', v)} options={ROLES} />
+        <FilterSelect
+          label="Status"
+          allLabel="All statuses"
+          value={list.filters.status}
+          onChange={(v) => list.setFilter('status', v)}
+          options={STATUSES}
+        />
+        <FilterSelect
+          label="Role"
+          allLabel="All roles"
+          value={list.filters.role}
+          onChange={(v) => list.setFilter('role', v)}
+          options={ROLES}
+        />
         {plans.data && (
           <FilterSelect
             label="Plan"
@@ -182,14 +204,29 @@ export function AdminUsersPage() {
         loading={users.isPending}
         fetching={users.isFetching}
         error={users.isError ? users.error.message : undefined}
-        empty={{ icon: 'users', title: 'No users found', description: 'Try another search or clear the filters.' }}
+        empty={{
+          icon: 'users',
+          title: 'No users found',
+          description: 'Try another search or clear the filters.',
+        }}
       />
-      {users.data && <Pagination meta={users.data.meta} onPage={list.setPage} onLimit={list.setLimit} noun="users" />}
+      {users.data && (
+        <Pagination
+          meta={users.data.meta}
+          onPage={list.setPage}
+          onLimit={list.setLimit}
+          noun="users"
+        />
+      )}
 
       <ConfirmDialog
         open={Boolean(target)}
         onOpenChange={(open) => !open && close()}
-        title={target?.action === 'suspend' ? `Suspend ${target.user.name ?? target.user.email}?` : 'Unsuspend this user?'}
+        title={
+          target?.action === 'suspend'
+            ? `Suspend ${target.user.name ?? target.user.email}?`
+            : 'Unsuspend this user?'
+        }
         description={
           target?.action === 'suspend'
             ? 'The user can no longer deploy. Their sites keep running.'
@@ -205,7 +242,12 @@ export function AdminUsersPage() {
         {target?.action === 'suspend' && (
           <div className="space-y-1">
             <Label htmlFor="suspend-reason">Reason</Label>
-            <Textarea id="suspend-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
+            <Textarea
+              id="suspend-reason"
+              value={reason}
+              maxLength={1000}
+              onChange={(e) => setReason(e.target.value)}
+            />
           </div>
         )}
       </ConfirmDialog>

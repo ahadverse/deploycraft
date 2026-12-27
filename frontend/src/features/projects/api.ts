@@ -98,10 +98,7 @@ export function listEnvironmentVariables(environmentId: number) {
   return apiFetch<EnvVarRow[]>(`/environments/${environmentId}/env-vars`);
 }
 
-export function saveEnvironmentVariables(
-  environmentId: number,
-  variables: SaveEnvVarInput[],
-) {
+export function saveEnvironmentVariables(environmentId: number, variables: SaveEnvVarInput[]) {
   return apiFetch<EnvVarRow[]>(`/environments/${environmentId}/env-vars`, {
     method: 'PUT',
     body: JSON.stringify({ variables }),

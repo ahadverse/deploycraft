@@ -150,7 +150,10 @@ describe('Google login', () => {
     expect(res.headers.location).toBe('http://localhost:3000/settings?google=connected');
 
     // Signed out meanwhile: nothing is linked, and nobody is signed in by it either.
-    const out = await request(createApp()).get(callback).set('Cookie', cookies.join('; ')).expect(302);
+    const out = await request(createApp())
+      .get(callback)
+      .set('Cookie', cookies.join('; '))
+      .expect(302);
     expect(out.headers.location).toContain('/login?error=');
     expect(connect).toHaveBeenCalledTimes(1);
     expect(login).not.toHaveBeenCalled();

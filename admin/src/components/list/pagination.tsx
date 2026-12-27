@@ -41,10 +41,16 @@ export function Pagination({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="space-y-1">
-        <nav aria-label="Pagination" className="inline-flex max-w-full overflow-x-auto rounded-lg border bg-card shadow-xs">
+        <nav
+          aria-label="Pagination"
+          className="inline-flex max-w-full overflow-x-auto rounded-lg border bg-card shadow-xs"
+        >
           <button
             type="button"
-            className={cn(cell, 'text-foreground hover:bg-muted disabled:pointer-events-none disabled:text-muted-foreground/50')}
+            className={cn(
+              cell,
+              'text-foreground hover:bg-muted disabled:pointer-events-none disabled:text-muted-foreground/50',
+            )}
             disabled={page <= 1}
             onClick={() => onPage(page - 1)}
           >
@@ -75,7 +81,10 @@ export function Pagination({
           )}
           <button
             type="button"
-            className={cn(cell, 'text-foreground hover:bg-muted disabled:pointer-events-none disabled:text-muted-foreground/50')}
+            className={cn(
+              cell,
+              'text-foreground hover:bg-muted disabled:pointer-events-none disabled:text-muted-foreground/50',
+            )}
             disabled={page >= totalPages}
             onClick={() => onPage(page + 1)}
           >

@@ -35,7 +35,11 @@ export function requiredRecords(input: {
   serverIp: string | undefined;
   apex: boolean;
 }): DnsRecord[] {
-  const txt: DnsRecord = { type: 'TXT', name: txtName(input.hostname), value: txtValue(input.verifyToken) };
+  const txt: DnsRecord = {
+    type: 'TXT',
+    name: txtName(input.hostname),
+    value: txtValue(input.verifyToken),
+  };
   const route: DnsRecord = input.apex
     ? { type: 'A', name: input.hostname, value: input.serverIp ?? 'the server IP' }
     : { type: 'CNAME', name: input.hostname, value: input.cnameTarget };

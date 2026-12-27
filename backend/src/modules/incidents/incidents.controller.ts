@@ -8,12 +8,7 @@ import {
 } from '@deploycraft/shared';
 import { badRequest, unauthorized } from '@/core/errors/app-error';
 import { catchAsync } from '@/core/http/catch-async';
-import {
-  sendCreated,
-  sendNoContent,
-  sendPaginated,
-  sendSuccess,
-} from '@/core/http/api-response';
+import { sendCreated, sendNoContent, sendPaginated, sendSuccess } from '@/core/http/api-response';
 import { z } from 'zod';
 import { IncidentService } from './incidents.service';
 

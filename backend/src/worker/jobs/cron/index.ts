@@ -134,10 +134,13 @@ export function startCronRunner(): () => Promise<void> {
   };
   const schedule = () => {
     // A second past the minute, so the clock is safely on the new minute.
-    timer = setTimeout(() => {
-      void tick();
-      schedule();
-    }, 60_000 - (Date.now() % 60_000) + 1_000);
+    timer = setTimeout(
+      () => {
+        void tick();
+        schedule();
+      },
+      60_000 - (Date.now() % 60_000) + 1_000,
+    );
   };
   schedule();
 

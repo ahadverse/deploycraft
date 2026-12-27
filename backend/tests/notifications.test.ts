@@ -23,22 +23,34 @@ const HOOK = 'https://93.184.216.34/hook';
 
 beforeEach(() => {
   vi.resetAllMocks();
-  db.notificationChannel.create.mockImplementation(({ data }: { data: object }) => ({ id: 1, ...data }));
+  db.notificationChannel.create.mockImplementation(({ data }: { data: object }) => ({
+    id: 1,
+    ...data,
+  }));
 });
 afterEach(() => vi.restoreAllMocks());
 
 describe('notification channels (M8.5)', () => {
   const create = async (body: object) =>
-    request(app).post('/api/v1/notifications').set('Cookie', await as(OWNER)).send(body);
+    request(app)
+      .post('/api/v1/notifications')
+      .set('Cookie', await as(OWNER))
+      .send(body);
 
   it('saves a webhook and an email channel', async () => {
-    await create({ channel: 'SLACK', target: HOOK, events: ['DEPLOY_FAILED', 'DEPLOY_FAILED'] }).then(
-      (res) => expect(res.status).toBe(201),
-    );
+    await create({
+      channel: 'SLACK',
+      target: HOOK,
+      events: ['DEPLOY_FAILED', 'DEPLOY_FAILED'],
+    }).then((res) => expect(res.status).toBe(201));
     expect(db.notificationChannel.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ userId: OWNER, events: ['DEPLOY_FAILED'] }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ userId: OWNER, events: ['DEPLOY_FAILED'] }),
+      }),
     );
-    expect((await create({ channel: 'EMAIL', target: 'me@example.com', events: ['INCIDENT'] })).status).toBe(201);
+    expect(
+      (await create({ channel: 'EMAIL', target: 'me@example.com', events: ['INCIDENT'] })).status,
+    ).toBe(201);
   });
 
   it.each([
@@ -52,25 +64,55 @@ describe('notification channels (M8.5)', () => {
   });
 
   it('hides another user’s channel', async () => {
-    db.notificationChannel.findUnique.mockResolvedValue({ id: 3, userId: 99, channel: 'SLACK', target: HOOK });
-    await request(app).delete('/api/v1/notifications/3').set('Cookie', await as(OWNER)).expect(404);
+    db.notificationChannel.findUnique.mockResolvedValue({
+      id: 3,
+      userId: 99,
+      channel: 'SLACK',
+      target: HOOK,
+    });
+    await request(app)
+      .delete('/api/v1/notifications/3')
+      .set('Cookie', await as(OWNER))
+      .expect(404);
     expect(db.notificationChannel.delete).not.toHaveBeenCalled();
   });
 
   it('sends a test message, and says when email is not set up', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
-    db.notificationChannel.findUnique.mockResolvedValue({ id: 3, userId: OWNER, channel: 'DISCORD', target: HOOK });
-    await request(app).post('/api/v1/notifications/3/test').set('Cookie', await as(OWNER)).expect(200);
+    db.notificationChannel.findUnique.mockResolvedValue({
+      id: 3,
+      userId: OWNER,
+      channel: 'DISCORD',
+      target: HOOK,
+    });
+    await request(app)
+      .post('/api/v1/notifications/3/test')
+      .set('Cookie', await as(OWNER))
+      .expect(200);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    db.notificationChannel.findUnique.mockResolvedValue({ id: 4, userId: OWNER, channel: 'EMAIL', target: 'a@b.co' });
-    await request(app).post('/api/v1/notifications/4/test').set('Cookie', await as(OWNER)).expect(503);
+    db.notificationChannel.findUnique.mockResolvedValue({
+      id: 4,
+      userId: OWNER,
+      channel: 'EMAIL',
+      target: 'a@b.co',
+    });
+    await request(app)
+      .post('/api/v1/notifications/4/test')
+      .set('Cookie', await as(OWNER))
+      .expect(503);
   });
 
   it('notifies only channels that listen to the event, and never throws', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('no', { status: 500 }));
-    db.notificationChannel.findMany.mockResolvedValue([{ id: 1, channel: 'WEBHOOK', target: HOOK }]);
-    await expect(notifyUser(OWNER, 'CRON_FAILED', { title: 't', text: 'x' })).resolves.toBeUndefined();
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('no', { status: 500 }));
+    db.notificationChannel.findMany.mockResolvedValue([
+      { id: 1, channel: 'WEBHOOK', target: HOOK },
+    ]);
+    await expect(
+      notifyUser(OWNER, 'CRON_FAILED', { title: 't', text: 'x' }),
+    ).resolves.toBeUndefined();
     expect(db.notificationChannel.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: OWNER, events: { has: 'CRON_FAILED' } } }),
     );

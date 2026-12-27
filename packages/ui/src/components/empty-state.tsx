@@ -27,7 +27,9 @@ export function EmptyState({
       <span
         className={cn(
           'mb-2 grid size-11 place-items-center rounded-full',
-          tone === 'error' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground',
+          tone === 'error'
+            ? 'bg-destructive/10 text-destructive'
+            : 'bg-muted text-muted-foreground',
         )}
       >
         <Icon className="size-5" aria-hidden />

@@ -171,11 +171,7 @@ const repoGet = async (repoFullName: string, path: string, accept: string) => {
 
 /** The names of the repository's branches (the first hundred). */
 export async function listBranches(repoFullName: string): Promise<string[]> {
-  const res = await repoGet(
-    repoFullName,
-    '/branches?per_page=100',
-    'application/vnd.github+json',
-  );
+  const res = await repoGet(repoFullName, '/branches?per_page=100', 'application/vnd.github+json');
   if (!res) return [];
   return ((await res.json()) as { name: string }[]).map((branch) => branch.name);
 }
@@ -194,6 +190,10 @@ export async function listFiles(repoFullName: string, folder: string, ref: strin
 }
 
 export async function readRepoFile(repoFullName: string, path: string, ref: string) {
-  const res = await repoGet(repoFullName, contentsPath(path, ref), 'application/vnd.github.raw+json');
+  const res = await repoGet(
+    repoFullName,
+    contentsPath(path, ref),
+    'application/vnd.github.raw+json',
+  );
   return res ? res.text() : null;
 }

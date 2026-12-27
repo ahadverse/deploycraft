@@ -70,7 +70,9 @@ export function ProjectDetail({ id }: { id: number }) {
   const deploy = useDeploy(id);
 
   if (!valid) {
-    return <EmptyState tone="error" title="Project not found" description="The link is not valid." />;
+    return (
+      <EmptyState tone="error" title="Project not found" description="The link is not valid." />
+    );
   }
   if (project.isPending || environments.isPending) return <Skeleton className="h-64 w-full" />;
   if (project.isError || environments.isError) {
@@ -112,7 +114,13 @@ export function ProjectDetail({ id }: { id: number }) {
         icon={FolderGit2}
         back={{ href: '/projects', label: 'Projects' }}
         title={p.name}
-        badge={live ? <StatusBadge status="ACTIVE">Live</StatusBadge> : <StatusBadge status="IDLE">Not deployed</StatusBadge>}
+        badge={
+          live ? (
+            <StatusBadge status="ACTIVE">Live</StatusBadge>
+          ) : (
+            <StatusBadge status="IDLE">Not deployed</StatusBadge>
+          )
+        }
         description={
           live && production ? (
             <a

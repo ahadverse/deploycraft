@@ -1,7 +1,17 @@
 'use client';
 
 import { apiFetch } from '@deploycraft/api-client';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Label, Skeleton, Textarea } from '@deploycraft/ui';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Label,
+  Skeleton,
+  Textarea,
+} from '@deploycraft/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { dateTime } from '@/lib/format';
@@ -22,7 +32,11 @@ const FIELDS: { key: keyof Fields; label: string; hint: string }[] = [
   { key: 'rootCause', label: 'Root cause', hint: 'What actually went wrong?' },
   { key: 'resolution', label: 'Resolution', hint: 'How was it fixed?' },
   { key: 'lessons', label: 'Lessons learned', hint: 'What would you do differently?' },
-  { key: 'actionItems', label: 'Action items', hint: 'One per line: what to change, and who does it.' },
+  {
+    key: 'actionItems',
+    label: 'Action items',
+    hint: 'One per line: what to change, and who does it.',
+  },
 ];
 
 const toForm = (p: Postmortem | null): Record<keyof Fields, string> => ({
@@ -130,7 +144,9 @@ export function PostmortemForm({ incidentId }: { incidentId: number }) {
     <Card>
       <CardHeader>
         <CardTitle>Post-mortem</CardTitle>
-        <CardDescription>What happened, why, and what changes so it does not happen again.</CardDescription>
+        <CardDescription>
+          What happened, why, and what changes so it does not happen again.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {postmortem.isPending ? (

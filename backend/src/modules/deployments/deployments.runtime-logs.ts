@@ -57,7 +57,9 @@ export async function readRuntimeLogs(
   for (const stream of body.data?.result ?? []) {
     for (const [ns, raw] of stream.values ?? []) {
       // Drop the "deployment_id=.. project_id=.. " the worker put in front.
-      const line = raw.startsWith(prefix) ? raw.slice(prefix.length).replace(/^project_id=\d+ /, '') : raw;
+      const line = raw.startsWith(prefix)
+        ? raw.slice(prefix.length).replace(/^project_id=\d+ /, '')
+        : raw;
       const nanos = BigInt(ns);
       lines.push({ ns: nanos, ts: new Date(Number(nanos / 1_000_000n)).toISOString(), line });
     }

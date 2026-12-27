@@ -96,7 +96,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <Link href="/" onClick={() => setMobileOpen(false)} className="flex h-16 items-center border-b px-5">
+      <Link
+        href="/"
+        onClick={() => setMobileOpen(false)}
+        className="flex h-16 items-center border-b px-5"
+      >
         <Brand />
       </Link>
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5">

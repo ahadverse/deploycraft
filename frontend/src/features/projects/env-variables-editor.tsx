@@ -195,11 +195,7 @@ function EnvVarsForm({ projectId, envId, initialVariables, currentEnv }: EnvVars
               <Button type="button" variant="outline" onClick={addRow}>
                 Add variable
               </Button>
-              <Button
-                type="button"
-                onClick={validateAndSave}
-                disabled={saveMutation.isPending}
-              >
+              <Button type="button" onClick={validateAndSave} disabled={saveMutation.isPending}>
                 {saveMutation.isPending ? 'Saving…' : 'Save changes'}
               </Button>
             </div>
@@ -279,7 +275,11 @@ function EnvVarsForm({ projectId, envId, initialVariables, currentEnv }: EnvVars
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button variant="ghost" disabled={redeploy.isPending} onClick={() => setSaveOk(false)}>
+                <Button
+                  variant="ghost"
+                  disabled={redeploy.isPending}
+                  onClick={() => setSaveOk(false)}
+                >
                   Later
                 </Button>
                 <Button disabled={redeploy.isPending} onClick={() => redeploy.mutate()}>
@@ -431,15 +431,19 @@ export function EnvVariablesEditor({ projectId }: { projectId: number }) {
         </Card>
       )}
 
-      {!varsQuery.isLoading && !varsQuery.isError && varsQuery.data && effectiveEnvId != null && currentEnv && (
-        <EnvVarsForm
-          key={effectiveEnvId}
-          projectId={projectId}
-          envId={effectiveEnvId}
-          initialVariables={varsQuery.data}
-          currentEnv={currentEnv}
-        />
-      )}
+      {!varsQuery.isLoading &&
+        !varsQuery.isError &&
+        varsQuery.data &&
+        effectiveEnvId != null &&
+        currentEnv && (
+          <EnvVarsForm
+            key={effectiveEnvId}
+            projectId={projectId}
+            envId={effectiveEnvId}
+            initialVariables={varsQuery.data}
+            currentEnv={currentEnv}
+          />
+        )}
     </div>
   );
 }

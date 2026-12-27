@@ -86,9 +86,16 @@ export function SessionControls() {
       >
         <Eye className="size-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0 truncate">
-          Viewing as <strong>{user.name ?? user.email ?? 'this user'}</strong> · read-only ({viewer})
+          Viewing as <strong>{user.name ?? user.email ?? 'this user'}</strong> · read-only ({viewer}
+          )
         </span>
-        <Button size="sm" variant="outline" className="rounded-full" disabled={loggingOut} onClick={() => void logout()}>
+        <Button
+          size="sm"
+          variant="outline"
+          className="rounded-full"
+          disabled={loggingOut}
+          onClick={() => void logout()}
+        >
           {loggingOut ? 'Exiting…' : 'Exit'}
         </Button>
       </div>,

@@ -89,9 +89,7 @@ const startScript = (start: string) =>
 export function planBuild(settings: BuildSettings, found: ProjectFiles, name: string): SitePlan {
   const detected = detectBuild(found);
   const { framework } = detected;
-  const compiles = Boolean(
-    found.packageJson || settings.installCommand || settings.buildCommand,
-  );
+  const compiles = Boolean(found.packageJson || settings.installCommand || settings.buildCommand);
 
   if (!compiles) {
     const output = outputPath(settings.outputDirectory ?? '.');

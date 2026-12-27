@@ -14,7 +14,9 @@ export function ErrorView({ title, message, onRetry }: ErrorViewProps) {
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
         {message && (
-          <p className="mx-auto max-w-md text-sm wrap-break-word text-muted-foreground">{message}</p>
+          <p className="mx-auto max-w-md text-sm wrap-break-word text-muted-foreground">
+            {message}
+          </p>
         )}
       </div>
       <div className="flex flex-wrap justify-center gap-3">

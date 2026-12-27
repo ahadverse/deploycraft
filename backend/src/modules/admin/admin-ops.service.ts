@@ -102,7 +102,8 @@ const decideReport = async (
 ) => {
   const report = await prisma.abuseReport.findUnique({ where: { id }, select: { status: true } });
   if (!report) throw notFound('Report not found');
-  if (report.status !== 'PENDING') throw conflict(`This report is already ${report.status.toLowerCase()}`);
+  if (report.status !== 'PENDING')
+    throw conflict(`This report is already ${report.status.toLowerCase()}`);
   return prisma.abuseReport.update({
     where: { id },
     data: { status, note: note ?? null, resolvedById: admin.userId, resolvedAt: new Date() },

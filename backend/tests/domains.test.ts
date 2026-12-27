@@ -157,10 +157,14 @@ describe('domains API (T50)', () => {
       .set('Cookie', await as(OWNER))
       .send({ hostname: 'WWW.example.com', environmentId: 5 })
       .expect(201);
-    const data = (res.body as { data: { status: string; records: { type: string; value: string }[] } }).data;
+    const data = (
+      res.body as { data: { status: string; records: { type: string; value: string }[] } }
+    ).data;
     expect(data.status).toBe('PENDING');
     expect(data.records.map((r) => r.type)).toEqual(['TXT', 'CNAME']);
-    const created = db.domain.create.mock.calls[0]![0] as { data: { hostname: string; verifyToken: string } };
+    const created = db.domain.create.mock.calls[0]![0] as {
+      data: { hostname: string; verifyToken: string };
+    };
     expect(created.data.hostname).toBe('www.example.com');
     expect(created.data.verifyToken.length).toBeGreaterThanOrEqual(32);
   });
@@ -200,7 +204,10 @@ describe('domains API (T50)', () => {
 
   it('clears redirects that pointed to a deleted domain', async () => {
     db.domain.findUnique.mockResolvedValue(row());
-    await request(app).delete('/api/v1/domains/4').set('Cookie', await as(OWNER)).expect(204);
+    await request(app)
+      .delete('/api/v1/domains/4')
+      .set('Cookie', await as(OWNER))
+      .expect(204);
     expect(db.domain.updateMany).toHaveBeenCalledWith({
       where: { projectId: 3, redirectTo: 'www.example.com' },
       data: { redirectTo: null },
@@ -208,16 +215,25 @@ describe('domains API (T50)', () => {
   });
 
   it('lets Caddy issue a certificate only for a verified domain of an active project', async () => {
-    db.domain.findUnique.mockResolvedValue({ sslStatus: 'VERIFIED', project: { status: 'ACTIVE' } });
+    db.domain.findUnique.mockResolvedValue({
+      sslStatus: 'VERIFIED',
+      project: { status: 'ACTIVE' },
+    });
     await request(app).get('/internal/caddy/ask?domain=www.example.com').expect(200);
     db.domain.findUnique.mockResolvedValue({ sslStatus: 'PENDING', project: { status: 'ACTIVE' } });
     await request(app).get('/internal/caddy/ask?domain=www.example.com').expect(404);
-    db.domain.findUnique.mockResolvedValue({ sslStatus: 'ACTIVE', project: { status: 'SUSPENDED' } });
+    db.domain.findUnique.mockResolvedValue({
+      sslStatus: 'ACTIVE',
+      project: { status: 'SUSPENDED' },
+    });
     await request(app).get('/internal/caddy/ask?domain=www.example.com').expect(404);
   });
 
   it('hides another user’s domain', async () => {
     db.domain.findUnique.mockResolvedValue(row());
-    await request(app).post('/api/v1/domains/4/verify').set('Cookie', await as(OWNER + 1)).expect(404);
+    await request(app)
+      .post('/api/v1/domains/4/verify')
+      .set('Cookie', await as(OWNER + 1))
+      .expect(404);
   });
 });

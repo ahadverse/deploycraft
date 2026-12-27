@@ -29,25 +29,23 @@ export function CronRuns({ cron, onClose }: CronRunsProps) {
         </Button>
       </CardHeader>
       <CardContent className="space-y-3">
-      {query.isLoading ? <Skeleton className="h-32 w-full" /> : null}
-      {query.isError ? (
-        <p className="text-sm text-destructive">Could not load run history.</p>
-      ) : null}
-      {!query.isLoading && runs.length === 0 ? (
-        <p className="text-sm text-muted-foreground">This cron job has not run yet.</p>
-      ) : null}
-      {runs.map((run) => (
-        <div key={run.id} className="space-y-1 rounded-lg border bg-muted/40 p-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <StatusBadge status={run.status} />
-            <span>Started {dateTime(run.startedAt)}</span>
-            {run.finishedAt ? (
-              <span>Finished {dateTime(run.finishedAt)}</span>
-            ) : null}
+        {query.isLoading ? <Skeleton className="h-32 w-full" /> : null}
+        {query.isError ? (
+          <p className="text-sm text-destructive">Could not load run history.</p>
+        ) : null}
+        {!query.isLoading && runs.length === 0 ? (
+          <p className="text-sm text-muted-foreground">This cron job has not run yet.</p>
+        ) : null}
+        {runs.map((run) => (
+          <div key={run.id} className="space-y-1 rounded-lg border bg-muted/40 p-3">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <StatusBadge status={run.status} />
+              <span>Started {dateTime(run.startedAt)}</span>
+              {run.finishedAt ? <span>Finished {dateTime(run.finishedAt)}</span> : null}
+            </div>
+            {run.output ? <pre className="overflow-auto text-xs">{run.output}</pre> : null}
           </div>
-          {run.output ? <pre className="overflow-auto text-xs">{run.output}</pre> : null}
-        </div>
-      ))}
+        ))}
       </CardContent>
     </Card>
   );

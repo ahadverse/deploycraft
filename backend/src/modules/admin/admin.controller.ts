@@ -39,7 +39,14 @@ export const requireId = (id: number | undefined) => {
 };
 
 /** Reads a list query (page, search, filters, sort) or answers 400. */
-const parseList = <T>(req: Request, schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: { issues: unknown } } }) => {
+const parseList = <T>(
+  req: Request,
+  schema: {
+    safeParse: (
+      v: unknown,
+    ) => { success: true; data: T } | { success: false; error: { issues: unknown } };
+  },
+) => {
   const query = schema.safeParse(req.query);
   if (!query.success) throw badRequest('Invalid query', query.error.issues);
   return query.data;

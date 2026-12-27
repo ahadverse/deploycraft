@@ -13,7 +13,14 @@ interface PageHeaderProps {
 }
 
 /** The top of every dashboard page. */
-export function PageHeader({ icon: Icon, title, badge, description, back, actions }: PageHeaderProps) {
+export function PageHeader({
+  icon: Icon,
+  title,
+  badge,
+  description,
+  back,
+  actions,
+}: PageHeaderProps) {
   return (
     <div className="space-y-4">
       {back && (

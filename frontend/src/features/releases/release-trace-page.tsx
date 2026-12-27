@@ -41,7 +41,12 @@ function DeploymentNode({ d }: { d: ReleaseTraceDeployment }) {
             {d.url && (
               <>
                 {' · '}
-                <a className="text-brand hover:underline" href={d.url} target="_blank" rel="noreferrer">
+                <a
+                  className="text-brand hover:underline"
+                  href={d.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   Open
                 </a>
               </>
@@ -83,7 +88,9 @@ function TraceContent() {
 
   if (trace.isPending) return <Skeleton className="h-64 w-full" />;
   if (trace.isError) {
-    return <EmptyState tone="error" title="Could not load the trace" description={trace.error.message} />;
+    return (
+      <EmptyState tone="error" title="Could not load the trace" description={trace.error.message} />
+    );
   }
 
   const r = trace.data;

@@ -8,12 +8,7 @@ import {
 } from '@deploycraft/shared';
 import { badRequest, unauthorized } from '@/core/errors/app-error';
 import { catchAsync } from '@/core/http/catch-async';
-import {
-  sendCreated,
-  sendNoContent,
-  sendPaginated,
-  sendSuccess,
-} from '@/core/http/api-response';
+import { sendCreated, sendNoContent, sendPaginated, sendSuccess } from '@/core/http/api-response';
 import { ReleaseService } from './releases.service';
 
 export const releaseEditSchema = updateReleaseSchema.extend({
@@ -99,11 +94,7 @@ const linkDeployment = catchAsync(async (req: Request, res: Response) => {
 
   const releaseId = parseId(req.params.id);
   const payload = linkDeploymentSchema.parse(req.body as unknown);
-  const deployment = await ReleaseService.linkDeployment(
-    releaseId,
-    payload.deploymentId,
-    user,
-  );
+  const deployment = await ReleaseService.linkDeployment(releaseId, payload.deploymentId, user);
   sendSuccess(res, deployment);
 });
 
@@ -137,7 +128,10 @@ const addChecklistItem = catchAsync(async (req: Request, res: Response) => {
 const updateChecklistItem = catchAsync(async (req: Request, res: Response) => {
   if (!req.user) throw unauthorized();
   const data = editItemSchema.parse(req.body);
-  sendSuccess(res, await ReleaseService.updateChecklistItem(parseId(req.params.id), data, req.user));
+  sendSuccess(
+    res,
+    await ReleaseService.updateChecklistItem(parseId(req.params.id), data, req.user),
+  );
 });
 
 const deleteChecklistItem = catchAsync(async (req: Request, res: Response) => {

@@ -42,7 +42,9 @@ export async function removeDeleted(run: Run): Promise<void> {
     await list('ps', '--all', '--filter', 'label=deploycraft.environment', '--format', '{{.Names}}')
   ).flatMap((name) => {
     const [, project, environment] = /^dc-p(\d+)-e(\d+)-d\d+$/.exec(name) ?? [];
-    return project ? [{ name, projectId: Number(project), environmentId: Number(environment) }] : [];
+    return project
+      ? [{ name, projectId: Number(project), environmentId: Number(environment) }]
+      : [];
   });
   const prefix = `${config.REGISTRY_URL}/project-`;
   const images = (await list('image', 'ls', '--format', '{{.Repository}}:{{.Tag}}')).flatMap(
@@ -60,8 +62,9 @@ export async function removeDeleted(run: Run): Promise<void> {
 
   // Asked last: whatever is on the server had its row before it was listed.
   const [projects, environments] = await Promise.all([
-    missing([...containers, ...images].map((item) => item.projectId).concat(cached, stored), (ids) =>
-      prisma.project.findMany({ where: { id: { in: ids } }, select: { id: true } }),
+    missing(
+      [...containers, ...images].map((item) => item.projectId).concat(cached, stored),
+      (ids) => prisma.project.findMany({ where: { id: { in: ids } }, select: { id: true } }),
     ),
     missing(containers.map((item) => item.environmentId).concat(routes), (ids) =>
       prisma.environment.findMany({ where: { id: { in: ids } }, select: { id: true } }),
@@ -86,7 +89,14 @@ export async function removeDeleted(run: Run): Promise<void> {
   const oldCaches = [...projects].filter((id) => cached.includes(id));
   if (oldCaches.length > 0) await pruneCache(oldCaches, run);
 
-  if (oldRoutes.length + oldContainers.length + oldImages.length + oldStored.length + oldCaches.length > 0) {
+  if (
+    oldRoutes.length +
+      oldContainers.length +
+      oldImages.length +
+      oldStored.length +
+      oldCaches.length >
+    0
+  ) {
     logger.info(
       `Removed after a delete: ${oldRoutes.length} addresses, ${oldContainers.length} containers, ${oldImages.length + oldStored.length} images, ${oldCaches.length} build caches`,
     );

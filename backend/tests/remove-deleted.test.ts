@@ -27,7 +27,12 @@ const run: Run = async (_command, args, options = {}) => {
   const say = (...lines: string[]) => lines.forEach((text) => options.onLine?.(text));
   if (args[0] === 'ps') return say('dc-p3-e5-d31', 'dc-p3-e6-d32', 'dc-p4-e8-d40', 'not-ours');
   if (line.startsWith('image ls')) {
-    return say('localhost:5000/project-3:31', 'localhost:5000/project-4:40', 'postgres:18', 'project-3:1');
+    return say(
+      'localhost:5000/project-3:31',
+      'localhost:5000/project-4:40',
+      'postgres:18',
+      'project-3:1',
+    );
   }
   if (line.startsWith('buildx du')) {
     return say(

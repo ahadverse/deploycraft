@@ -26,9 +26,10 @@ const toSubAdmin = ({ adminPermission, adminCredential, ...user }: SubAdminRow) 
 
 const contains = (search: string) => ({ contains: search, mode: 'insensitive' as const });
 
-const subAdminOrder = (
-  { sort, order }: z.infer<typeof adminSubAdminListQuerySchema>,
-): Prisma.UserOrderByWithRelationInput => {
+const subAdminOrder = ({
+  sort,
+  order,
+}: z.infer<typeof adminSubAdminListQuerySchema>): Prisma.UserOrderByWithRelationInput => {
   switch (sort) {
     case 'name':
       return { name: { sort: order, nulls: 'last' } };

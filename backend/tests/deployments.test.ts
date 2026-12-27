@@ -216,7 +216,11 @@ describe('deployment actions (T32)', () => {
     await request(app).post('/api/v1/deployments/40/retry').set('Cookie', cookie).expect(201);
     expect(db.deployment.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ commitSha: commit.sha, environmentId: 5, trigger: 'MANUAL' }),
+        data: expect.objectContaining({
+          commitSha: commit.sha,
+          environmentId: 5,
+          trigger: 'MANUAL',
+        }),
       }),
     );
     expect(queue.enqueueBuild).toHaveBeenCalledWith(31);
@@ -259,9 +263,15 @@ describe('deployment actions (T32)', () => {
   it('refuses a rollback without a reason, to the live one, or while a build runs', async () => {
     const cookie = await as(OWNER);
     db.deployment.findUnique.mockResolvedValue(source());
-    await request(app).post('/api/v1/deployments/40/rollback').set('Cookie', cookie).send({}).expect(400);
+    await request(app)
+      .post('/api/v1/deployments/40/rollback')
+      .set('Cookie', cookie)
+      .send({})
+      .expect(400);
 
-    db.deployment.findUnique.mockResolvedValue(source({ environment: { currentDeploymentId: 40 } }));
+    db.deployment.findUnique.mockResolvedValue(
+      source({ environment: { currentDeploymentId: 40 } }),
+    );
     await request(app)
       .post('/api/v1/deployments/40/rollback')
       .set('Cookie', cookie)

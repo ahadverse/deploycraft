@@ -81,7 +81,9 @@ export function AdminProjectsPage() {
       header: 'Created',
       sortKey: 'createdAt',
       firstOrder: 'desc',
-      cell: (p) => <span className="text-muted-foreground">{new Date(p.createdAt).toLocaleDateString()}</span>,
+      cell: (p) => (
+        <span className="text-muted-foreground">{new Date(p.createdAt).toLocaleDateString()}</span>
+      ),
     },
     {
       key: 'actions',
@@ -105,7 +107,11 @@ export function AdminProjectsPage() {
 
   return (
     <>
-      <PageHeader icon="folder" title="Projects" description="Every project on the platform and who owns it." />
+      <PageHeader
+        icon="folder"
+        title="Projects"
+        description="Every project on the platform and who owns it."
+      />
       <ListToolbar
         search={list.search}
         onSearch={list.setSearch}
@@ -113,7 +119,13 @@ export function AdminProjectsPage() {
         active={list.activeFilters + (list.search ? 1 : 0)}
         onClear={list.clearFilters}
       >
-        <FilterSelect label="Status" allLabel="All statuses" value={list.filters.status} onChange={(v) => list.setFilter('status', v)} options={STATUSES} />
+        <FilterSelect
+          label="Status"
+          allLabel="All statuses"
+          value={list.filters.status}
+          onChange={(v) => list.setFilter('status', v)}
+          options={STATUSES}
+        />
       </ListToolbar>
       <DataTable
         columns={columns}
@@ -125,16 +137,29 @@ export function AdminProjectsPage() {
         loading={projects.isPending}
         fetching={projects.isFetching}
         error={projects.isError ? projects.error.message : undefined}
-        empty={{ icon: 'folder', title: 'No projects found', description: 'Try another search or clear the filters.' }}
+        empty={{
+          icon: 'folder',
+          title: 'No projects found',
+          description: 'Try another search or clear the filters.',
+        }}
       />
       {projects.data && (
-        <Pagination meta={projects.data.meta} onPage={list.setPage} onLimit={list.setLimit} noun="projects" />
+        <Pagination
+          meta={projects.data.meta}
+          onPage={list.setPage}
+          onLimit={list.setLimit}
+          noun="projects"
+        />
       )}
 
       <ConfirmDialog
         open={Boolean(target)}
         onOpenChange={(open) => !open && setTarget(undefined)}
-        title={target?.status === 'ACTIVE' ? `Disable ${target.name}?` : `Enable ${target?.name ?? 'this project'}?`}
+        title={
+          target?.status === 'ACTIVE'
+            ? `Disable ${target.name}?`
+            : `Enable ${target?.name ?? 'this project'}?`
+        }
         description={
           target?.status === 'ACTIVE'
             ? 'New deployments of this project are refused.'

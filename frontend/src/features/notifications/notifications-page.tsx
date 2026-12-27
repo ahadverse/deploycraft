@@ -159,7 +159,10 @@ export function NotificationsPage() {
           ) : (
             <div className="divide-y">
               {channels.data.map((row) => (
-                <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0">
+                <div
+                  key={row.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
+                >
                   <div className="min-w-0 space-y-2">
                     <div className="flex items-center gap-2">
                       <Badge variant="secondary">{CHANNELS[row.channel].label}</Badge>
@@ -239,7 +242,10 @@ export function NotificationsPage() {
               <Button type="button" variant="outline" onClick={() => setAdding(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={!target.trim() || events.length === 0 || add.isPending}>
+              <Button
+                type="submit"
+                disabled={!target.trim() || events.length === 0 || add.isPending}
+              >
                 {add.isPending ? 'Adding…' : 'Add'}
               </Button>
             </DialogFooter>
@@ -260,8 +266,14 @@ export function NotificationsPage() {
             }}
           >
             <div className="space-y-1">
-              <Label htmlFor="edit-target">{editing?.channel === 'EMAIL' ? 'Email address' : 'URL'}</Label>
-              <Input id="edit-target" value={editTarget} onChange={(e) => setEditTarget(e.target.value)} />
+              <Label htmlFor="edit-target">
+                {editing?.channel === 'EMAIL' ? 'Email address' : 'URL'}
+              </Label>
+              <Input
+                id="edit-target"
+                value={editTarget}
+                onChange={(e) => setEditTarget(e.target.value)}
+              />
             </div>
             <EventPicker value={editEvents} onChange={setEditEvents} />
             {edit.isError && <p className="text-sm text-destructive">{edit.error.message}</p>}
@@ -284,7 +296,9 @@ export function NotificationsPage() {
         open={Boolean(removing)}
         onOpenChange={(open) => !open && setRemoving(undefined)}
         title="Delete this channel?"
-        description={removing ? `${CHANNELS[removing.channel].label}: ${removing.target}` : undefined}
+        description={
+          removing ? `${CHANNELS[removing.channel].label}: ${removing.target}` : undefined
+        }
         confirmLabel="Delete"
         destructive
         pending={remove.isPending}

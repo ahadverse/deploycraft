@@ -14,4 +14,5 @@ export const createPlan = (data: PlanInput) =>
 export const updatePlan = (id: number, data: Partial<PlanInput>) =>
   apiFetch<AdminPlanRow>(`/admin/plans/${id}`, { method: 'PATCH', body: JSON.stringify(data) });
 
-export const deletePlan = (id: number) => apiFetch<void>(`/admin/plans/${id}`, { method: 'DELETE' });
+export const deletePlan = (id: number) =>
+  apiFetch<void>(`/admin/plans/${id}`, { method: 'DELETE' });

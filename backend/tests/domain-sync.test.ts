@@ -14,9 +14,8 @@ const dirs = await vi.hoisted(async () => {
 const db = vi.hoisted(() => ({ domain: { findMany: vi.fn(), update: vi.fn() } }));
 vi.mock('@/core/db', () => ({ prisma: db }));
 
-const { checkCertificates, domainSite, syncDomainRoutes } = await import(
-  '@/worker/jobs/caddy-sync/domains'
-);
+const { checkCertificates, domainSite, syncDomainRoutes } =
+  await import('@/worker/jobs/caddy-sync/domains');
 
 const live = (id: number, over: Record<string, unknown> = {}) => ({
   id,
@@ -33,17 +32,49 @@ describe('custom domain routes (T40)', () => {
   beforeEach(() => vi.resetAllMocks());
 
   it('serves the live container over on-demand HTTPS, or redirects', () => {
-    const site = domainSite({ hostname: 'www.example.com', redirectTo: null, userId: 7, projectId: 3, environmentId: 5, liveDeploymentId: 40 });
+    const site = domainSite({
+      hostname: 'www.example.com',
+      redirectTo: null,
+      userId: 7,
+      projectId: 3,
+      environmentId: 5,
+      liveDeploymentId: 40,
+    });
     expect(site).toContain('www.example.com {');
     expect(site).toContain('on_demand');
     expect(site).toContain('reverse_proxy dc-p3-e5-d40:8080');
     expect(site).toContain('import usage u7-p3');
 
-    const redirect = domainSite({ hostname: 'www.example.com', redirectTo: 'example.com', userId: 7, projectId: 3, environmentId: 5, liveDeploymentId: 40 });
+    const redirect = domainSite({
+      hostname: 'www.example.com',
+      redirectTo: 'example.com',
+      userId: 7,
+      projectId: 3,
+      environmentId: 5,
+      liveDeploymentId: 40,
+    });
     expect(redirect).toContain('redir https://example.com{uri} permanent');
 
-    expect(domainSite({ hostname: 'x.example.com', redirectTo: null, userId: 7, projectId: 3, environmentId: 5, liveDeploymentId: null })).toBeNull();
-    expect(domainSite({ hostname: 'bad host {', redirectTo: null, userId: 7, projectId: 3, environmentId: 5, liveDeploymentId: 40 })).toBeNull();
+    expect(
+      domainSite({
+        hostname: 'x.example.com',
+        redirectTo: null,
+        userId: 7,
+        projectId: 3,
+        environmentId: 5,
+        liveDeploymentId: null,
+      }),
+    ).toBeNull();
+    expect(
+      domainSite({
+        hostname: 'bad host {',
+        redirectTo: null,
+        userId: 7,
+        projectId: 3,
+        environmentId: 5,
+        liveDeploymentId: 40,
+      }),
+    ).toBeNull();
   });
 
   it('writes wanted files, removes deleted domains, and reloads only on a change', async () => {
@@ -75,13 +106,21 @@ describe('custom domain routes (T40)', () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockImplementation((url) =>
-        (url instanceof Request ? url.url : url.toString()).includes('ok.') ? Promise.resolve(new Response(null, { status: 404 })) : Promise.reject(new Error('tls')),
+        (url instanceof Request ? url.url : url.toString()).includes('ok.')
+          ? Promise.resolve(new Response(null, { status: 404 }))
+          : Promise.reject(new Error('tls')),
       );
 
     await checkCertificates(now);
 
-    expect(db.domain.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { sslStatus: 'ACTIVE' } });
-    expect(db.domain.update).toHaveBeenCalledWith({ where: { id: 3 }, data: { sslStatus: 'FAILED' } });
+    expect(db.domain.update).toHaveBeenCalledWith({
+      where: { id: 1 },
+      data: { sslStatus: 'ACTIVE' },
+    });
+    expect(db.domain.update).toHaveBeenCalledWith({
+      where: { id: 3 },
+      data: { sslStatus: 'FAILED' },
+    });
     expect(db.domain.update).toHaveBeenCalledTimes(2);
     fetchMock.mockRestore();
   });

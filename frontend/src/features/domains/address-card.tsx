@@ -42,9 +42,12 @@ export function AddressCard({
     meta: { inlineError: true },
     onSuccess: async () => {
       await Promise.all(
-        [['project-envs', projectId], ['project', projectId], ['domains', projectId], ['projects']].map(
-          (queryKey) => queryClient.invalidateQueries({ queryKey }),
-        ),
+        [
+          ['project-envs', projectId],
+          ['project', projectId],
+          ['domains', projectId],
+          ['projects'],
+        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       );
       setEditing(false);
       toast.success(live ? 'Address changed. It works in about a minute.' : 'Address changed.');

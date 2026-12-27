@@ -21,7 +21,11 @@ const listAdminAuditLogs = catchAsync(async (req: Request, res: Response) => {
   const user = req.user;
   if (!user) throw unauthorized();
   const { page, limit, filters, sort } = parseAdminFilters(req);
-  const { items, total } = await AdminAuditService.listAdminAuditLogs({ page, limit }, filters, sort);
+  const { items, total } = await AdminAuditService.listAdminAuditLogs(
+    { page, limit },
+    filters,
+    sort,
+  );
   sendPaginated(res, items, { page, limit }, total);
 });
 

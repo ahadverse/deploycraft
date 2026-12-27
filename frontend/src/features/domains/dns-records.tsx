@@ -1,6 +1,14 @@
 'use client';
 
-import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@deploycraft/ui';
+import {
+  Button,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@deploycraft/ui';
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { StatusBadge } from '@/components/status-badge';
@@ -54,17 +62,24 @@ export function DnsRecords({ records }: { records: DnsRecord[] }) {
                   <span className="font-mono text-xs">{r.name}</span> <CopyButton value={r.name} />
                 </TableCell>
                 <TableCell>
-                  <span className="font-mono text-xs break-all">{r.value}</span> <CopyButton value={r.value} />
+                  <span className="font-mono text-xs break-all">{r.value}</span>{' '}
+                  <CopyButton value={r.value} />
                 </TableCell>
                 {checked && (
                   <TableCell>
                     {r.state && (
-                      <StatusBadge status={r.state === 'ok' ? 'SUCCESS' : r.state === 'wrong' ? 'FAILED' : 'PENDING'}>
+                      <StatusBadge
+                        status={
+                          r.state === 'ok' ? 'SUCCESS' : r.state === 'wrong' ? 'FAILED' : 'PENDING'
+                        }
+                      >
                         {STATE_TEXT[r.state]}
                       </StatusBadge>
                     )}
                     {r.state === 'wrong' && r.found?.length ? (
-                      <p className="mt-1 text-xs text-muted-foreground">Found: {r.found.join(', ')}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Found: {r.found.join(', ')}
+                      </p>
                     ) : null}
                   </TableCell>
                 )}
@@ -74,8 +89,8 @@ export function DnsRecords({ records }: { records: DnsRecord[] }) {
         </Table>
       </div>
       <p className="text-xs text-muted-foreground">
-        DNS changes can take a few minutes up to 48 hours. Either the CNAME or an A record to the server IP is
-        enough.
+        DNS changes can take a few minutes up to 48 hours. Either the CNAME or an A record to the
+        server IP is enough.
       </p>
     </div>
   );

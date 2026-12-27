@@ -42,11 +42,16 @@ export const EVENTS: Record<NotificationEvent, string> = {
 
 export const listChannels = () => apiFetch<ChannelRow[]>('/notifications');
 
-export const createChannel = (data: { channel: ChannelType; target: string; events: NotificationEvent[] }) =>
-  apiFetch<ChannelRow>('/notifications', { method: 'POST', body: JSON.stringify(data) });
+export const createChannel = (data: {
+  channel: ChannelType;
+  target: string;
+  events: NotificationEvent[];
+}) => apiFetch<ChannelRow>('/notifications', { method: 'POST', body: JSON.stringify(data) });
 
-export const updateChannel = (id: number, data: { target?: string; events?: NotificationEvent[] }) =>
-  apiFetch<ChannelRow>(`/notifications/${id}`, { method: 'PATCH', body: JSON.stringify(data) });
+export const updateChannel = (
+  id: number,
+  data: { target?: string; events?: NotificationEvent[] },
+) => apiFetch<ChannelRow>(`/notifications/${id}`, { method: 'PATCH', body: JSON.stringify(data) });
 
 export const deleteChannel = (id: number) =>
   apiFetch<void>(`/notifications/${id}`, { method: 'DELETE' });

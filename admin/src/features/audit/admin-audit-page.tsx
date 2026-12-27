@@ -1,4 +1,12 @@
-import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input } from '@deploycraft/ui';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  Input,
+} from '@deploycraft/ui';
 import { useState } from 'react';
 import { Icon } from '@/components/icons';
 import {
@@ -14,7 +22,17 @@ import { PageHeader } from '@/components/page-header';
 import { StatusBadge, type Tone } from '@/components/status-badge';
 import { adminAuditExportUrl, listAdminAuditLogs, type AdminAuditLog } from './api';
 
-const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT', 'SUSPEND', 'RESUME', 'PUBLISH', 'ROLLBACK'];
+const ACTIONS = [
+  'CREATE',
+  'UPDATE',
+  'DELETE',
+  'LOGIN',
+  'LOGOUT',
+  'SUSPEND',
+  'RESUME',
+  'PUBLISH',
+  'ROLLBACK',
+];
 const RESOURCES = [
   'projects',
   'environments',
@@ -73,7 +91,9 @@ export function AdminAuditPage() {
       header: 'Time',
       sortKey: 'ts',
       firstOrder: 'desc',
-      cell: (l) => <span className="whitespace-nowrap tabular-nums">{new Date(l.ts).toLocaleString()}</span>,
+      cell: (l) => (
+        <span className="whitespace-nowrap tabular-nums">{new Date(l.ts).toLocaleString()}</span>
+      ),
     },
     {
       key: 'actor',
@@ -135,7 +155,10 @@ export function AdminAuditPage() {
           allLabel="All actions"
           value={list.filters.action}
           onChange={(v) => list.setFilter('action', v)}
-          options={ACTIONS.map((a) => ({ value: a, label: a.charAt(0) + a.slice(1).toLowerCase() }))}
+          options={ACTIONS.map((a) => ({
+            value: a,
+            label: a.charAt(0) + a.slice(1).toLowerCase(),
+          }))}
         />
         <FilterSelect
           label="Resource"
@@ -187,9 +210,20 @@ export function AdminAuditPage() {
         fetching={logs.isFetching}
         error={logs.isError ? logs.error.message : undefined}
         onRowClick={setSelected}
-        empty={{ icon: 'scroll', title: 'No entries found', description: 'Try another search or clear the filters.' }}
+        empty={{
+          icon: 'scroll',
+          title: 'No entries found',
+          description: 'Try another search or clear the filters.',
+        }}
       />
-      {logs.data && <Pagination meta={logs.data.meta} onPage={list.setPage} onLimit={list.setLimit} noun="entries" />}
+      {logs.data && (
+        <Pagination
+          meta={logs.data.meta}
+          onPage={list.setPage}
+          onLimit={list.setLimit}
+          noun="entries"
+        />
+      )}
 
       <Dialog open={Boolean(selected)} onOpenChange={(o) => !o && setSelected(undefined)}>
         <DialogContent className="sm:max-w-3xl">
@@ -201,14 +235,17 @@ export function AdminAuditPage() {
                   {selected.resourceId ? ` #${selected.resourceId}` : ''}
                 </DialogTitle>
                 <DialogDescription>
-                  {new Date(selected.ts).toLocaleString()} · actor {selected.actorId ? `#${selected.actorId}` : 'unknown'}
+                  {new Date(selected.ts).toLocaleString()} · actor{' '}
+                  {selected.actorId ? `#${selected.actorId}` : 'unknown'}
                   {selected.isAdmin ? ' (admin)' : ''} · {selected.ip ?? 'no IP'}
                 </DialogDescription>
               </DialogHeader>
               <div className="grid gap-4 md:grid-cols-2">
                 {(['before', 'after'] as const).map((side) => (
                   <div key={side} className="min-w-0 space-y-1">
-                    <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{side}</p>
+                    <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                      {side}
+                    </p>
                     <pre className="max-h-80 overflow-auto rounded-lg border bg-muted/50 p-3 text-xs">
                       {JSON.stringify(selected[side] ?? null, null, 2)}
                     </pre>

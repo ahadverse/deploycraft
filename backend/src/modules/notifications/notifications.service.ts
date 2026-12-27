@@ -94,7 +94,11 @@ const test = async (id: number, user: IRequestUser) => {
     });
   } catch (error) {
     if (error instanceof AppError) throw error;
-    throw new AppError(502, 'NOTIFICATION_FAILED', `Test message not delivered: ${(error as Error).message}`);
+    throw new AppError(
+      502,
+      'NOTIFICATION_FAILED',
+      `Test message not delivered: ${(error as Error).message}`,
+    );
   }
 };
 

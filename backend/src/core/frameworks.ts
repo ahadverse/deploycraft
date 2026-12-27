@@ -40,7 +40,11 @@ const FRAMEWORKS: Framework[] = [
   { name: 'Next.js', uses: 'next', start: 'node_modules/.bin/next start' },
   { name: 'Nuxt', uses: 'nuxt', start: 'node .output/server/index.mjs' },
   { name: 'NestJS', uses: '@nestjs/core', start: 'node dist/main' },
-  { name: 'Remix', uses: '@remix-run/serve', start: 'node_modules/.bin/remix-serve build/index.js' },
+  {
+    name: 'Remix',
+    uses: '@remix-run/serve',
+    start: 'node_modules/.bin/remix-serve build/index.js',
+  },
   { name: 'Astro', uses: 'astro', output: 'dist' },
   { name: 'Gatsby', uses: 'gatsby', output: 'public' },
   { name: 'Docusaurus', uses: '@docusaurus/core', output: 'build' },

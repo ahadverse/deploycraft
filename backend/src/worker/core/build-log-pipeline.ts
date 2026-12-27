@@ -69,7 +69,8 @@ export function createBuildLogPipeline(
       clearInterval(timer);
       await chain;
       await flushBatch();
-      if (failure) throw failure instanceof Error ? failure : new Error('Saving the build log failed');
+      if (failure)
+        throw failure instanceof Error ? failure : new Error('Saving the build log failed');
     },
   };
 }

@@ -250,9 +250,7 @@ const createProject = async (
       nodeVersion: payload.nodeVersion ?? null,
       // One branch, the chosen one. More environments can be added in the project's settings.
       environments: {
-        create: [
-          { name: PRODUCTION, branch: payload.defaultBranch, envVars: { create: envVars } },
-        ],
+        create: [{ name: PRODUCTION, branch: payload.defaultBranch, envVars: { create: envVars } }],
       },
     },
     select: { ...projectSelect, environments: { select: { id: true } } },
@@ -423,7 +421,8 @@ const deleteEnvironment = async (id: number, reqUser: IRequestUser) => {
   const running = await prisma.deployment.count({
     where: { environmentId: id, status: { in: ['PENDING', 'BUILDING'] } },
   });
-  if (running) throw conflict('A deployment is running in this environment. Cancel it or wait, then delete.');
+  if (running)
+    throw conflict('A deployment is running in this environment. Cancel it or wait, then delete.');
   await prisma.environment.delete({ where: { id } });
 };
 
@@ -467,7 +466,9 @@ const saveEnvironmentVariables = async (
 
   await prisma.$transaction([
     prisma.envVar.deleteMany({ where: { environmentId: id } }),
-    prisma.envVar.createMany({ data: creates.map((variable) => ({ environmentId: id, ...variable })) }),
+    prisma.envVar.createMany({
+      data: creates.map((variable) => ({ environmentId: id, ...variable })),
+    }),
   ]);
 
   return listEnvironmentVariables(id, reqUser);
@@ -577,7 +578,7 @@ export const ProjectService = {
   deleteEnvironment,
   listEnvironmentVariables,
   saveEnvironmentVariables,
-    compareEnvironments,
+  compareEnvironments,
   listGithubRepos,
   listRepoBranches,
   detectRepoBuild,

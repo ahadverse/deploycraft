@@ -321,7 +321,12 @@ export const reportListQuerySchema = adminList([
   'project',
   'reporter',
 ]).extend({ status: abuseReportStatusSchema.optional() });
-export const adminAuditListQuerySchema = adminList(['ts', 'action', 'resourceType', 'actor']).extend({
+export const adminAuditListQuerySchema = adminList([
+  'ts',
+  'action',
+  'resourceType',
+  'actor',
+]).extend({
   project: queryId.optional(),
   action: z.string().max(100).optional(),
   resourceType: z.string().max(100).optional(),

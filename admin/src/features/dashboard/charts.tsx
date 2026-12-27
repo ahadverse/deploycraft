@@ -6,9 +6,23 @@ import { Icon, type IconName } from '@/components/icons';
 // the hover layer follow one set of rules so every chart reads the same way.
 
 /** Categorical hues, always taken in this order. */
-export const SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'] as const;
+export const SERIES = [
+  '#257de0',
+  '#f47230',
+  '#00b894',
+  '#f2a600',
+  '#ee7fac',
+  '#008a17',
+  '#6a4ce2',
+  '#ec4647',
+] as const;
 /** Reserved for state, and always shown with an icon and a label. */
-export const STATUS = { good: '#0aac23', warning: '#fbb315', serious: '#f18a59', critical: '#dc3c3d' };
+export const STATUS = {
+  good: '#0aac23',
+  warning: '#fbb315',
+  serious: '#f18a59',
+  critical: '#dc3c3d',
+};
 export const NEUTRAL = '#a3a3a3';
 const GRID = '#e7e7e7';
 const BASELINE = '#c2c2c2';
@@ -46,7 +60,9 @@ function useWidth() {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const observer = new ResizeObserver(([entry]) => entry && setWidth(Math.floor(entry.contentRect.width)));
+    const observer = new ResizeObserver(
+      ([entry]) => entry && setWidth(Math.floor(entry.contentRect.width)),
+    );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
@@ -117,25 +133,45 @@ function Tooltip({
           <li key={r.series.name} className="flex items-center gap-2">
             <span className="size-2 shrink-0 rounded-sm" style={{ background: r.series.color }} />
             <span className="flex-1 text-muted-foreground">{r.series.name}</span>
-            <span className="font-medium text-foreground tabular-nums">{formatNumber(r.value)}</span>
+            <span className="font-medium text-foreground tabular-nums">
+              {formatNumber(r.value)}
+            </span>
           </li>
         ))}
       </ul>
       {rows.length > 2 && (
         <p className="mt-1.5 flex justify-between border-t pt-1.5 text-muted-foreground">
-          Total <span className="font-medium text-foreground tabular-nums">{formatNumber(total)}</span>
+          Total{' '}
+          <span className="font-medium text-foreground tabular-nums">{formatNumber(total)}</span>
         </p>
       )}
     </div>
   );
 }
 
-function YAxis({ ticks, y, left, right }: { ticks: number[]; y: (v: number) => number; left: number; right: number }) {
+function YAxis({
+  ticks,
+  y,
+  left,
+  right,
+}: {
+  ticks: number[];
+  y: (v: number) => number;
+  left: number;
+  right: number;
+}) {
   return (
     <g>
       {ticks.map((t, i) => (
         <g key={t}>
-          <line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke={i === 0 ? BASELINE : GRID} strokeWidth={1} />
+          <line
+            x1={left}
+            x2={right}
+            y1={y(t)}
+            y2={y(t)}
+            stroke={i === 0 ? BASELINE : GRID}
+            strokeWidth={1}
+          />
           <text x={left - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize={11} fill={INK_2}>
             {formatNumber(t)}
           </text>
@@ -178,7 +214,13 @@ export function StackedColumns({
   return (
     <div ref={ref} className="relative" onPointerLeave={() => setHover(undefined)}>
       {width > 0 && (
-        <svg width={width} height={height} role="img" aria-label={label} className="block select-none">
+        <svg
+          width={width}
+          height={height}
+          role="img"
+          aria-label={label}
+          className="block select-none"
+        >
           <YAxis ticks={ticks} y={y} left={MARGIN.left} right={width - right} />
           {values.map((day, i) => {
             const x0 = MARGIN.left + i * band;
@@ -187,7 +229,9 @@ export function StackedColumns({
             let base = y(0);
             return (
               <g key={labels[i]}>
-                {hover === i && <rect x={x0} y={MARGIN.top} width={band} height={plotH} fill="#f4f4f5" />}
+                {hover === i && (
+                  <rect x={x0} y={MARGIN.top} width={band} height={plotH} fill="#f4f4f5" />
+                )}
                 {drawn.map(({ v, s }, k) => {
                   const h = (v / top) * plotH;
                   const segTop = base - h;
@@ -198,7 +242,13 @@ export function StackedColumns({
                   return <path key={s.name} d={path} fill={s.color} />;
                 })}
                 {(n - 1 - i) % step === 0 && (
-                  <text x={x0 + band / 2} y={height - 8} textAnchor="middle" fontSize={11} fill={INK_2}>
+                  <text
+                    x={x0 + band / 2}
+                    y={height - 8}
+                    textAnchor="middle"
+                    fontSize={11}
+                    fill={INK_2}
+                  >
                     {formatDay(labels[i] ?? '')}
                   </text>
                 )}
@@ -279,12 +329,25 @@ export function LineChart({
   return (
     <div ref={ref} className="relative" onPointerLeave={() => setHover(undefined)}>
       {width > 0 && (
-        <svg width={width} height={height} role="img" aria-label={label} className="block select-none">
+        <svg
+          width={width}
+          height={height}
+          role="img"
+          aria-label={label}
+          className="block select-none"
+        >
           <YAxis ticks={ticks} y={y} left={MARGIN.left} right={MARGIN.left + plotW} />
           {labels.map(
             (d, i) =>
               (n - 1 - i) % step === 0 && (
-                <text key={d} x={x(i)} y={height - 8} textAnchor="middle" fontSize={11} fill={INK_2}>
+                <text
+                  key={d}
+                  x={x(i)}
+                  y={height - 8}
+                  textAnchor="middle"
+                  fontSize={11}
+                  fill={INK_2}
+                >
                   {formatDay(d)}
                 </text>
               ),
@@ -301,13 +364,26 @@ export function LineChart({
             />
           ))}
           {ends.map(({ s, y: ly }) => (
-            <text key={s.name} x={MARGIN.left + plotW + 8} y={ly} dy="0.32em" fontSize={11} fill={INK}>
+            <text
+              key={s.name}
+              x={MARGIN.left + plotW + 8}
+              y={ly}
+              dy="0.32em"
+              fontSize={11}
+              fill={INK}
+            >
               {s.name}
             </text>
           ))}
           {hover !== undefined && (
             <g>
-              <line x1={x(hover)} x2={x(hover)} y1={MARGIN.top} y2={MARGIN.top + plotH} stroke={BASELINE} />
+              <line
+                x1={x(hover)}
+                x2={x(hover)}
+                y1={MARGIN.top}
+                y2={MARGIN.top + plotH}
+                stroke={BASELINE}
+              />
               {series.map((s, k) => (
                 <circle
                   key={s.name}
@@ -359,15 +435,26 @@ export function Sparkline({
 }) {
   const [ref, width] = useWidth();
   const max = Math.max(1, ...values);
-  const x = (i: number) => (values.length > 1 ? (i / (values.length - 1)) * (width - 4) + 2 : width / 2);
+  const x = (i: number) =>
+    values.length > 1 ? (i / (values.length - 1)) * (width - 4) + 2 : width / 2;
   const y = (v: number) => height - 3 - (v / max) * (height - 6);
   const line = values.map((v, i) => `${x(i)},${y(v)}`).join(' ');
   return (
     <div ref={ref} title={label}>
       {width > 0 && (
         <svg width={width} height={height} role="img" aria-label={label} className="block">
-          <polygon points={`${x(0)},${height} ${line} ${x(values.length - 1)},${height}`} fill={color} fillOpacity={0.1} />
-          <polyline points={line} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />
+          <polygon
+            points={`${x(0)},${height} ${line} ${x(values.length - 1)},${height}`}
+            fill={color}
+            fillOpacity={0.1}
+          />
+          <polyline
+            points={line}
+            fill="none"
+            stroke={color}
+            strokeWidth={2}
+            strokeLinejoin="round"
+          />
         </svg>
       )}
     </div>
@@ -396,7 +483,11 @@ export function BarList({
             <span className="min-w-0 truncate">{item.label}</span>
             <span className="font-medium tabular-nums">
               {formatNumber(item.value)}
-              {item.hint && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{item.hint}</span>}
+              {item.hint && (
+                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                  {item.hint}
+                </span>
+              )}
             </span>
           </div>
           <div className="h-2.5 w-full">
@@ -412,7 +503,11 @@ export function BarList({
 }
 
 /** One bar split into parts of a whole, with a legend that names every part and its share. */
-export function SegmentedBar({ parts }: { parts: { key: string; label: string; value: number; color: string }[] }) {
+export function SegmentedBar({
+  parts,
+}: {
+  parts: { key: string; label: string; value: number; color: string }[];
+}) {
   const total = parts.reduce((n, p) => n + p.value, 0);
   const [hover, setHover] = useState<string>();
   const share = (v: number) => (total ? Math.round((v / total) * 100) : 0);
@@ -446,7 +541,9 @@ export function SegmentedBar({ parts }: { parts: { key: string; label: string; v
             <span className="size-2.5 shrink-0 rounded-sm" style={{ background: p.color }} />
             <span className="min-w-0 flex-1 truncate">{p.label}</span>
             <span className="font-medium tabular-nums">{formatNumber(p.value)}</span>
-            <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{share(p.value)}%</span>
+            <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
+              {share(p.value)}%
+            </span>
           </li>
         ))}
       </ul>
@@ -525,7 +622,10 @@ export function DataGrid({ head, rows }: { head: string[]; rows: (string | numbe
         {rows.map((row, r) => (
           <tr key={`${String(row[0])}-${r}`} className="border-b last:border-0">
             {row.map((cell, i) => (
-              <td key={i} className={cn('py-1.5', i === 0 ? 'text-left' : 'text-right tabular-nums')}>
+              <td
+                key={i}
+                className={cn('py-1.5', i === 0 ? 'text-left' : 'text-right tabular-nums')}
+              >
                 {typeof cell === 'number' ? formatNumber(cell) : cell}
               </td>
             ))}

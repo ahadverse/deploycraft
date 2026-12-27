@@ -37,7 +37,15 @@ const CUSTOMER_ROW = {
   avatar: null,
   status: 'ACTIVE',
   createdAt: new Date('2026-12-01'),
-  plan: { id: 1, name: 'Free', maxProjects: 3, buildMinutes: 100, bandwidthGb: 10, memoryMb: 512, cpu: 1 },
+  plan: {
+    id: 1,
+    name: 'Free',
+    maxProjects: 3,
+    buildMinutes: 100,
+    bandwidthGb: 10,
+    memoryMb: 512,
+    cpu: 1,
+  },
 };
 
 beforeEach(() => {
@@ -66,12 +74,20 @@ describe('log in as user', () => {
     const url = await startLink();
     expect(url.startsWith('http://localhost:3000/api/v1/auth/impersonate?ticket=')).toBe(true);
     expect(audit).toHaveBeenCalledWith(
-      expect.objectContaining({ actorId: ADMIN, ownerId: CUSTOMER, action: 'LOGIN', resourceType: 'impersonation' }),
+      expect.objectContaining({
+        actorId: ADMIN,
+        ownerId: CUSTOMER,
+        action: 'LOGIN',
+        resourceType: 'impersonation',
+      }),
     );
   });
 
   it('refuses to open an admin account', async () => {
-    await request(app).post(`/api/v1/admin/users/${ADMIN}/impersonate`).set('Cookie', await adminCookie()).expect(403);
+    await request(app)
+      .post(`/api/v1/admin/users/${ADMIN}/impersonate`)
+      .set('Cookie', await adminCookie())
+      .expect(403);
   });
 
   it('trades the ticket once for a read-only session as the customer', async () => {
@@ -89,11 +105,21 @@ describe('log in as user', () => {
   });
 
   it('shows who is viewing, and refuses changes', async () => {
-    const token = await jwtUtils.sign({ userId: CUSTOMER, role: 'USER', impersonatorId: ADMIN }, '1h');
+    const token = await jwtUtils.sign(
+      { userId: CUSTOMER, role: 'USER', impersonatorId: ADMIN },
+      '1h',
+    );
     const me = await request(app).get('/api/v1/me').set('Cookie', `token=${token}`).expect(200);
-    expect((me.body as { data: { impersonatedBy: unknown } }).data.impersonatedBy).toMatchObject({ id: ADMIN, name: 'Ops' });
+    expect((me.body as { data: { impersonatedBy: unknown } }).data.impersonatedBy).toMatchObject({
+      id: ADMIN,
+      name: 'Ops',
+    });
 
-    await request(app).post('/api/v1/notifications').set('Cookie', `token=${token}`).send({}).expect(403);
+    await request(app)
+      .post('/api/v1/notifications')
+      .set('Cookie', `token=${token}`)
+      .send({})
+      .expect(403);
     await request(app).post('/api/v1/auth/logout').set('Cookie', `token=${token}`).expect(204);
   });
 

@@ -12,7 +12,15 @@ const QUEUE_LABELS: Record<string, string> = {
   'github-events': 'GitHub events queue',
 };
 
-function ServiceCard({ title, icon, state }: { title: string; icon: IconName; state: AdminSystemHealth['database'] }) {
+function ServiceCard({
+  title,
+  icon,
+  state,
+}: {
+  title: string;
+  icon: IconName;
+  state: AdminSystemHealth['database'];
+}) {
   return (
     <div className="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <span
@@ -26,7 +34,9 @@ function ServiceCard({ title, icon, state }: { title: string; icon: IconName; st
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <p className="font-medium">{title}</p>
-          <StatusBadge tone={state.up ? 'success' : 'danger'}>{state.up ? 'Operational' : 'Down'}</StatusBadge>
+          <StatusBadge tone={state.up ? 'success' : 'danger'}>
+            {state.up ? 'Operational' : 'Down'}
+          </StatusBadge>
         </div>
         <p className="truncate text-sm text-muted-foreground">
           {state.up ? `Answered in ${state.latencyMs} ms` : (state.error ?? 'Not reachable')}
@@ -57,14 +67,21 @@ function QueueCard({ queue }: { queue: AdminSystemHealth['queues'][number] }) {
       <div className="grid grid-cols-4 divide-x rounded-lg border bg-muted/30">
         {stats.map(([name, value]) => (
           <div key={name} className="px-2 py-3 text-center">
-            <p className={cn('text-2xl font-semibold tabular-nums', name === 'Failed' && value > 0 && 'text-destructive')}>
+            <p
+              className={cn(
+                'text-2xl font-semibold tabular-nums',
+                name === 'Failed' && value > 0 && 'text-destructive',
+              )}
+            >
               {value.toLocaleString()}
             </p>
             <p className="text-xs text-muted-foreground">{name}</p>
           </div>
         ))}
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">Finished and failed jobs are kept for 7 days.</p>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Finished and failed jobs are kept for 7 days.
+      </p>
     </div>
   );
 }
@@ -112,7 +129,11 @@ export function AdminSystemPage() {
         title="System health"
         description="Database, Redis and job queues, checked every 15 seconds."
         actions={
-          <Button variant="outline" disabled={health.isFetching} onClick={() => void health.refetch()}>
+          <Button
+            variant="outline"
+            disabled={health.isFetching}
+            onClick={() => void health.refetch()}
+          >
             {health.isFetching ? <Spinner /> : <Icon name="refresh" />} Refresh
           </Button>
         }
@@ -129,10 +150,14 @@ export function AdminSystemPage() {
           <div
             className={cn(
               'flex flex-wrap items-center justify-between gap-2 rounded-xl border px-5 py-3 text-sm',
-              allUp ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-800',
+              allUp
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-red-200 bg-red-50 text-red-800',
             )}
           >
-            <span className="font-medium">{allUp ? 'All systems operational' : 'Some services are down'}</span>
+            <span className="font-medium">
+              {allUp ? 'All systems operational' : 'Some services are down'}
+            </span>
             <span className="tabular-nums opacity-80">
               Checked {new Date(health.data.checkedAt).toLocaleTimeString()}
             </span>

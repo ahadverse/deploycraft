@@ -28,7 +28,8 @@ const LABELS: Record<(typeof STEPS)[number], string> = {
 };
 
 function StepIcon({ status }: { status: string }) {
-  if (status === 'SUCCESS') return <Check className="size-4 text-emerald-600 dark:text-emerald-400" />;
+  if (status === 'SUCCESS')
+    return <Check className="size-4 text-emerald-600 dark:text-emerald-400" />;
   if (status === 'FAILED') return <X className="size-4 text-destructive" />;
   if (status === 'RUNNING') return <Loader2 className="size-4 animate-spin text-brand" />;
   if (status === 'SKIPPED') return <MinusCircle className="size-4 text-muted-foreground" />;

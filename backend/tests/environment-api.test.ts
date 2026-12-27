@@ -43,13 +43,15 @@ describe('environment API authentication', () => {
     ] as const;
 
     for (const [method, path] of cases) {
-      const response = await request(app)[method](path).send(
-        method === 'post'
-          ? { name: 'staging', branch: 'develop' }
-          : method === 'patch'
-            ? { branch: 'release' }
-            : {},
-      );
+      const response = await request(app)
+        [method](path)
+        .send(
+          method === 'post'
+            ? { name: 'staging', branch: 'develop' }
+            : method === 'patch'
+              ? { branch: 'release' }
+              : {},
+        );
       expect(response.status).toBe(401);
     }
   });

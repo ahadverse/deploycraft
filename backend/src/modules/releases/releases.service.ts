@@ -53,11 +53,11 @@ const listReleases = async (
     projectId,
     ...(filters.from || filters.to
       ? {
-        createdAt: {
-          ...(filters.from ? { gte: new Date(filters.from) } : {}),
-          ...(filters.to ? { lte: new Date(filters.to) } : {}),
-        },
-      }
+          createdAt: {
+            ...(filters.from ? { gte: new Date(filters.from) } : {}),
+            ...(filters.to ? { lte: new Date(filters.to) } : {}),
+          },
+        }
       : {}),
   };
 
@@ -81,7 +81,12 @@ const getReleaseById = async (id: number, reqUser: IRequestUser) => {
       ...releaseSelect,
       project: { select: { userId: true } },
       deployments: {
-        select: { id: true, commitSha: true, status: true, environment: { select: { name: true } } },
+        select: {
+          id: true,
+          commitSha: true,
+          status: true,
+          environment: { select: { name: true } },
+        },
         orderBy: { createdAt: 'desc' },
       },
     },
@@ -173,11 +178,7 @@ const publishRelease = async (id: number, reqUser: IRequestUser) => {
   });
 };
 
-const linkDeployment = async (
-  releaseId: number,
-  deploymentId: number,
-  reqUser: IRequestUser,
-) => {
+const linkDeployment = async (releaseId: number, deploymentId: number, reqUser: IRequestUser) => {
   const release = await loadReleaseForUser(releaseId, reqUser);
 
   const deployment = await prisma.deployment.findUnique({
@@ -196,11 +197,7 @@ const linkDeployment = async (
   });
 };
 
-const unlinkDeployment = async (
-  releaseId: number,
-  deploymentId: number,
-  reqUser: IRequestUser,
-) => {
+const unlinkDeployment = async (releaseId: number, deploymentId: number, reqUser: IRequestUser) => {
   await loadReleaseForUser(releaseId, reqUser);
 
   const deployment = await prisma.deployment.findUnique({
@@ -219,7 +216,11 @@ const unlinkDeployment = async (
 };
 
 const checklistSelect = {
-  id: true, releaseId: true, title: true, checked: true, position: true,
+  id: true,
+  releaseId: true,
+  title: true,
+  checked: true,
+  position: true,
 } as const;
 
 const listChecklist = async (releaseId: number, reqUser: IRequestUser) => {

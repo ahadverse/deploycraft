@@ -57,7 +57,10 @@ export async function reconcileCaddyRoutes(): Promise<void> {
       });
     } catch (error) {
       logger.error(
-        { deploymentId: deployment.id, error: error instanceof Error ? error.message : String(error) },
+        {
+          deploymentId: deployment.id,
+          error: error instanceof Error ? error.message : String(error),
+        },
         'Could not restore Caddy route for active deployment',
       );
     }

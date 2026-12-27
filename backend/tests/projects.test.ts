@@ -168,7 +168,10 @@ describe('read and change projects (T11)', () => {
 
   it('changes the address only to a valid name that no other project has', async () => {
     const change = async (slug: string) =>
-      request(app).patch('/api/v1/projects/3').set('Cookie', await as(OWNER)).send({ slug });
+      request(app)
+        .patch('/api/v1/projects/3')
+        .set('Cookie', await as(OWNER))
+        .send({ slug });
     let taken: { id: number } | null = null;
     db.project.findUnique.mockImplementation((query: { where: { slug?: string } }) =>
       Promise.resolve(query.where.slug ? taken : { id: 3, userId: OWNER, defaultBranch: 'main' }),
@@ -203,7 +206,9 @@ describe('read and change projects (T11)', () => {
       { id: 4, slug: 'api-1000', preview: null, environments: [], deployments: [] },
     ]);
     db.project.count.mockResolvedValue(2);
-    const res = await request(app).get('/api/v1/projects').set('Cookie', await as(OWNER));
+    const res = await request(app)
+      .get('/api/v1/projects')
+      .set('Cookie', await as(OWNER));
     expect((res.body as { data: unknown }).data).toEqual([
       {
         id: 3,
@@ -230,7 +235,9 @@ describe('read and change projects (T11)', () => {
       preview: { image: new Uint8Array([1, 2, 3]) },
     });
     const get = async (userId: number) =>
-      request(app).get('/api/v1/projects/3/preview').set('Cookie', await as(userId));
+      request(app)
+        .get('/api/v1/projects/3/preview')
+        .set('Cookie', await as(userId));
     const res = await get(OWNER);
     expect(res.headers['content-type']).toBe('image/webp');
     expect(res.body).toEqual(Buffer.from([1, 2, 3]));
@@ -283,7 +290,10 @@ describe('read and change projects (T11)', () => {
     db.project.findUnique.mockResolvedValue({ id: 3, userId: OWNER });
     db.deployment.findMany.mockResolvedValue([{ id: 31 }]);
     queue.stopBuild.mockRejectedValue(new Error('Redis is away'));
-    await request(app).delete('/api/v1/projects/3').set('Cookie', await as(OWNER)).expect(204);
+    await request(app)
+      .delete('/api/v1/projects/3')
+      .set('Cookie', await as(OWNER))
+      .expect(204);
     expect(db.project.delete).toHaveBeenCalledWith({ where: { id: 3 } });
     expect(queue.stopBuild).toHaveBeenCalledWith(31);
   });
@@ -373,7 +383,9 @@ describe('GET /github/repos (T11)', () => {
       .get('/api/v1/github/install-url')
       .set('Cookie', await as(OWNER))
       .expect(200);
-    expect(res.body).toMatchObject({ data: { url: 'https://github.com/apps/dc/installations/new' } });
+    expect(res.body).toMatchObject({
+      data: { url: 'https://github.com/apps/dc/installations/new' },
+    });
   });
 });
 
@@ -386,7 +398,12 @@ describe('what a repository is built with', () => {
   const repo = { repo: 'octo/site', branch: 'main' };
 
   it('names the framework and the files that carry malware', async () => {
-    github.listFiles.mockResolvedValue(['package.json', 'package-lock.json', 'next.config.mjs', 'init']);
+    github.listFiles.mockResolvedValue([
+      'package.json',
+      'package-lock.json',
+      'next.config.mjs',
+      'init',
+    ]);
     github.readRepoFile.mockImplementation((_repo: string, path: string) =>
       Promise.resolve(
         path.endsWith('package.json')

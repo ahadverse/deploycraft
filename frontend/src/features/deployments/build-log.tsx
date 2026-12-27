@@ -36,7 +36,8 @@ export function BuildLog({ lines, waiting }: { lines: LogLine[]; waiting: boolea
   const query = search.trim().toLowerCase();
 
   const matches = useMemo(
-    () => (query ? lines.filter((l) => l.line.toLowerCase().includes(query)).map((l) => l.seq) : []),
+    () =>
+      query ? lines.filter((l) => l.line.toLowerCase().includes(query)).map((l) => l.seq) : [],
     [lines, query],
   );
   const active = matches.length ? matches[Math.min(current, matches.length - 1)] : undefined;
@@ -82,9 +83,16 @@ export function BuildLog({ lines, waiting }: { lines: LogLine[]; waiting: boolea
         {query && (
           <>
             <span className="text-sm text-muted-foreground">
-              {matches.length ? `${Math.min(current, matches.length - 1) + 1} / ${matches.length}` : 'No matches'}
+              {matches.length
+                ? `${Math.min(current, matches.length - 1) + 1} / ${matches.length}`
+                : 'No matches'}
             </span>
-            <Button size="icon" variant="outline" aria-label="Previous match" onClick={() => move(-1)}>
+            <Button
+              size="icon"
+              variant="outline"
+              aria-label="Previous match"
+              onClick={() => move(-1)}
+            >
               <ChevronUp className="size-4" />
             </Button>
             <Button size="icon" variant="outline" aria-label="Next match" onClick={() => move(1)}>
@@ -101,10 +109,16 @@ export function BuildLog({ lines, waiting }: { lines: LogLine[]; waiting: boolea
           className="h-[28rem] overflow-auto rounded-lg border bg-zinc-950 p-3 font-mono text-xs leading-5 text-zinc-100"
         >
           {lines.length === 0 ? (
-            <p className="text-zinc-400">{waiting ? 'Waiting for the build to start…' : 'No log output.'}</p>
+            <p className="text-zinc-400">
+              {waiting ? 'Waiting for the build to start…' : 'No log output.'}
+            </p>
           ) : (
             lines.map((l) => (
-              <div key={l.seq} id={`log-line-${l.seq}`} className="flex gap-3 whitespace-pre-wrap break-all">
+              <div
+                key={l.seq}
+                id={`log-line-${l.seq}`}
+                className="flex gap-3 whitespace-pre-wrap break-all"
+              >
                 <span className="w-10 shrink-0 select-none text-right text-zinc-500">{l.seq}</span>
                 <span>{highlight(l.line, query, l.seq === active)}</span>
               </div>

@@ -54,10 +54,7 @@ export const setRoute = (
   run: Run,
 ): Promise<void> => inTurn(() => writeRoute(route, run));
 
-async function writeRoute(
-  route: Site & { environmentId: number; upstream: string },
-  run: Run,
-) {
+async function writeRoute(route: Site & { environmentId: number; upstream: string }, run: Run) {
   const dir = config.CADDY_SITES_DIR;
   const name = `env-${route.environmentId}.caddy`;
   const file = join(dir, name);

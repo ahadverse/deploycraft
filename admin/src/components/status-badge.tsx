@@ -20,7 +20,15 @@ const DOTS: Record<Tone, string> = {
 };
 
 /** A soft, colored label with a dot, for statuses and roles. */
-export function StatusBadge({ tone, children, title }: { tone: Tone; children: ReactNode; title?: string }) {
+export function StatusBadge({
+  tone,
+  children,
+  title,
+}: {
+  tone: Tone;
+  children: ReactNode;
+  title?: string;
+}) {
   return (
     <span
       title={title}

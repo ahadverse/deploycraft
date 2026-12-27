@@ -47,7 +47,12 @@ export interface AdminDeploymentRow {
   finishedAt: string | null;
   createdAt: string;
   environment: { id: number; name: string };
-  project: { id: number; name: string; slug: string; user: { id: number; name: string | null; email: string | null } };
+  project: {
+    id: number;
+    name: string;
+    slug: string;
+    user: { id: number; name: string | null; email: string | null };
+  };
 }
 
 /** T43: a sub-admin account and the admin areas it may use. */

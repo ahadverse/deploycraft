@@ -19,7 +19,11 @@ export interface NotificationMessage {
 export const emailNotConfigured = () =>
   new AppError(503, 'EMAIL_NOT_CONFIGURED', 'Email delivery is not set up on this server yet');
 
-const body = (channel: ChannelType, event: NotificationEvent | 'TEST', message: NotificationMessage) => {
+const body = (
+  channel: ChannelType,
+  event: NotificationEvent | 'TEST',
+  message: NotificationMessage,
+) => {
   const lines = [message.text, message.url].filter(Boolean).join('\n');
   if (channel === 'SLACK') return { text: `*${message.title}*\n${lines}` };
   if (channel === 'DISCORD') return { content: `**${message.title}**\n${lines}`.slice(0, 2000) };

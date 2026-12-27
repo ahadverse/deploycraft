@@ -29,7 +29,12 @@ function Metrics({ data }: { data: Overview }) {
   const today = data.deploymentsToday;
   return (
     <div className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <StatCard icon={FolderGit2} label="Projects" value={data.projects} detail="Connected to GitHub" />
+      <StatCard
+        icon={FolderGit2}
+        label="Projects"
+        value={data.projects}
+        detail="Connected to GitHub"
+      />
       <StatCard
         icon={Rocket}
         label="Deployments today"
@@ -68,7 +73,10 @@ function RecentDeployments({ items }: { items: Overview['recentDeployments'] }) 
       <ListHeader title="Latest deployments" text="Across all your projects" href="/deployments" />
       {items.length === 0 ? (
         <CardContent>
-          <EmptyState title="No deployments yet" description="Push to a connected branch to deploy." />
+          <EmptyState
+            title="No deployments yet"
+            description="Push to a connected branch to deploy."
+          />
         </CardContent>
       ) : (
         <CardContent className="border-t px-0">

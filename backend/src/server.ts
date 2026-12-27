@@ -30,7 +30,9 @@ function shutdown() {
   setTimeout(() => process.exit(1), 10_000).unref();
   closeAllSseStreams();
   server.close(() => {
-    void Promise.allSettled([closeQueues(), closeLogStreams(), prisma.$disconnect()]).then(() => process.exit(0));
+    void Promise.allSettled([closeQueues(), closeLogStreams(), prisma.$disconnect()]).then(() =>
+      process.exit(0),
+    );
   });
 }
 process.once('SIGINT', shutdown);

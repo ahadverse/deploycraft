@@ -43,7 +43,10 @@ const projectSelect = {
 
 const contains = (search: string) => ({ contains: search, mode: 'insensitive' as const });
 
-const userOrder = (sort: UserListQuery['sort'], order: Order): Prisma.UserOrderByWithRelationInput => {
+const userOrder = (
+  sort: UserListQuery['sort'],
+  order: Order,
+): Prisma.UserOrderByWithRelationInput => {
   switch (sort) {
     case 'name':
       return { name: nullsLast(order) };
@@ -60,7 +63,16 @@ const userOrder = (sort: UserListQuery['sort'], order: Order): Prisma.UserOrderB
   }
 };
 
-const listUsers = async ({ page, limit, search, status, role, plan, sort, order }: UserListQuery) => {
+const listUsers = async ({
+  page,
+  limit,
+  search,
+  status,
+  role,
+  plan,
+  sort,
+  order,
+}: UserListQuery) => {
   const term = search?.trim();
   const where: Prisma.UserWhereInput = {
     status,
@@ -213,7 +225,12 @@ const deploymentSelect = {
   createdAt: true,
   environment: { select: { id: true, name: true } },
   project: {
-    select: { id: true, name: true, slug: true, user: { select: { id: true, name: true, email: true } } },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      user: { select: { id: true, name: true, email: true } },
+    },
   },
 } as const;
 

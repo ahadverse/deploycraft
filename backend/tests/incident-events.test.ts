@@ -32,7 +32,10 @@ describe('incident timeline (T33)', () => {
       .expect(200);
     expect((res.body as { data: unknown }).data).toEqual([{ id: 1, type: 'CREATED' }]);
     expect(db.incidentEvent.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { incidentId: 9 }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+      expect.objectContaining({
+        where: { incidentId: 9 },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
     );
   });
 

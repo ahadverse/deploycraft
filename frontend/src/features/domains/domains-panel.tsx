@@ -30,7 +30,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StatusBadge } from '@/components/status-badge';
 import { AddressCard } from './address-card';
-import { addDomain, deleteDomain, listDomains, updateDomain, verifyDomain, type DomainRow, type DomainStatus } from './api';
+import {
+  addDomain,
+  deleteDomain,
+  listDomains,
+  updateDomain,
+  verifyDomain,
+  type DomainRow,
+  type DomainStatus,
+} from './api';
 import { DnsRecords } from './dns-records';
 
 const STATUS: Record<DomainStatus, string> = {
@@ -39,7 +47,6 @@ const STATUS: Record<DomainStatus, string> = {
   ACTIVE: 'SSL active',
   FAILED: 'Error',
 };
-
 
 /** T50: the custom domains of a project. */
 export function DomainsPanel({ projectId }: { projectId: number }) {
@@ -50,7 +57,8 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
   const domains = useQuery({ queryKey: key, queryFn: () => listDomains(projectId) });
   const environments = useQuery({
     queryKey: ['project-envs', projectId],
-    queryFn: () => apiFetch<(Environment & { url: string })[]>(`/projects/${projectId}/environments`),
+    queryFn: () =>
+      apiFetch<(Environment & { url: string })[]>(`/projects/${projectId}/environments`),
   });
 
   // Add
@@ -139,7 +147,10 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
           ) : domains.isError ? (
             <p className="text-sm text-destructive">{domains.error.message}</p>
           ) : domains.data.length === 0 ? (
-            <EmptyState title="No custom domains" description="Add a domain you own to serve this project on it." />
+            <EmptyState
+              title="No custom domains"
+              description="Add a domain you own to serve this project on it."
+            />
           ) : (
             <div className="overflow-hidden rounded-xl border">
               <Table>
@@ -157,7 +168,12 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
                     <TableRow key={d.id}>
                       <TableCell className="font-medium">
                         {d.status === 'ACTIVE' ? (
-                          <a className="text-brand hover:underline" href={`https://${d.hostname}`} target="_blank" rel="noreferrer">
+                          <a
+                            className="text-brand hover:underline"
+                            href={`https://${d.hostname}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
                             {d.hostname}
                           </a>
                         ) : (
@@ -203,7 +219,9 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
               </Table>
             </div>
           )}
-          {verify.isError && <p className="mt-2 text-sm text-destructive">{verify.error.message}</p>}
+          {verify.isError && (
+            <p className="mt-2 text-sm text-destructive">{verify.error.message}</p>
+          )}
         </CardContent>
       </Card>
 
@@ -217,7 +235,11 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
           </CardHeader>
           <CardContent className="space-y-3">
             {'verified' in shown && (
-              <p className={(shown as { verified: boolean }).verified ? 'text-sm text-emerald-600' : 'text-sm'}>
+              <p
+                className={
+                  (shown as { verified: boolean }).verified ? 'text-sm text-emerald-600' : 'text-sm'
+                }
+              >
                 {(shown as { verified: boolean }).verified
                   ? 'All records are in place. The domain is verified.'
                   : 'Not verified yet. Add the records below at your DNS provider, then check again.'}
@@ -285,7 +307,12 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
           <div className="space-y-3">
             <div className="space-y-1">
               <Label htmlFor="edit-env">Environment</Label>
-              <Select id="edit-env" className="w-full" value={editEnv} onChange={(e) => setEditEnv(e.target.value)}>
+              <Select
+                id="edit-env"
+                className="w-full"
+                value={editEnv}
+                onChange={(e) => setEditEnv(e.target.value)}
+              >
                 {envOptions.map((env) => (
                   <option key={env.id} value={env.id}>
                     {env.name}

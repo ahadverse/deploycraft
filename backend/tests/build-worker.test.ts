@@ -43,7 +43,10 @@ const fakeRun =
     calls.push(line);
     options.signal?.throwIfAborted();
     if (command === 'git' && args[0] === 'checkout') {
-      await writeFile(join(options.cwd!, 'package.json'), '{"scripts":{"build":"vite build"},"devDependencies":{"vite":"8"}}');
+      await writeFile(
+        join(options.cwd!, 'package.json'),
+        '{"scripts":{"build":"vite build"},"devDependencies":{"vite":"8"}}',
+      );
     }
     if (args[0] === 'build') {
       options.onLine?.(`building with ${SECRET} and ghs_token`);
@@ -200,7 +203,8 @@ describe('build worker (T12, T13)', () => {
 
   it('says why a build failed, in the words of the app and not of Docker', async () => {
     await build((command, args, options) => {
-      if (args[0] !== 'build' || args.includes('--target')) return fakeRun()(command, args, options);
+      if (args[0] !== 'build' || args.includes('--target'))
+        return fakeRun()(command, args, options);
       for (const line of [
         '#12 21.22   Collecting page data using 3 workers ...',
         '#12 22.15 \u001b[31mError: Missing MONGODB_URI environment variable\u001b[39m',

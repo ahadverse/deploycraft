@@ -35,7 +35,12 @@ describe('cron targets (T42)', () => {
     const url = await targetUrl({ id: 1, target: '/api/cron', liveUrl: 'https://site.apps.test/' });
     expect(url.toString()).toBe('https://site.apps.test/api/cron');
     await expect(targetUrl({ id: 1, target: '/x', liveUrl: null })).rejects.toThrow(/no live/);
-    for (const target of ['http://127.0.0.1:2019/config', 'http://10.0.0.5/', 'http://[::1]/', 'ftp://1.1.1.1/']) {
+    for (const target of [
+      'http://127.0.0.1:2019/config',
+      'http://10.0.0.5/',
+      'http://[::1]/',
+      'ftp://1.1.1.1/',
+    ]) {
       await expect(targetUrl({ id: 1, target, liveUrl: null })).rejects.toThrow();
     }
     expect(isPrivateAddress('172.20.0.3')).toBe(true);
@@ -51,29 +56,53 @@ describe('cron runner (T42)', () => {
 
   it('runs only due jobs and records each run', async () => {
     db.cronJob.findMany.mockResolvedValue([
-      { id: 1, schedule: '0 * * * *', target: '/hook', environment: { currentDeployment: { url: 'https://s.test' } } },
-      { id: 2, schedule: '30 * * * *', target: '/hook', environment: { currentDeployment: { url: 'https://s.test' } } },
+      {
+        id: 1,
+        schedule: '0 * * * *',
+        target: '/hook',
+        environment: { currentDeployment: { url: 'https://s.test' } },
+      },
+      {
+        id: 2,
+        schedule: '30 * * * *',
+        target: '/hook',
+        environment: { currentDeployment: { url: 'https://s.test' } },
+      },
     ]);
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok', { status: 200 }));
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('ok', { status: 200 }));
 
     const count = await runDueCronJobs(at('2026-12-25T10:00:00Z'));
 
     expect(count).toBe(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(db.cronRun.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: 'SUCCESS', output: 'HTTP 200\nok' }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ status: 'SUCCESS', output: 'HTTP 200\nok' }),
+      }),
     );
     expect(db.cronJob.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 1 }, data: expect.objectContaining({ lastStatus: 'SUCCESS' }) }),
+      expect.objectContaining({
+        where: { id: 1 },
+        data: expect.objectContaining({ lastStatus: 'SUCCESS' }),
+      }),
     );
     fetchMock.mockRestore();
   });
 
   it('records a failed call as FAILED', async () => {
     db.cronJob.findMany.mockResolvedValue([
-      { id: 3, schedule: '* * * * *', target: '/hook', environment: { currentDeployment: { url: 'https://s.test' } } },
+      {
+        id: 3,
+        schedule: '* * * * *',
+        target: '/hook',
+        environment: { currentDeployment: { url: 'https://s.test' } },
+      },
     ]);
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('no', { status: 500 }));
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('no', { status: 500 }));
     await runDueCronJobs(at('2026-12-25T10:00:00Z'));
     expect(db.cronRun.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: 'FAILED' }) }),

@@ -45,7 +45,14 @@ export function domainSite(domain: {
 }
 
 const reload = (run: Run) =>
-  run('docker', ['exec', config.CADDY_CONTAINER, 'caddy', 'reload', '--config', '/etc/caddy/Caddyfile']);
+  run('docker', [
+    'exec',
+    config.CADDY_CONTAINER,
+    'caddy',
+    'reload',
+    '--config',
+    '/etc/caddy/Caddyfile',
+  ]);
 
 /** Writes the file of every servable domain, removes the rest, and reloads Caddy on a change. */
 export async function syncDomainRoutes(run: Run): Promise<boolean> {
@@ -66,7 +73,10 @@ export async function syncDomainRoutes(run: Run): Promise<boolean> {
 
   const wanted = new Map<string, string>();
   for (const d of domains) {
-    const live = d.environment?.currentDeployment?.status === 'SUCCESS' ? d.environment.currentDeploymentId : null;
+    const live =
+      d.environment?.currentDeployment?.status === 'SUCCESS'
+        ? d.environment.currentDeploymentId
+        : null;
     const site = domainSite({ ...d, userId: d.project.userId, liveDeploymentId: live });
     if (site) wanted.set(`${PREFIX}${d.id}.caddy`, site);
   }

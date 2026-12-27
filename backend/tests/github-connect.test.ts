@@ -62,12 +62,17 @@ describe('connect GitHub to a signed-in account', () => {
     vi.stubGlobal('fetch', github());
     db.user.findUnique.mockImplementation(({ where }: { where: { id?: number } }) =>
       Promise.resolve(
-        where.id === ME ? { githubId: null, name: 'Ada', email: 'ada@gmail.com', avatar: null } : null,
+        where.id === ME
+          ? { githubId: null, name: 'Ada', email: 'ada@gmail.com', avatar: null }
+          : null,
       ),
     );
     const res = await request(app)
       .get('/api/v1/auth/github/callback?code=c&state=s')
-      .set('Cookie', ['oauth_state=s', 'oauth_connect=%2Fprojects%2Fnew', await session()].join('; '))
+      .set(
+        'Cookie',
+        ['oauth_state=s', 'oauth_connect=%2Fprojects%2Fnew', await session()].join('; '),
+      )
       .expect(302);
     expect(res.headers.location).toBe('http://localhost:3000/projects/new?github=connected');
     expect(db.user.update).toHaveBeenCalledWith({

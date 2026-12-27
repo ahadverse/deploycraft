@@ -191,7 +191,9 @@ const mayIssueCertificate = async (raw: string) => {
     select: { sslStatus: true, project: { select: { status: true } } },
   });
   return Boolean(
-    row && (row.sslStatus === 'VERIFIED' || row.sslStatus === 'ACTIVE') && row.project.status === 'ACTIVE',
+    row &&
+    (row.sslStatus === 'VERIFIED' || row.sslStatus === 'ACTIVE') &&
+    row.project.status === 'ACTIVE',
   );
 };
 

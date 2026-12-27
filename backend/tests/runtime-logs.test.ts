@@ -35,7 +35,9 @@ describe('runtime logs (T60)', () => {
         JSON.stringify({
           data: {
             result: [
-              { values: [['1766656800000000000', 'deployment_id=5 project_id=3 listening on 3000']] },
+              {
+                values: [['1766656800000000000', 'deployment_id=5 project_id=3 listening on 3000']],
+              },
               { values: [['1766656860000000000', 'deployment_id=5 project_id=3 GET / 200']] },
             ],
           },

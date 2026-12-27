@@ -179,7 +179,7 @@ export const questions = [
   {
     question: 'What can I deploy?',
     answer:
-'Next.js, Nuxt, NestJS and Express apps, which keep running as a server, and static sites: plain HTML, Vite, Astro or Create React App. The framework is detected for you.',
+      'Next.js, Nuxt, NestJS and Express apps, which keep running as a server, and static sites: plain HTML, Vite, Astro or Create React App. The framework is detected for you.',
   },
   { question: 'Which Git hosts work?', answer: 'GitHub.' },
   {

@@ -39,7 +39,9 @@ describe('global error handling', () => {
     expect((await send('same-site')).status).toBe(403);
     expect((await send('cross-site')).status).toBe(403);
     expect((await send('same-origin')).status).toBe(404); // let through: there is no such route
-    expect((await request(createApp()).get('/').set('Sec-Fetch-Site', 'cross-site')).status).toBe(200);
+    expect((await request(createApp()).get('/').set('Sec-Fetch-Site', 'cross-site')).status).toBe(
+      200,
+    );
   });
 
   it('returns the standard body for an unknown route', async () => {

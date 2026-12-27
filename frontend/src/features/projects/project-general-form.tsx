@@ -31,7 +31,8 @@ export function ProjectGeneralForm({ project }: { project: Project }) {
   const [saved, setSaved] = useState(false);
 
   const save = useMutation({
-    mutationFn: (payload: Parameters<typeof updateProject>[1]) => updateProject(project.id, payload),
+    mutationFn: (payload: Parameters<typeof updateProject>[1]) =>
+      updateProject(project.id, payload),
     onSuccess: (updated) => {
       setSaved(true);
       setValues(initial(updated));

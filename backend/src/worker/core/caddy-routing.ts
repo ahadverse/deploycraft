@@ -18,7 +18,10 @@ function dockerEnvironment(): NodeJS.ProcessEnv {
 }
 
 async function docker(args: string[]): Promise<string> {
-  const { stdout } = await execFileAsync('docker', args, { env: dockerEnvironment(), maxBuffer: 1024 * 1024 });
+  const { stdout } = await execFileAsync('docker', args, {
+    env: dockerEnvironment(),
+    maxBuffer: 1024 * 1024,
+  });
   return stdout.trim();
 }
 
@@ -217,7 +220,8 @@ export async function ensureDeploymentGateway(input: {
 
 async function routeServerName(): Promise<string> {
   const response = await caddyRequest('/config/apps/http/servers');
-  if (!response.ok) throw new Error(`Caddy Admin API could not list servers (HTTP ${response.status})`);
+  if (!response.ok)
+    throw new Error(`Caddy Admin API could not list servers (HTTP ${response.status})`);
   const servers = (await response.json()) as Record<string, { listen?: string[] }>;
   const server = Object.entries(servers).find(([, value]) =>
     value.listen?.some((address) => address === ':8081' || address.endsWith(':8081')),
@@ -255,7 +259,8 @@ export async function switchCaddyRoute(
     if (!updated.ok) throw new Error(`Caddy route update failed (HTTP ${updated.status})`);
     return;
   }
-  if (existing.status !== 404) throw new Error(`Caddy route lookup failed (HTTP ${existing.status})`);
+  if (existing.status !== 404)
+    throw new Error(`Caddy route lookup failed (HTTP ${existing.status})`);
 
   const serverName = await routeServerName();
   const created = await caddyRequest(
@@ -274,13 +279,18 @@ export async function switchCaddyRoute(
 
 export async function removeCaddyRoute(environmentId: number): Promise<void> {
   if (!caddyRoutingEnabled()) return;
-  const response = await caddyRequest(`/id/${encodeURIComponent(`deploycraft-environment-${environmentId}`)}`, 'DELETE');
+  const response = await caddyRequest(
+    `/id/${encodeURIComponent(`deploycraft-environment-${environmentId}`)}`,
+    'DELETE',
+  );
   if (!response.ok && response.status !== 404) {
     throw new Error(`Caddy route removal failed (HTTP ${response.status})`);
   }
 }
 
-export async function removeStaleCaddyRoutes(activeEnvironmentIds: ReadonlySet<number>): Promise<void> {
+export async function removeStaleCaddyRoutes(
+  activeEnvironmentIds: ReadonlySet<number>,
+): Promise<void> {
   if (!caddyRoutingEnabled()) return;
   const serverName = await routeServerName();
   const response = await caddyRequest(

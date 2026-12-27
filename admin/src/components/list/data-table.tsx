@@ -47,7 +47,10 @@ export function DataTable<T>({
   return (
     <div className="relative overflow-hidden rounded-xl border bg-card shadow-xs">
       {fetching && !loading && (
-        <div className="absolute inset-x-0 top-0 h-0.5 animate-pulse bg-primary/60" aria-hidden="true" />
+        <div
+          className="absolute inset-x-0 top-0 h-0.5 animate-pulse bg-primary/60"
+          aria-hidden="true"
+        />
       )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm">
@@ -89,32 +92,38 @@ export function DataTable<T>({
               })}
             </tr>
           </thead>
-          <tbody className={cn('divide-y', fetching && !loading && 'opacity-60 transition-opacity')}>
-            {loading ? (
-              Array.from({ length: 6 }, (_, i) => (
-                <tr key={i}>
-                  {columns.map((c) => (
-                    <td key={c.key} className="px-4 py-3.5">
-                      <Skeleton className="h-4 w-3/4" />
-                    </td>
-                  ))}
-                </tr>
-              ))
-            ) : (
-              rows?.map((row) => (
-                <tr
-                  key={rowKey(row)}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={cn('transition-colors hover:bg-muted/40', onRowClick && 'cursor-pointer')}
-                >
-                  {columns.map((c) => (
-                    <td key={c.key} className={cn('px-4 py-3 align-middle', align(c), c.className)}>
-                      {c.cell(row)}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            )}
+          <tbody
+            className={cn('divide-y', fetching && !loading && 'opacity-60 transition-opacity')}
+          >
+            {loading
+              ? Array.from({ length: 6 }, (_, i) => (
+                  <tr key={i}>
+                    {columns.map((c) => (
+                      <td key={c.key} className="px-4 py-3.5">
+                        <Skeleton className="h-4 w-3/4" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              : rows?.map((row) => (
+                  <tr
+                    key={rowKey(row)}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    className={cn(
+                      'transition-colors hover:bg-muted/40',
+                      onRowClick && 'cursor-pointer',
+                    )}
+                  >
+                    {columns.map((c) => (
+                      <td
+                        key={c.key}
+                        className={cn('px-4 py-3 align-middle', align(c), c.className)}
+                      >
+                        {c.cell(row)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
           </tbody>
         </table>
       </div>
@@ -124,7 +133,9 @@ export function DataTable<T>({
           <span
             className={cn(
               'grid size-10 place-items-center rounded-full',
-              error ? 'bg-destructive/10 text-destructive' : 'bg-secondary text-secondary-foreground',
+              error
+                ? 'bg-destructive/10 text-destructive'
+                : 'bg-secondary text-secondary-foreground',
             )}
           >
             <Icon name={error ? 'x' : (empty.icon ?? 'inbox')} className="size-5" />

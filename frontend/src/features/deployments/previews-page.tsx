@@ -74,13 +74,21 @@ export function PreviewDeploymentsPage() {
       {projects.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : projects.isError ? (
-        <EmptyState tone="error" title="Could not load projects" description={projects.error.message} />
+        <EmptyState
+          tone="error"
+          title="Could not load projects"
+          description={projects.error.message}
+        />
       ) : !projects.data.data.length ? (
         <EmptyState title="No projects yet" description="Create a project first." />
       ) : previews.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : previews.isError ? (
-        <EmptyState tone="error" title="Could not load preview deployments" description={previews.error.message} />
+        <EmptyState
+          tone="error"
+          title="Could not load preview deployments"
+          description={previews.error.message}
+        />
       ) : !previews.data.data.length ? (
         <EmptyState
           title="No preview deployments"

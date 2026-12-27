@@ -108,7 +108,11 @@ export function RuntimeLogs({ deploymentId }: { deploymentId: number }) {
       {logs.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : logs.isError ? (
-        <EmptyState tone="error" title="Could not load runtime logs" description={logs.error.message} />
+        <EmptyState
+          tone="error"
+          title="Could not load runtime logs"
+          description={logs.error.message}
+        />
       ) : logs.data.length === 0 ? (
         <EmptyState
           title="No log lines"
