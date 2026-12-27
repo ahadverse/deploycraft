@@ -131,6 +131,39 @@ describe('Google login', () => {
     const cookies = res.headers['set-cookie'] as unknown as string[];
     expect(cookies.find((cookie) => cookie.startsWith('token='))).toContain('HttpOnly');
   });
+
+  it('links the Google account to the signed-in user when that is what they asked for', async () => {
+    const login = vi.spyOn(AuthService, 'loginWithGoogle');
+    const connect = vi.spyOn(AuthService, 'connectGoogle').mockResolvedValue(undefined);
+    const session = `token=${await jwtUtils.sign({ userId: 7, role: 'USER' })}`;
+    const callback = '/api/v1/auth/google/callback?code=google-code&state=valid-state';
+    const cookies = [
+      'google_oauth_state=valid-state',
+      'google_oauth_nonce=valid-nonce',
+      'google_oauth_connect=%2Fsettings',
+    ];
+    const res = await request(createApp())
+      .get(callback)
+      .set('Cookie', [...cookies, session].join('; '))
+      .expect(302);
+    expect(connect).toHaveBeenCalledWith(7, 'google-code', 'valid-nonce');
+    expect(res.headers.location).toBe('http://localhost:3000/settings?google=connected');
+
+    // Signed out meanwhile: nothing is linked, and nobody is signed in by it either.
+    const out = await request(createApp()).get(callback).set('Cookie', cookies.join('; ')).expect(302);
+    expect(out.headers.location).toContain('/login?error=');
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(login).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the login page with the reason when Google sign-in fails', async () => {
+    vi.spyOn(AuthService, 'loginWithGoogle').mockRejectedValue(new Error('internal detail'));
+    const res = await request(createApp())
+      .get('/api/v1/auth/google/callback?code=c&state=s')
+      .set('Cookie', 'google_oauth_state=s; google_oauth_nonce=n')
+      .expect(302);
+    expect(new URL(res.headers.location!).searchParams.get('error')).toBe('Google sign-in failed');
+  });
 });
 
 describe('RBAC (T06)', () => {

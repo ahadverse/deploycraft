@@ -6,6 +6,8 @@ import { jwtUtils } from '@/core/jwt';
 const db = vi.hoisted(() => ({
   plan: { findUnique: vi.fn() },
   user: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
+  usageDaily: { updateMany: vi.fn() },
+  $transaction: vi.fn(),
 }));
 vi.mock('@/core/db', () => ({ prisma: db, pingDatabase: vi.fn() }));
 
@@ -75,10 +77,48 @@ describe('connect GitHub to a signed-in account', () => {
     expect(db.user.upsert).not.toHaveBeenCalled();
   });
 
+  /** Another account that signed in with the same GitHub account. */
+  const used = {
+    id: 12,
+    githubId: 99n,
+    googleId: null,
+    status: 'ACTIVE',
+    platformRole: 'USER',
+    plan: { name: 'Free' },
+    _count: { projects: 1 },
+  };
+
+  it('takes it from an account that was made by signing in and holds nothing', async () => {
+    vi.stubGlobal('fetch', github());
+    db.user.findUnique.mockImplementation(({ where }: { where: { id?: number } }) =>
+      Promise.resolve(
+        where.id === ME
+          ? { githubId: null, name: 'Ada', email: null, avatar: null }
+          : { ...used, _count: { projects: 0 } },
+      ),
+    );
+    const res = await request(app)
+      .get('/api/v1/auth/github/callback?code=c&state=s')
+      .set('Cookie', ['oauth_state=s', 'oauth_connect=%2Fsettings', await session()].join('; '))
+      .expect(302);
+    expect(res.headers.location).toBe('http://localhost:3000/settings?github=connected');
+    expect(db.user.update.mock.calls.map(([args]) => args as unknown)).toMatchObject([
+      { where: { id: 12 }, data: { githubId: null, status: 'SUSPENDED' } },
+      { where: { id: ME }, data: { githubId: 99n } },
+    ]);
+    // What it used counts for the account that goes on.
+    expect(db.usageDaily.updateMany).toHaveBeenCalledWith({
+      where: { userId: 12 },
+      data: { userId: ME },
+    });
+  });
+
   it('refuses a GitHub account that another user already has', async () => {
     vi.stubGlobal('fetch', github());
     db.user.findUnique.mockImplementation(({ where }: { where: { id?: number } }) =>
-      Promise.resolve(where.id === ME ? { githubId: null, name: null, email: null, avatar: null } : { id: 12 }),
+      Promise.resolve(
+        where.id === ME ? { githubId: null, name: null, email: null, avatar: null } : used,
+      ),
     );
     const res = await request(app)
       .get('/api/v1/auth/github/callback?code=c&state=s')

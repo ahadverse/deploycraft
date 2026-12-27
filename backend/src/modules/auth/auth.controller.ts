@@ -26,7 +26,7 @@ const sessionCookie = {
   path: '/',
 };
 
-// "Connect GitHub" sends the user back here afterwards. Nothing else, so it is no open redirect.
+// Connecting an account sends the user back here afterwards. Nothing else, so it is no open redirect.
 const CONNECT_RETURN = new Set(['/projects/new', '/settings']);
 
 const frontend = (path: string, params?: Record<string, string>) =>
@@ -51,27 +51,72 @@ async function ownSession(req: Request) {
   }
 }
 
-// ?connect=1 links GitHub to the signed-in account instead of signing in with it.
-const initiateGithub = catchAsync(async (req: Request, res: Response) => {
-  if (req.query.connect === '1') {
-    const back = typeof req.query.next === 'string' && CONNECT_RETURN.has(req.query.next)
-      ? req.query.next
-      : '/settings';
-    if (!(await ownSession(req))) {
-      res.redirect(frontend('/login', { error: 'Sign in with your own account to connect GitHub' }));
-      return;
-    }
-    res.cookie('oauth_connect', back, oauthStateCookie);
-  } else if (req.cookies?.oauth_connect) {
+type Provider = 'GitHub' | 'Google';
+const CONNECT_COOKIE = { GitHub: 'oauth_connect', Google: 'google_oauth_connect' } as const;
+
+const askToSignIn = (res: Response, provider: Provider) =>
+  res.redirect(
+    frontend('/login', { error: `Sign in with your own account to connect ${provider}` }),
+  );
+
+/**
+ * ?connect=1 links the account to the signed-in user instead of signing in with it. False when
+ * there is nobody to link it to: the visitor is on the way to the login page.
+ */
+async function prepareConnect(req: Request, res: Response, provider: Provider): Promise<boolean> {
+  const cookie = CONNECT_COOKIE[provider];
+  if (req.query.connect !== '1') {
     // A connect that was started and left: this is a plain sign-in.
-    res.clearCookie('oauth_connect', { path: '/' });
+    if (req.cookies?.[cookie]) res.clearCookie(cookie, { path: '/' });
+    return true;
   }
+  if (!(await ownSession(req))) {
+    askToSignIn(res, provider);
+    return false;
+  }
+  const next = req.query.next;
+  const back = typeof next === 'string' && CONNECT_RETURN.has(next) ? next : '/settings';
+  res.cookie(cookie, back, oauthStateCookie);
+  return true;
+}
+
+/** Finishes a connect that was started. False when this is a plain sign-in. */
+async function finishConnect(
+  req: Request,
+  res: Response,
+  provider: Provider,
+  link: (userId: number) => Promise<void>,
+): Promise<boolean> {
+  const cookie = CONNECT_COOKIE[provider];
+  const connectTo = req.cookies?.[cookie] as string | undefined;
+  if (connectTo === undefined) return false;
+  res.clearCookie(cookie, { path: '/' });
+  const session = await ownSession(req);
+  if (!session) {
+    askToSignIn(res, provider);
+    return true;
+  }
+  const key = provider.toLowerCase();
+  try {
+    await link(session.userId);
+    const back = CONNECT_RETURN.has(connectTo) ? connectTo : '/settings';
+    res.redirect(frontend(back, { [key]: 'connected' }));
+  } catch (error) {
+    const message = errorMessage(req, error, `Could not connect ${provider}`);
+    res.redirect(frontend('/settings', { [`${key}_error`]: message }));
+  }
+  return true;
+}
+
+const initiateGithub = catchAsync(async (req: Request, res: Response) => {
+  if (!(await prepareConnect(req, res, 'GitHub'))) return;
   const { url, state } = AuthService.buildGithubAuthUrl();
   res.cookie('oauth_state', state, oauthStateCookie);
   res.redirect(url);
 });
 
-const initiateGoogle = catchAsync(async (_req: Request, res: Response) => {
+const initiateGoogle = catchAsync(async (req: Request, res: Response) => {
+  if (!(await prepareConnect(req, res, 'Google'))) return;
   const { url, state, nonce } = AuthService.buildGoogleAuthUrl();
   res.cookie('google_oauth_state', state, oauthStateCookie);
   res.cookie('google_oauth_nonce', nonce, oauthStateCookie);
@@ -93,23 +138,7 @@ const handleGithubCallback = catchAsync(async (req: Request, res: Response) => {
 
   res.clearCookie('oauth_state', { path: '/' });
 
-  const connectTo = req.cookies?.oauth_connect as string | undefined;
-  if (connectTo !== undefined) {
-    res.clearCookie('oauth_connect', { path: '/' });
-    const back = CONNECT_RETURN.has(connectTo) ? connectTo : '/settings';
-    const session = await ownSession(req);
-    if (!session) {
-      res.redirect(frontend('/login', { error: 'Sign in with your own account to connect GitHub' }));
-      return;
-    }
-    try {
-      await AuthService.connectGithub(session.userId, code);
-      res.redirect(frontend(back, { github: 'connected' }));
-    } catch (error) {
-      res.redirect(frontend('/settings', { github_error: errorMessage(req, error, 'Could not connect GitHub') }));
-    }
-    return;
-  }
+  if (await finishConnect(req, res, 'GitHub', (id) => AuthService.connectGithub(id, code))) return;
 
   try {
     const { token } = await AuthService.loginWithGithub(code);
@@ -135,9 +164,16 @@ const handleGoogleCallback = catchAsync(async (req: Request, res: Response) => {
 
   res.clearCookie('google_oauth_state', { path: '/' });
   res.clearCookie('google_oauth_nonce', { path: '/' });
-  const { token } = await AuthService.loginWithGoogle(code, savedNonce);
-  res.cookie('token', token, sessionCookie);
-  res.redirect(config.FRONTEND_URL);
+  const link = (id: number) => AuthService.connectGoogle(id, code, savedNonce);
+  if (await finishConnect(req, res, 'Google', link)) return;
+
+  try {
+    const { token } = await AuthService.loginWithGoogle(code, savedNonce);
+    res.cookie('token', token, sessionCookie);
+    res.redirect(config.FRONTEND_URL);
+  } catch (error) {
+    res.redirect(frontend('/login', { error: errorMessage(req, error, 'Google sign-in failed') }));
+  }
 });
 
 // "Log in as user": the admin panel opens this with a one-minute ticket.
