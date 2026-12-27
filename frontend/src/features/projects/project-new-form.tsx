@@ -16,6 +16,7 @@ import {
   type CreateProjectInput,
   type GithubRepo,
 } from './api';
+import { isPublic } from './dotenv';
 import { BranchField, DetectedSettings, Field } from './project-step';
 import { RepositoryStep } from './repository-step';
 import {
@@ -45,9 +46,6 @@ const EMPTY = {
   nodeVersion: '',
 };
 type Values = typeof EMPTY;
-
-/** Variables that end up in the browser anyway; every other one is kept secret. */
-const isPublic = (key: string) => /^(NEXT_PUBLIC|NUXT_PUBLIC|PUBLIC|VITE|REACT_APP|GATSBY)_/.test(key);
 
 export function ProjectNewForm() {
   // Next.js keeps a page and its state after you leave it. A half-filled form is worth keeping;

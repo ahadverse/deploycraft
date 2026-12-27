@@ -23,6 +23,7 @@ const db = vi.hoisted(() => ({
   deploymentStep: { create: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
   buildLog: { createMany: vi.fn(), deleteMany: vi.fn() },
   environment: { findUnique: vi.fn(), update: vi.fn() },
+  project: { update: vi.fn() },
 }));
 vi.mock('@/core/db', () => ({ prisma: db }));
 
@@ -40,7 +41,7 @@ const fakeRun =
     calls.push(line);
     options.signal?.throwIfAborted();
     if (command === 'git' && args[0] === 'checkout') {
-      await writeFile(join(options.cwd!, 'package.json'), '{"scripts":{"build":"vite build"}}');
+      await writeFile(join(options.cwd!, 'package.json'), '{"scripts":{"build":"vite build"},"devDependencies":{"vite":"8"}}');
     }
     if (args[0] === 'build') {
       options.onLine?.(`building with ${SECRET} and ghs_token`);
@@ -141,6 +142,12 @@ describe('build worker (T12, T13)', () => {
       url: 'http://my-app.localhost',
       imageRef: 'localhost:5000/project-3:31',
     });
+    expect(db.project.update).toHaveBeenCalledWith({
+      where: { id: 3 },
+      data: { framework: 'Vite' },
+    });
+    const logs = events.flatMap((e) => (e.type === 'log' ? [e.line] : []));
+    expect(logs).toContain('Your site is live: http://my-app.localhost');
     // The old container goes, a newer one that is still starting stays.
     expect(calls).toContain('docker rm --force dc-p3-e5-d11');
     expect(events.at(-1)).toMatchObject({ type: 'status', status: 'SUCCESS' });

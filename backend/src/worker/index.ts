@@ -7,6 +7,7 @@ import { run } from './core';
 import { startDomainSync } from './jobs/caddy-sync/domains';
 import { startCronRunner } from './jobs/cron';
 import { startGithubEventsWorker } from './jobs/github-events';
+import { startPreviews } from './jobs/preview';
 import { BUILD_CONCURRENCY, startBuildWorker } from './start';
 
 // The build worker: its own process, so a build never slows the API down.
@@ -19,6 +20,7 @@ const githubEvents = startGithubEventsWorker();
 const stopCron = startCronRunner();
 // T40: Caddy routes and HTTPS status of verified custom domains.
 const stopDomains = startDomainSync(run);
+const stopPreviews = startPreviews(run);
 logger.info(
   { color: ['bold', 'cyan'] },
   `Build worker ready (${BUILD_CONCURRENCY} builds at a time, registry ${config.REGISTRY_URL})`,
@@ -27,6 +29,7 @@ logger.info(
 function shutdown() {
   setTimeout(() => process.exit(1), 10_000).unref();
   stopDomains();
+  stopPreviews();
   void Promise.allSettled([stop(), githubEvents.close(), stopCron()])
     .then(() => prisma.$disconnect())
     .then(() => process.exit(0));

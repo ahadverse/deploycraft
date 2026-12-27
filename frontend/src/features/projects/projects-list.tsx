@@ -3,27 +3,29 @@
 import { useQuery } from '@tanstack/react-query';
 import { FolderGit2, Plus } from 'lucide-react';
 import Link from 'next/link';
-import {
-  Button,
-  Card,
-  EmptyState,
-  Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@deploycraft/ui';
+import { Button, EmptyState, Skeleton } from '@deploycraft/ui';
 import { PageHeader } from '@/components/page-header';
-import { StatusBadge } from '@/components/status-badge';
-import { dateTime } from '@/lib/format';
 import { listProjects } from './api';
+import { ProjectCard } from './project-card';
+
+const GRID = 'grid gap-5 sm:grid-cols-2 xl:grid-cols-3';
+/** A picture is taken within a minute after the build, which may take ten. */
+const PICTURE_WAIT_MS = 10 * 60_000;
 
 export function ProjectsList() {
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['projects'],
     queryFn: () => listProjects(1, 100),
+    // While something is about to change on a card: a build is running, or its picture is due.
+    refetchInterval: (query) =>
+      query.state.data?.data.some(
+        ({ lastDeployment: last, previewAt }) =>
+          last &&
+          (['PENDING', 'BUILDING'].includes(last.status) ||
+            (!previewAt && Date.now() - Date.parse(last.createdAt) < PICTURE_WAIT_MS)),
+      )
+        ? 8000
+        : false,
   });
 
   if (isLoading) {
@@ -33,10 +35,10 @@ export function ProjectsList() {
           <Skeleton className="h-8 w-40" />
           <Skeleton className="h-10 w-36" />
         </div>
-        <div className="space-y-2">
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
+        <div className={GRID}>
+          <Skeleton className="h-80" />
+          <Skeleton className="h-80" />
+          <Skeleton className="h-80" />
         </div>
       </div>
     );
@@ -82,44 +84,11 @@ export function ProjectsList() {
           action={newProject}
         />
       ) : (
-        <Card className="py-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Repository</TableHead>
-                <TableHead>Branch</TableHead>
-                <TableHead>Framework</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Updated</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {projects.map((project) => (
-                <TableRow key={project.id}>
-                  <TableCell>
-                    <Link
-                      href={`/projects/${project.id}`}
-                      className="block font-medium hover:text-brand"
-                    >
-                      {project.name}
-                    </Link>
-                    <span className="text-xs text-muted-foreground">{project.slug}</span>
-                  </TableCell>
-                  <TableCell>{project.repoFullName}</TableCell>
-                  <TableCell className="font-mono text-xs">{project.defaultBranch}</TableCell>
-                  <TableCell>{project.framework ?? '—'}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={project.status} />
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {dateTime(project.updatedAt)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Card>
+        <div className={GRID}>
+          {projects.map((project) => (
+            <ProjectCard key={project.id} project={project} />
+          ))}
+        </div>
       )}
     </div>
   );

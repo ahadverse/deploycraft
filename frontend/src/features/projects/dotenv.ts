@@ -20,3 +20,7 @@ export function parseDotEnv(text: string): Array<{ key: string; value: string }>
   }
   return out;
 }
+
+/** Variables that end up in the browser anyway; every other one is kept secret. */
+export const isPublic = (key: string) =>
+  /^(NEXT_PUBLIC|NUXT_PUBLIC|PUBLIC|VITE|REACT_APP|GATSBY)_/.test(key);

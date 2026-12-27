@@ -20,6 +20,7 @@ router.post(
   ProjectController.createProject,
 );
 router.get('/projects/:id', checkAuth(), ProjectController.getProject);
+router.get('/projects/:id/preview', checkAuth(), ProjectController.getProjectPreview);
 router.patch(
   '/projects/:id',
   checkAuth(),

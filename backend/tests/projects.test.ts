@@ -189,6 +189,54 @@ describe('read and change projects (T11)', () => {
     expect(db.project.update.mock.calls[0]![0]).toMatchObject({ data: { slug: 'my-shop' } });
   });
 
+  it('lists each project with its address, picture and last deployment', async () => {
+    const takenAt = new Date('2026-12-27T14:00:00Z');
+    const last = { id: 9, status: 'SUCCESS', createdAt: takenAt };
+    db.project.findMany.mockResolvedValue([
+      {
+        id: 3,
+        slug: 'shop-2591',
+        preview: { takenAt },
+        environments: [{ currentDeploymentId: 9 }],
+        deployments: [last],
+      },
+      { id: 4, slug: 'api-1000', preview: null, environments: [], deployments: [] },
+    ]);
+    db.project.count.mockResolvedValue(2);
+    const res = await request(app).get('/api/v1/projects').set('Cookie', await as(OWNER));
+    expect((res.body as { data: unknown }).data).toEqual([
+      {
+        id: 3,
+        slug: 'shop-2591',
+        url: 'http://shop-2591.localhost',
+        live: true,
+        previewAt: takenAt.toISOString(),
+        lastDeployment: { ...last, createdAt: takenAt.toISOString() },
+      },
+      {
+        id: 4,
+        slug: 'api-1000',
+        url: 'http://api-1000.localhost',
+        live: false,
+        previewAt: null,
+        lastDeployment: null,
+      },
+    ]);
+  });
+
+  it('gives the picture of a site to its owner only', async () => {
+    db.project.findUnique.mockResolvedValue({
+      userId: OWNER,
+      preview: { image: new Uint8Array([1, 2, 3]) },
+    });
+    const get = async (userId: number) =>
+      request(app).get('/api/v1/projects/3/preview').set('Cookie', await as(userId));
+    const res = await get(OWNER);
+    expect(res.headers['content-type']).toBe('image/webp');
+    expect(res.body).toEqual(Buffer.from([1, 2, 3]));
+    expect((await get(8)).status).toBe(404);
+  });
+
   it('says which address each environment gets', async () => {
     db.project.findUnique.mockResolvedValue({ id: 3, userId: OWNER, slug: 'shop-2591' });
     db.environment.findMany.mockResolvedValue([{ id: 8, name: 'production' }]);
@@ -201,7 +249,9 @@ describe('read and change projects (T11)', () => {
   const owned = { id: 3, userId: OWNER, name: 'My App' };
 
   it('lists the caller’s projects page by page', async () => {
-    db.project.findMany.mockResolvedValue([owned]);
+    db.project.findMany.mockResolvedValue([
+      { ...owned, slug: 'my-app-2591', preview: null, environments: [], deployments: [] },
+    ]);
     db.project.count.mockResolvedValue(1);
 
     const res = await request(app)

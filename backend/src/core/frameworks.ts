@@ -50,6 +50,10 @@ const FRAMEWORKS: Framework[] = [
 ];
 const SERVER_LIBRARIES = { express: 'Express', fastify: 'Fastify', koa: 'Koa', hono: 'Hono' };
 
+/** An API: its "/" has no page worth a picture. */
+export const isBackend = (framework: string | null) =>
+  ['NestJS', ...Object.values(SERVER_LIBRARIES)].includes(framework ?? '');
+
 export function detectBuild(files: RepoFiles): BuildPlan {
   const { packageJson } = files;
   const packageManager = files.pnpmLock ? 'pnpm' : files.yarnLock ? 'yarn' : 'npm';

@@ -104,6 +104,13 @@ async function pipeline(
       plan.kind === 'server' ? 'runs as a Node server' : 'served as static files'
     }`,
   );
+  // The Projects page shows it. It may have changed since the project was added.
+  if (plan.framework && plan.framework !== project.framework) {
+    await prisma.project.update({
+      where: { id: project.id },
+      data: { framework: plan.framework },
+    });
+  }
   const image = `${config.REGISTRY_URL}/${name}:${deployment.id}`;
 
   await writeFile(join(secrets, 'buildenv'), envContent, { mode: 0o600 });
@@ -147,9 +154,13 @@ async function pipeline(
   }
   // With no commands to run this only copies the files into the image.
   await reporter.step('BUILD', () => dockerBuild('--tag', image));
-  await reporter.step('PUSH', () => pushImage(image, run, options));
+  await reporter.step('PUSH', () => {
+    reporter.log('Saving the image in the private registry on this server, for rollbacks');
+    return pushImage(image, run, options);
+  });
 
   const url = await goLive({ ...release, image }, { run, reporter, signal });
+  reporter.log(`Your site is live: ${url}`);
   return { image, url };
 }
 

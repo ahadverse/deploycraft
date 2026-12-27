@@ -22,8 +22,10 @@ import {
 import { hidesCode, SUSPECT_FILES } from '@/core/malware';
 import { decryptSecret, encryptSecret } from '@/core/secrets';
 import { siteHost, siteUrl } from '@/core/site';
-import { enqueueBuild, stopBuild } from '@/core/queue';
+import { stopBuild } from '@/core/queue';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
+
+const PRODUCTION = 'production';
 
 const projectSelect = {
   id: true,
@@ -64,19 +66,47 @@ const uniqueSlug = async (name: string): Promise<string> => {
   }
 };
 
+/** Each with what its card shows: the address, a picture of the site and the last deployment. */
 const listProjects = async (userId: number, { page, limit }: PaginationQuery) => {
   const where = { userId };
-  const [items, total] = await Promise.all([
+  const [rows, total] = await Promise.all([
     prisma.project.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * limit,
       take: limit,
-      select: projectSelect,
+      select: {
+        ...projectSelect,
+        preview: { select: { takenAt: true } },
+        environments: { where: { name: PRODUCTION }, select: { currentDeploymentId: true } },
+        deployments: {
+          orderBy: { id: 'desc' },
+          take: 1,
+          select: { id: true, status: true, createdAt: true },
+        },
+      },
     }),
     prisma.project.count({ where }),
   ]);
+  const items = rows.map(({ preview, environments, deployments, ...project }) => ({
+    ...project,
+    url: siteUrl(siteHost(project.slug, PRODUCTION)),
+    live: Boolean(environments[0]?.currentDeploymentId),
+    previewAt: preview?.takenAt ?? null,
+    lastDeployment: deployments[0] ?? null,
+  }));
   return { items, total };
+};
+
+const getProjectPreview = async (id: number, reqUser: IRequestUser) => {
+  const project = await prisma.project.findUnique({
+    where: { id },
+    select: { userId: true, preview: { select: { image: true } } },
+  });
+  if (!project) throw notFound('Project not found');
+  assertOwnership(reqUser, project.userId);
+  if (!project.preview) throw notFound('There is no picture of this site yet');
+  return Buffer.from(project.preview.image);
 };
 
 const getProjectById = async (id: number, reqUser: IRequestUser) => {
@@ -149,8 +179,6 @@ const deleteProject = async (id: number, reqUser: IRequestUser) => {
   // A build that cannot be told finds its deployment gone, and never goes live.
   await Promise.allSettled(running.map((deployment) => stopBuild(deployment.id)));
 };
-
-const PRODUCTION = 'production';
 
 /**
  * The App is installed by many accounts, so being able to read a repository is not enough:
@@ -414,96 +442,33 @@ const listEnvironmentVariables = async (id: number, reqUser: IRequestUser) => {
   }));
 };
 
+/** Replaces the variables. The site gets them with its next build, which the user starts. */
 const saveEnvironmentVariables = async (
   id: number,
   reqUser: IRequestUser,
   variables: Array<{ key: string; value?: string; isSecret: boolean }>,
 ) => {
-  const env = await loadEnvironmentForUser(id, reqUser);
+  await loadEnvironmentForUser(id, reqUser);
   const existing = await prisma.envVar.findMany({
     where: { environmentId: id },
-    select: { id: true, key: true, valueEncrypted: true, isSecret: true },
+    select: { key: true, valueEncrypted: true },
   });
   const existingByKey = new Map(existing.map((variable) => [variable.key, variable]));
 
-  let changed =
-    existing.length !== variables.length ||
-    existing.some((variable) => !variables.some((next) => next.key === variable.key));
-  const creates = variables.map((variable) => {
-    const oldVariable = existingByKey.get(variable.key);
-    if (variable.value === undefined) {
-      if (!oldVariable) {
-        if (variable.isSecret) {
-          throw badRequest(`Secret environment variable "${variable.key}" requires a value`);
-        }
-        changed = true;
-        return {
-          key: variable.key,
-          valueEncrypted: encryptSecret(''),
-          isSecret: variable.isSecret,
-        };
-      }
-      if (!variable.isSecret && oldVariable.isSecret) {
-        changed = true;
-      } else if (variable.isSecret !== oldVariable.isSecret) {
-        changed = true;
-      }
-      return {
-        key: variable.key,
-        valueEncrypted: oldVariable.valueEncrypted,
-        isSecret: variable.isSecret,
-      };
+  const creates = variables.map(({ key, value, isSecret }) => {
+    if (value !== undefined) return { key, valueEncrypted: encryptSecret(value), isSecret };
+    // Left out: keep the stored value, which a secret is never sent back to the page with.
+    const stored = existingByKey.get(key);
+    if (!stored && isSecret) {
+      throw badRequest(`Secret environment variable "${key}" requires a value`);
     }
-
-    if (oldVariable) {
-      const oldValue = decryptSecret(oldVariable.valueEncrypted);
-      if (oldValue !== variable.value || variable.isSecret !== oldVariable.isSecret) changed = true;
-    } else {
-      changed = true;
-    }
-    return {
-      key: variable.key,
-      valueEncrypted: encryptSecret(variable.value),
-      isSecret: variable.isSecret,
-    };
+    return { key, valueEncrypted: stored?.valueEncrypted ?? encryptSecret(''), isSecret };
   });
 
   await prisma.$transaction([
     prisma.envVar.deleteMany({ where: { environmentId: id } }),
     prisma.envVar.createMany({ data: creates.map((variable) => ({ environmentId: id, ...variable })) }),
   ]);
-
-  if (changed && env.currentDeploymentId) {
-    const current = await prisma.deployment.findUnique({
-      where: { id: env.currentDeploymentId },
-      select: {
-        commitSha: true,
-        commitMessage: true,
-        commitAuthor: true,
-        commitAt: true,
-        prNumber: true,
-      },
-    });
-    if (current) {
-      const deployment = await prisma.deployment.create({
-        data: {
-          projectId: env.projectId,
-          environmentId: id,
-          commitSha: current.commitSha,
-          commitMessage: current.commitMessage,
-          commitAuthor: current.commitAuthor,
-          commitAt: current.commitAt,
-          branch: env.branch,
-          prNumber: current.prNumber,
-          triggeredById: reqUser.userId,
-          trigger: 'ENV_CHANGE',
-          status: 'PENDING',
-        },
-        select: { id: true },
-      });
-      await enqueueBuild(deployment.id);
-    }
-  }
 
   return listEnvironmentVariables(id, reqUser);
 };
@@ -601,6 +566,7 @@ export const ProjectService = {
   githubInstallUrl,
   listProjects,
   getProjectById,
+  getProjectPreview,
   updateProject,
   deleteProject,
   createProject,

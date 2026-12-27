@@ -12,8 +12,17 @@ export interface GithubRepo {
   defaultBranch: string;
 }
 
+/** A project with what its card shows. */
+export type ProjectCardData = Project & {
+  url: string;
+  live: boolean;
+  /** When the picture of the site was taken; null while there is none. */
+  previewAt: string | null;
+  lastDeployment: { id: number; status: string; createdAt: string } | null;
+};
+
 export function listProjects(page = 1, limit = 20) {
-  return apiFetchPage<Project>(`/projects?page=${page}&limit=${limit}`);
+  return apiFetchPage<ProjectCardData>(`/projects?page=${page}&limit=${limit}`);
 }
 
 export function getProject(id: number) {

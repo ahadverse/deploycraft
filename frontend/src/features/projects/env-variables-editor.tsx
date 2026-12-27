@@ -1,6 +1,8 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Rocket } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
   Badge,
@@ -13,15 +15,17 @@ import {
   Skeleton,
   Textarea,
 } from '@deploycraft/ui';
+import { createDeployment } from '@/features/deployments';
 import { statusLabel } from '@/lib/format';
 import {
   listEnvironmentVariables,
   listProjectEnvironments,
   saveEnvironmentVariables,
   type EnvVarRow,
+  type ProjectEnvironment,
   type SaveEnvVarInput,
 } from './api';
-import { KEY_RE, parseDotEnv } from './dotenv';
+import { isPublic, KEY_RE, parseDotEnv } from './dotenv';
 
 interface Row {
   rowId: string;
@@ -46,17 +50,19 @@ function rowsFromServer(vars: EnvVarRow[]): Row[] {
 }
 
 interface EnvVarsFormProps {
+  projectId: number;
   envId: number;
   initialVariables: EnvVarRow[];
-  currentEnv: { name: string; branch: string; status: string };
+  currentEnv: ProjectEnvironment;
 }
 
-function EnvVarsForm({ envId, initialVariables, currentEnv }: EnvVarsFormProps) {
+function EnvVarsForm({ projectId, envId, initialVariables, currentEnv }: EnvVarsFormProps) {
   const qc = useQueryClient();
+  const router = useRouter();
 
   const [rows, setRows] = useState<Row[]>(() => rowsFromServer(initialVariables));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [saveOk, setSaveOk] = useState<string | null>(null);
+  const [saveOk, setSaveOk] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [preview, setPreview] = useState<Array<{ key: string; value: string }> | null>(null);
 
@@ -64,19 +70,29 @@ function EnvVarsForm({ envId, initialVariables, currentEnv }: EnvVarsFormProps) 
     mutationFn: (variables: SaveEnvVarInput[]) => saveEnvironmentVariables(envId, variables),
     onSuccess: (savedVars) => {
       setRows(rowsFromServer(savedVars));
-      setSaveOk('Saved');
+      setSaveOk(true);
       setErrorMsg(null);
       void qc.invalidateQueries({ queryKey: ['env-vars', envId] });
     },
     onError: (err) => {
-      setSaveOk(null);
+      setSaveOk(false);
       setErrorMsg(err instanceof Error ? err.message : 'Save failed');
+    },
+  });
+
+  // Variables are read while a build runs, so a saved change needs a new one.
+  const redeploy = useMutation({
+    mutationFn: () => createDeployment(projectId, envId),
+    onSuccess: (deployment) => {
+      void qc.invalidateQueries({ queryKey: ['deployments'] });
+      setSaveOk(false);
+      router.push(`/deployments/${deployment.id}`);
     },
   });
 
   const updateRow = (rowId: string, patch: Partial<Row>) => {
     setRows((prev) => prev.map((r) => (r.rowId === rowId ? { ...r, ...patch } : r)));
-    setSaveOk(null);
+    setSaveOk(false);
   };
 
   const addRow = () => {
@@ -84,12 +100,12 @@ function EnvVarsForm({ envId, initialVariables, currentEnv }: EnvVarsFormProps) 
       ...prev,
       { rowId: newRowId(), key: '', value: '', isSecret: false, hadStoredSecret: false },
     ]);
-    setSaveOk(null);
+    setSaveOk(false);
   };
 
   const removeRow = (rowId: string) => {
     setRows((prev) => prev.filter((r) => r.rowId !== rowId));
-    setSaveOk(null);
+    setSaveOk(false);
   };
 
   const handlePreview = () => {
@@ -111,7 +127,7 @@ function EnvVarsForm({ envId, initialVariables, currentEnv }: EnvVarsFormProps) 
             rowId: newRowId(),
             key: p.key,
             value: p.value,
-            isSecret: false,
+            isSecret: p.value !== '' && !isPublic(p.key),
             hadStoredSecret: false,
           });
         }
@@ -120,12 +136,12 @@ function EnvVarsForm({ envId, initialVariables, currentEnv }: EnvVarsFormProps) 
     });
     setPreview(null);
     setPasteText('');
-    setSaveOk(null);
+    setSaveOk(false);
   };
 
   const validateAndSave = () => {
     setErrorMsg(null);
-    setSaveOk(null);
+    setSaveOk(false);
 
     const seen = new Set<string>();
     const payload: SaveEnvVarInput[] = [];
@@ -251,7 +267,32 @@ function EnvVarsForm({ envId, initialVariables, currentEnv }: EnvVarsFormProps) 
           )}
 
           {errorMsg && <p className="text-sm text-destructive">{errorMsg}</p>}
-          {saveOk && <p className="text-sm text-emerald-600 dark:text-emerald-400">{saveOk}</p>}
+          {saveOk && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand/5 p-4"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-sm font-medium">Variables saved</p>
+                <p className="text-sm text-muted-foreground">
+                  The site gets them with a new build. Start it now?
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="ghost" disabled={redeploy.isPending} onClick={() => setSaveOk(false)}>
+                  Later
+                </Button>
+                <Button disabled={redeploy.isPending} onClick={() => redeploy.mutate()}>
+                  <Rocket />
+                  {redeploy.isPending
+                    ? 'Starting…'
+                    : currentEnv.currentDeploymentId
+                      ? 'Redeploy'
+                      : 'Deploy'}
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -393,6 +434,7 @@ export function EnvVariablesEditor({ projectId }: { projectId: number }) {
       {!varsQuery.isLoading && !varsQuery.isError && varsQuery.data && effectiveEnvId != null && currentEnv && (
         <EnvVarsForm
           key={effectiveEnvId}
+          projectId={projectId}
           envId={effectiveEnvId}
           initialVariables={varsQuery.data}
           currentEnv={currentEnv}

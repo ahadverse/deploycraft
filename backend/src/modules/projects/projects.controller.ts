@@ -60,6 +60,15 @@ const createProject = catchAsync(async (req: Request, res: Response) => {
   sendCreated(res, project);
 });
 
+const getProjectPreview = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw unauthorized();
+
+  const image = await ProjectService.getProjectPreview(parseId(req.params.id), user);
+  // The address carries the time it was taken, so a new picture has a new address.
+  res.type('image/webp').set('Cache-Control', 'private, max-age=31536000, immutable').send(image);
+});
+
 const updateProject = catchAsync(async (req: Request, res: Response) => {
   const user = req.user;
   if (!user) throw unauthorized();
@@ -190,6 +199,7 @@ export const ProjectController = {
   createProject,
   updateProject,
   deleteProject,
+  getProjectPreview,
   listProjectEnvironments,
   getEnvironment,
   createEnvironment,

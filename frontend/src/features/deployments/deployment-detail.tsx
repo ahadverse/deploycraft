@@ -4,7 +4,7 @@ import { subscribeToEvents } from '@deploycraft/api-client';
 import { MALWARE_FOUND } from '@deploycraft/shared';
 import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Skeleton } from '@deploycraft/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, Rocket } from 'lucide-react';
+import { ExternalLink, KeyRound, Rocket } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Detail, Details } from '@/components/details';
@@ -151,7 +151,17 @@ export function DeploymentDetail({ id }: { id: number }) {
           </>
         }
         description={`${d.projectName} · ${d.environment.name} · #${d.id}`}
-        actions={<DeploymentActions deployment={d} />}
+        actions={
+          <>
+            {live && d.url && (
+              <Button render={<a href={d.url} target="_blank" rel="noreferrer" />}>
+                <ExternalLink />
+                Visit site
+              </Button>
+            )}
+            <DeploymentActions deployment={d} />
+          </>
+        }
       />
 
       <Card>
