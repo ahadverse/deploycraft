@@ -207,7 +207,7 @@ describe('read and change projects (T11)', () => {
         id: 3,
         slug: 'shop-2591',
         preview: { takenAt },
-        environments: [{ currentDeploymentId: 9 }],
+        environments: [{ currentDeploymentId: 9, domains: [] }],
         deployments: [last],
       },
       { id: 4, slug: 'api-1000', preview: null, environments: [], deployments: [] },
@@ -253,11 +253,48 @@ describe('read and change projects (T11)', () => {
 
   it('says which address each environment gets', async () => {
     db.project.findUnique.mockResolvedValue({ id: 3, userId: OWNER, slug: 'shop-2591' });
-    db.environment.findMany.mockResolvedValue([{ id: 8, name: 'production' }]);
+    db.environment.findMany.mockResolvedValue([{ id: 8, name: 'production', domains: [] }]);
     const res = await request(app)
       .get('/api/v1/projects/3/environments')
       .set('Cookie', await as(OWNER));
     expect(res.body).toMatchObject({ data: [{ id: 8, url: 'http://shop-2591.localhost' }] });
+  });
+
+  it('puts the user’s own domain before the platform address', async () => {
+    const cookie = await as(OWNER);
+    const domains = [{ hostname: 'shop.example.com' }];
+    db.project.findMany.mockResolvedValue([
+      {
+        id: 3,
+        slug: 'shop-2591',
+        preview: null,
+        environments: [{ currentDeploymentId: 9, domains }],
+        deployments: [],
+      },
+    ]);
+    db.project.count.mockResolvedValue(1);
+    const list = await request(app).get('/api/v1/projects').set('Cookie', cookie);
+    expect(list.body).toMatchObject({ data: [{ id: 3, url: 'https://shop.example.com' }] });
+
+    db.project.findUnique.mockResolvedValue({ id: 3, userId: OWNER, slug: 'shop-2591' });
+    db.environment.findMany.mockResolvedValue([{ id: 8, name: 'production', domains }]);
+    const envs = await request(app).get('/api/v1/projects/3/environments').set('Cookie', cookie);
+    expect((envs.body as { data: unknown }).data).toEqual([
+      {
+        id: 8,
+        name: 'production',
+        url: 'https://shop.example.com',
+        platformUrl: 'http://shop-2591.localhost',
+      },
+    ]);
+    // Only a domain that is served: not one that waits for DNS, and not one that redirects.
+    const query = db.environment.findMany.mock.calls[0]![0] as {
+      select: { domains: { where: unknown } };
+    };
+    expect(query.select.domains.where).toEqual({
+      sslStatus: { in: ['VERIFIED', 'ACTIVE'] },
+      redirectTo: null,
+    });
   });
 
   const owned = { id: 3, userId: OWNER, name: 'My App' };

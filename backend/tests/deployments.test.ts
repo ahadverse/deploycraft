@@ -50,7 +50,7 @@ beforeEach(() => {
 
 describe('deployment history (T14)', () => {
   it('lists one page of the project, filtered', async () => {
-    db.deployment.findMany.mockResolvedValue([{ id: 31 }]);
+    db.deployment.findMany.mockResolvedValue([{ id: 31, environment: { domains: [] } }]);
     db.deployment.count.mockResolvedValue(11);
 
     const res = await request(app)
@@ -84,7 +84,7 @@ describe('deployment history (T14)', () => {
       id: 31,
       steps: [{ name: 'CLONE', status: 'SUCCESS' }],
       project: { userId: OWNER, name: 'Site' },
-      environment: { name: 'production', currentDeploymentId: 31 },
+      environment: { name: 'production', currentDeploymentId: 31, domains: [] },
       imageRef: 'localhost:5000/project-3:31',
     });
 
@@ -100,6 +100,34 @@ describe('deployment history (T14)', () => {
       projectName: 'Site',
       hasImage: true,
     });
+  });
+
+  it('gives the user’s own domain as the address, once there is something to visit', async () => {
+    const cookie = await as(OWNER);
+    const environment = {
+      name: 'production',
+      currentDeploymentId: 31,
+      domains: [{ hostname: 'shop.example.com' }],
+    };
+    db.deployment.findMany.mockResolvedValue([
+      { id: 32, url: null, environment },
+      { id: 31, url: 'https://site.apps.test', environment },
+    ]);
+    db.deployment.count.mockResolvedValue(2);
+    const list = await request(app).get('/api/v1/projects/3/deployments').set('Cookie', cookie);
+    expect((list.body as { data: unknown }).data).toEqual([
+      { id: 32, url: null },
+      { id: 31, url: 'https://shop.example.com' },
+    ]);
+
+    db.deployment.findUnique.mockResolvedValue({
+      id: 31,
+      url: 'https://site.apps.test',
+      project: { userId: OWNER, name: 'Site' },
+      environment,
+    });
+    const one = await request(app).get('/api/v1/deployments/31').set('Cookie', cookie);
+    expect(one.body).toMatchObject({ data: { url: 'https://shop.example.com' } });
   });
 
   it('needs a login, and hides other users’ deployments', async () => {

@@ -4,6 +4,7 @@ import { prisma } from '@/core/db';
 import { badRequest, conflict, forbidden, notFound } from '@/core/errors/app-error';
 import { getCommit } from '@/core/github/app';
 import { enqueueBuild, stopBuild } from '@/core/queue';
+import { ownDomain, shownUrl } from '@/core/site';
 import type { DeploymentStatus, DeploymentTrigger } from '@/generated/prisma/enums';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
 
@@ -52,16 +53,20 @@ const listDeployments = async (
   assertOwnership(reqUser, project.userId);
 
   const where = { projectId, environmentId: environment, status, branch, trigger };
-  const [items, total] = await Promise.all([
+  const [rows, total] = await Promise.all([
     prisma.deployment.findMany({
       where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       skip: (page - 1) * limit,
       take: limit,
-      select: deploymentSelect,
+      select: { ...deploymentSelect, environment: { select: { domains: ownDomain } } },
     }),
     prisma.deployment.count({ where }),
   ]);
+  const items = rows.map(({ environment: { domains }, ...deployment }) => ({
+    ...deployment,
+    url: shownUrl(domains, deployment.url),
+  }));
   return { items, total };
 };
 
@@ -72,18 +77,25 @@ const getDeployment = async (id: number, reqUser: IRequestUser) => {
       ...deploymentSelect,
       steps: { orderBy: { id: 'asc' }, select: stepSelect },
       project: { select: { userId: true, name: true } },
-      environment: { select: { name: true, currentDeploymentId: true } },
+      environment: { select: { name: true, currentDeploymentId: true, domains: ownDomain } },
       imageRef: true,
     },
   });
   if (!found) throw notFound('Deployment not found');
+  assertOwnership(reqUser, found.project.userId);
   const {
-    project: { userId, name: projectName },
+    project: { name: projectName },
+    environment: { domains, ...environment },
     imageRef,
     ...deployment
   } = found;
-  assertOwnership(reqUser, userId);
-  return { ...deployment, projectName, hasImage: Boolean(imageRef) };
+  return {
+    ...deployment,
+    url: shownUrl(domains, deployment.url),
+    environment,
+    projectName,
+    hasImage: Boolean(imageRef),
+  };
 };
 
 interface NewDeployment {

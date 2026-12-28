@@ -2,6 +2,7 @@ import type { PaginationQuery, ReleaseTrace } from '@deploycraft/shared';
 import type { ReleaseStatus } from '@/generated/prisma/enums';
 import { prisma } from '@/core/db';
 import { badRequest, conflict, notFound } from '@/core/errors/app-error';
+import { ownDomain, shownUrl } from '@/core/site';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
 
 const releaseSelect = {
@@ -293,7 +294,7 @@ const getTrace = async (id: number, reqUser: IRequestUser): Promise<ReleaseTrace
           url: true,
           createdAt: true,
           finishedAt: true,
-          environment: { select: { name: true } },
+          environment: { select: { name: true, domains: ownDomain } },
           incidents: {
             orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
             select: {
@@ -324,6 +325,7 @@ const getTrace = async (id: number, reqUser: IRequestUser): Promise<ReleaseTrace
     createdAt: release.createdAt.toISOString(),
     deployments: release.deployments.map(({ environment, incidents, ...d }) => ({
       ...d,
+      url: shownUrl(environment.domains, d.url),
       environmentName: environment.name,
       createdAt: d.createdAt.toISOString(),
       finishedAt: iso(d.finishedAt),

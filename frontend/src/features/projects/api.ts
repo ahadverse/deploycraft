@@ -105,8 +105,11 @@ export function saveEnvironmentVariables(environmentId: number, variables: SaveE
   });
 }
 
-/** `url` is the address the environment's site gets, before its first deployment too. */
-export type ProjectEnvironment = Environment & { url: string };
+/**
+ * `url` is the address the environment's site gets, before its first deployment too: the user's
+ * own domain when there is one, else `platformUrl`.
+ */
+export type ProjectEnvironment = Environment & { url: string; platformUrl: string };
 
 export function listProjectEnvironments(projectId: number) {
   return apiFetch<ProjectEnvironment[]>(`/projects/${projectId}/environments`);

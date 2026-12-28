@@ -21,7 +21,7 @@ import {
 } from '@/core/github/app';
 import { hidesCode, SUSPECT_FILES } from '@/core/malware';
 import { decryptSecret, encryptSecret } from '@/core/secrets';
-import { siteHost, siteUrl } from '@/core/site';
+import { ownDomain, shownUrl, siteHost, siteUrl } from '@/core/site';
 import { siteAddressChanged, stopBuild } from '@/core/queue';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
 
@@ -78,7 +78,10 @@ const listProjects = async (userId: number, { page, limit }: PaginationQuery) =>
       select: {
         ...projectSelect,
         preview: { select: { takenAt: true } },
-        environments: { where: { name: PRODUCTION }, select: { currentDeploymentId: true } },
+        environments: {
+          where: { name: PRODUCTION },
+          select: { currentDeploymentId: true, domains: ownDomain },
+        },
         deployments: {
           orderBy: { id: 'desc' },
           take: 1,
@@ -90,7 +93,7 @@ const listProjects = async (userId: number, { page, limit }: PaginationQuery) =>
   ]);
   const items = rows.map(({ preview, environments, deployments, ...project }) => ({
     ...project,
-    url: siteUrl(siteHost(project.slug, PRODUCTION)),
+    url: shownUrl(environments[0]?.domains ?? [], siteUrl(siteHost(project.slug, PRODUCTION))),
     live: Boolean(environments[0]?.currentDeploymentId),
     previewAt: preview?.takenAt ?? null,
     lastDeployment: deployments[0] ?? null,
@@ -322,7 +325,10 @@ const environmentSelect = {
   updatedAt: true,
 } as const;
 
-/** Each with the address its site gets, before its first deployment too. */
+/**
+ * Each with the address its site gets, before its first deployment too. `platformUrl` is the one
+ * the platform gives; `url` is the user's own domain once that is served.
+ */
 const listEnvironments = async (projectId: number, reqUser: IRequestUser) => {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
@@ -334,12 +340,12 @@ const listEnvironments = async (projectId: number, reqUser: IRequestUser) => {
   const environments = await prisma.environment.findMany({
     where: { projectId },
     orderBy: { id: 'asc' },
-    select: environmentSelect,
+    select: { ...environmentSelect, domains: ownDomain },
   });
-  return environments.map((environment) => ({
-    ...environment,
-    url: siteUrl(siteHost(project.slug, environment.name)),
-  }));
+  return environments.map(({ domains, ...environment }) => {
+    const platformUrl = siteUrl(siteHost(project.slug, environment.name));
+    return { ...environment, url: shownUrl(domains, platformUrl), platformUrl };
+  });
 };
 
 const getEnvironmentById = async (id: number, reqUser: IRequestUser) => {

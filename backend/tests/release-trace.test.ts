@@ -31,10 +31,10 @@ beforeEach(() => {
         branch: 'main',
         trigger: 'PUSH',
         status: 'SUCCESS',
-        url: null,
+        url: 'https://web.apps.test',
         createdAt: at('2026-12-20T09:00:00Z'),
         finishedAt: null,
-        environment: { name: 'production' },
+        environment: { name: 'production', domains: [{ hostname: 'web.example.com' }] },
         incidents: [
           {
             id: 21,
@@ -61,6 +61,7 @@ describe('release trace (T61)', () => {
     expect(data.deployments[0]).toMatchObject({
       id: 11,
       environmentName: 'production',
+      url: 'https://web.example.com',
       createdAt: '2026-12-20T09:00:00.000Z',
       incidents: [{ id: 21, startedAt: '2026-12-20T11:00:00.000Z', resolvedAt: null }],
     });

@@ -58,7 +58,7 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
   const environments = useQuery({
     queryKey: ['project-envs', projectId],
     queryFn: () =>
-      apiFetch<(Environment & { url: string })[]>(`/projects/${projectId}/environments`),
+      apiFetch<(Environment & { platformUrl: string })[]>(`/projects/${projectId}/environments`),
   });
 
   // Add
@@ -124,7 +124,7 @@ export function DomainsPanel({ projectId }: { projectId: number }) {
       {firstEnv && (
         <AddressCard
           projectId={projectId}
-          url={firstEnv.url}
+          url={firstEnv.platformUrl}
           live={Boolean(firstEnv.currentDeploymentId)}
         />
       )}
