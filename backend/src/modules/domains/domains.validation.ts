@@ -1,3 +1,4 @@
+import { getDomain } from 'tldts';
 import { badRequest } from '@/core/errors/app-error';
 
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -34,5 +35,5 @@ export function normalizeHostname(raw: string, appsDomain: string): string {
   return hostname;
 }
 
-/** Two labels (example.com) is treated as an apex: it cannot have a CNAME. */
-export const isApex = (hostname: string) => hostname.split('.').length === 2;
+/** The domain as it was bought, and as the DNS provider lists it: shop.example.com.bd → example.com.bd. */
+export const zoneOf = (hostname: string) => getDomain(hostname) ?? hostname;

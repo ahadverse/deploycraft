@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '@/app';
 import { jwtUtils } from '@/core/jwt';
 import { checkRecords, requiredRecords, type Resolver } from '@/modules/domains/domains.dns';
-import { normalizeHostname } from '@/modules/domains/domains.validation';
+import { normalizeHostname, zoneOf } from '@/modules/domains/domains.validation';
 
 const db = vi.hoisted(() => ({
   project: { findUnique: vi.fn() },
@@ -54,7 +54,7 @@ const records = requiredRecords({
   verifyToken: 'tok',
   cnameTarget: 'site.apps.test',
   serverIp: '203.0.113.9',
-  apex: false,
+  zone: 'example.com',
 });
 const notFound = () => Promise.reject(Object.assign(new Error('nope'), { code: 'ENOTFOUND' }));
 const resolver = (over: Partial<Resolver>): Resolver => ({
@@ -62,6 +62,26 @@ const resolver = (over: Partial<Resolver>): Resolver => ({
   resolveCname: notFound,
   resolve4: notFound,
   ...over,
+});
+
+describe('hosts to type at the DNS provider (T50)', () => {
+  it.each([
+    ['test.example.site', '_deploycraft.test', 'CNAME', 'test'],
+    ['a.b.example.com', '_deploycraft.a.b', 'CNAME', 'a.b'],
+    ['example.com', '_deploycraft', 'A', '@'],
+    ['shop.example.com.bd', '_deploycraft.shop', 'CNAME', 'shop'],
+    ['example.co.uk', '_deploycraft', 'A', '@'],
+  ])('leaves the bought domain out for %s', (hostname, txtHost, type, host) => {
+    const [txt, route] = requiredRecords({
+      hostname,
+      verifyToken: 'tok',
+      cnameTarget: 'site.apps.test',
+      serverIp: '203.0.113.9',
+      zone: zoneOf(hostname),
+    });
+    expect(txt).toMatchObject({ host: txtHost, name: `_deploycraft.${hostname}` });
+    expect(route).toMatchObject({ type, host, name: hostname });
+  });
 });
 
 describe('DNS check (T50)', () => {

@@ -4,7 +4,10 @@ export type DomainStatus = 'PENDING' | 'VERIFIED' | 'ACTIVE' | 'FAILED';
 
 export interface DnsRecord {
   type: 'TXT' | 'CNAME' | 'A';
+  /** The full name. */
   name: string;
+  /** What to type at the DNS provider, which adds the domain itself. */
+  host: string;
   value: string;
   state?: 'ok' | 'missing' | 'wrong';
   found?: string[];

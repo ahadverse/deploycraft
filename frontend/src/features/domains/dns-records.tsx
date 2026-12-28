@@ -49,7 +49,7 @@ export function DnsRecords({ records }: { records: DnsRecord[] }) {
           <TableHeader>
             <TableRow>
               <TableHead>Type</TableHead>
-              <TableHead>Name</TableHead>
+              <TableHead>Host</TableHead>
               <TableHead>Value</TableHead>
               {checked && <TableHead>Check</TableHead>}
             </TableRow>
@@ -59,7 +59,8 @@ export function DnsRecords({ records }: { records: DnsRecord[] }) {
               <TableRow key={`${r.type}-${r.name}`}>
                 <TableCell className="font-mono">{r.type}</TableCell>
                 <TableCell>
-                  <span className="font-mono text-xs">{r.name}</span> <CopyButton value={r.name} />
+                  <span className="font-mono text-xs">{r.host}</span> <CopyButton value={r.host} />
+                  <p className="text-xs text-muted-foreground">Full name: {r.name}</p>
                 </TableCell>
                 <TableCell>
                   <span className="font-mono text-xs break-all">{r.value}</span>{' '}
@@ -88,6 +89,9 @@ export function DnsRecords({ records }: { records: DnsRecord[] }) {
           </TableBody>
         </Table>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Copy the host as it is. Your DNS provider adds the rest of the domain to it.
+      </p>
       <p className="text-xs text-muted-foreground">
         DNS changes can take a few minutes up to 48 hours. Either the CNAME or an A record to the
         server IP is enough.

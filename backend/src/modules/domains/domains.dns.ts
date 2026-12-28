@@ -6,7 +6,10 @@ export type RecordState = 'ok' | 'missing' | 'wrong';
 
 export interface DnsRecord {
   type: 'TXT' | 'CNAME' | 'A';
+  /** The full name, as DNS is asked for it. */
   name: string;
+  /** The name without the domain, as DNS providers want it typed: they add the domain. */
+  host: string;
   value: string;
 }
 
@@ -28,21 +31,30 @@ const NOT_FOUND = new Set(['ENOTFOUND', 'ENODATA', 'ESERVFAIL', 'ETIMEOUT', 'ECO
 export const txtName = (hostname: string) => `_deploycraft.${hostname}`;
 export const txtValue = (token: string) => `deploycraft-verify=${token}`;
 
+const hostIn = (name: string, zone: string) =>
+  name === zone ? '@' : name.slice(0, -(zone.length + 1));
+
 export function requiredRecords(input: {
   hostname: string;
   verifyToken: string;
   cnameTarget: string;
   serverIp: string | undefined;
-  apex: boolean;
+  /** The domain that was bought. The hostname is this, or a name under it. */
+  zone: string;
 }): DnsRecord[] {
+  const { hostname, zone } = input;
   const txt: DnsRecord = {
     type: 'TXT',
-    name: txtName(input.hostname),
+    name: txtName(hostname),
+    host: hostIn(txtName(hostname), zone),
     value: txtValue(input.verifyToken),
   };
-  const route: DnsRecord = input.apex
-    ? { type: 'A', name: input.hostname, value: input.serverIp ?? 'the server IP' }
-    : { type: 'CNAME', name: input.hostname, value: input.cnameTarget };
+  const target = { name: hostname, host: hostIn(hostname, zone) };
+  // The bought domain itself cannot have a CNAME.
+  const route: DnsRecord =
+    hostname === zone
+      ? { type: 'A', ...target, value: input.serverIp ?? 'the server IP' }
+      : { type: 'CNAME', ...target, value: input.cnameTarget };
   return [txt, route];
 }
 

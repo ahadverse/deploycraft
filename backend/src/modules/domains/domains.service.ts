@@ -4,7 +4,7 @@ import { prisma } from '@/core/db';
 import { badRequest, conflict, notFound } from '@/core/errors/app-error';
 import { assertOwnership, type IRequestUser } from '@/modules/auth';
 import { checkRecords, requiredRecords, type Resolver } from './domains.dns';
-import { isApex, normalizeHostname } from './domains.validation';
+import { normalizeHostname, zoneOf } from './domains.validation';
 
 // T50: custom domains of a project.
 
@@ -42,7 +42,7 @@ const recordsOf = (row: Row) =>
     verifyToken: row.verifyToken ?? '',
     cnameTarget: `${row.project.slug}.${config.APPS_DOMAIN}`,
     serverIp: config.SERVER_IP,
-    apex: isApex(row.hostname),
+    zone: zoneOf(row.hostname),
   });
 
 /** What the API sends: the domain, its status and the DNS records it needs. */
